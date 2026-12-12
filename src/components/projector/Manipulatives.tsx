@@ -1,0 +1,986 @@
+import React, { useState } from "react";
+import {
+  ArrowLeftRight,
+  Eye,
+  EyeOff,
+  Plus,
+  RotateCcw,
+  Shuffle,
+  Undo2,
+} from "lucide-react";
+
+// ===========================================================================
+// 1. 100-SQUARE TOOL
+// ===========================================================================
+const HIGHLIGHT_PALETTE = [
+  { id: "yellow", label: "Yellow", bg: "bg-amber-300 border-amber-500 text-slate-950" },
+  { id: "blue", label: "Blue", bg: "bg-sky-300 border-sky-600 text-slate-950" },
+  { id: "green", label: "Green", bg: "bg-emerald-300 border-emerald-600 text-slate-950" },
+  { id: "coral", label: "Coral", bg: "bg-rose-300 border-rose-500 text-slate-950" },
+] as const;
+
+type HighlightId = (typeof HIGHLIGHT_PALETTE)[number]["id"];
+
+export function HundredSquareTool() {
+  const [activeColour, setActiveColour] = useState<HighlightId>("yellow");
+  const [highlights, setHighlights] = useState<Record<number, HighlightId>>({});
+  const [mysteryMode, setMysteryMode] = useState(false);
+  const [hiddenNums, setHiddenNums] = useState<Set<number>>(new Set());
+
+  function handleTileClick(num: number) {
+    if (mysteryMode) {
+      setHiddenNums((prev) => {
+        const next = new Set(prev);
+        if (next.has(num)) next.delete(num);
+        else next.add(num);
+        return next;
+      });
+      return;
+    }
+
+    setHighlights((prev) => {
+      const next = { ...prev };
+      if (next[num] === activeColour) {
+        delete next[num];
+      } else {
+        next[num] = activeColour;
+      }
+      return next;
+    });
+  }
+
+  function applySkipCount(step: number) {
+    setMysteryMode(false);
+    setHighlights((prev) => {
+      const next = { ...prev };
+      for (let n = step; n <= 100; n += step) {
+        next[n] = activeColour;
+      }
+      return next;
+    });
+  }
+
+  function hideRandomMystery() {
+    setMysteryMode(true);
+    const picked = new Set<number>();
+    while (picked.size < 8) {
+      picked.add(Math.floor(Math.random() * 100) + 1);
+    }
+    setHiddenNums(picked);
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Controls Row */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-3.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold text-slate-600 mr-1">Paint:</span>
+          {HIGHLIGHT_PALETTE.map((col) => (
+            <button
+              key={col.id}
+              type="button"
+              onClick={() => {
+                setActiveColour(col.id);
+                setMysteryMode(false);
+              }}
+              className={`px-3.5 py-2 rounded-xl border-2 text-xs font-bold transition-all ${
+                !mysteryMode && activeColour === col.id
+                  ? `${col.bg} ring-2 ring-slate-900`
+                  : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              {col.label}
+            </button>
+          ))}
+
+          <div className="h-6 w-px bg-slate-200 mx-1" />
+
+          <button
+            type="button"
+            onClick={() => applySkipCount(2)}
+            className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800"
+          >
+            Count in 2s
+          </button>
+          <button
+            type="button"
+            onClick={() => applySkipCount(5)}
+            className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800"
+          >
+            Count in 5s
+          </button>
+          <button
+            type="button"
+            onClick={() => applySkipCount(10)}
+            className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800"
+          >
+            Count in 10s
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMysteryMode((m) => !m)}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 text-xs font-bold transition-colors ${
+              mysteryMode
+                ? "bg-slate-900 text-white border-slate-900"
+                : "bg-white text-slate-800 border-slate-300 hover:bg-slate-50"
+            }`}
+          >
+            {mysteryMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            Mystery Hide {mysteryMode ? "Active" : "Mode"}
+          </button>
+          <button
+            type="button"
+            onClick={hideRandomMystery}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-100 border border-amber-300 text-amber-950 text-xs font-bold hover:bg-amber-200"
+          >
+            <Shuffle className="w-3.5 h-3.5" />
+            Hide 8 Random
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setHighlights({});
+              setHiddenNums(new Set());
+              setMysteryMode(false);
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Reset
+          </button>
+        </div>
+      </div>
+
+      {/* 10x10 Grid */}
+      <div className="grid grid-cols-10 gap-1.5 sm:gap-2 bg-white border-2 border-slate-300 rounded-2xl p-3 sm:p-4">
+        {Array.from({ length: 100 }, (_, i) => i + 1).map((num) => {
+          const isHidden = hiddenNums.has(num);
+          const colourId = highlights[num];
+          const colMeta = HIGHLIGHT_PALETTE.find((c) => c.id === colourId);
+          return (
+            <button
+              key={num}
+              type="button"
+              onClick={() => handleTileClick(num)}
+              className={`aspect-square rounded-xl border-2 font-display font-extrabold text-base sm:text-xl md:text-2xl flex items-center justify-center transition-transform active:scale-95 tabular-nums ${
+                isHidden
+                  ? "bg-slate-900 border-slate-950 text-amber-300"
+                  : colMeta
+                  ? colMeta.bg
+                  : "bg-[#FFFDF7] border-slate-200 text-slate-900 hover:border-teal-500"
+              }`}
+            >
+              {isHidden ? "?" : num}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ===========================================================================
+// 2. TEN-FRAMES TOOL (SINGLE 10 OR DOUBLE 20)
+// ===========================================================================
+type CounterState = "empty" | "red" | "yellow";
+
+export function TenFramesTool() {
+  const [frameCount, setFrameCount] = useState<1 | 2>(2);
+  const [paintMode, setPaintMode] = useState<"flip" | "red" | "yellow">("flip");
+  const [cells, setCells] = useState<CounterState[]>(() =>
+    Array.from({ length: 20 }, (_, i) => (i < 8 ? "red" : i < 13 ? "yellow" : "empty"))
+  );
+
+  const visibleCells = cells.slice(0, frameCount * 10);
+  const redCount = visibleCells.filter((c) => c === "red").length;
+  const yellowCount = visibleCells.filter((c) => c === "yellow").length;
+  const total = redCount + yellowCount;
+
+  function tapCell(index: number) {
+    setCells((prev) => {
+      const next = [...prev];
+      const cur = next[index];
+      if (paintMode === "flip") {
+        next[index] = cur === "empty" ? "red" : cur === "red" ? "yellow" : "empty";
+      } else if (paintMode === "red") {
+        next[index] = cur === "red" ? "empty" : "red";
+      } else {
+        next[index] = cur === "yellow" ? "empty" : "yellow";
+      }
+      return next;
+    });
+  }
+
+  function fillFirstTen() {
+    setCells((prev) => {
+      const next = [...prev];
+      for (let i = 0; i < 10; i++) next[i] = "red";
+      return next;
+    });
+  }
+
+  function clearAll() {
+    setCells(Array.from({ length: 20 }, () => "empty"));
+  }
+
+  const renderFrame = (startIdx: number, title: string) => (
+    <div className="space-y-2 flex-1 min-w-[290px]">
+      <div className="text-sm font-bold text-slate-600 text-center">{title}</div>
+      <div className="grid grid-cols-5 gap-3 p-4 bg-white border-4 border-slate-900 rounded-2xl">
+        {Array.from({ length: 10 }, (_, offset) => {
+          const idx = startIdx + offset;
+          const state = cells[idx];
+          return (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => tapCell(idx)}
+              className="aspect-square min-h-[58px] rounded-xl border-2 border-slate-300 bg-[#FFFDF7] hover:border-teal-600 flex items-center justify-center transition-transform active:scale-95"
+              aria-label={`Cell ${idx + 1}: ${state}`}
+            >
+              {state === "red" && (
+                <div className="w-[74%] h-[74%] rounded-full bg-red-600 border-4 border-red-800 shadow-sm" />
+              )}
+              {state === "yellow" && (
+                <div className="w-[74%] h-[74%] rounded-full bg-amber-400 border-4 border-amber-600 shadow-sm" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center p-1 bg-slate-100 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setFrameCount(1)}
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors ${
+                frameCount === 1
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Single 10-Frame
+            </button>
+            <button
+              type="button"
+              onClick={() => setFrameCount(2)}
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors ${
+                frameCount === 2
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Double 20-Frame
+            </button>
+          </div>
+
+          <div className="h-6 w-px bg-slate-200 mx-1" />
+
+          {(
+            [
+              { id: "flip", label: "Tap to Flip (Red / Yellow)" },
+              { id: "red", label: "Red Counter" },
+              { id: "yellow", label: "Yellow Counter" },
+            ] as const
+          ).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setPaintMode(m.id)}
+              className={`px-3.5 py-2 rounded-xl border-2 text-xs font-bold transition-colors ${
+                paintMode === m.id
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={fillFirstTen}
+            className="px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-900 text-xs font-bold hover:bg-teal-100"
+          >
+            Fill 10
+          </button>
+          <button
+            type="button"
+            onClick={clearAll}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Clear
+          </button>
+        </div>
+      </div>
+
+      {/* Live Equation Readout */}
+      <div className="bg-[#FFFDF7] border-2 border-slate-200 rounded-2xl p-5 flex flex-wrap items-center justify-center gap-6 text-center">
+        <div className="flex items-center gap-2.5">
+          <span className="w-6 h-6 rounded-full bg-red-600 border-2 border-red-800 inline-block" />
+          <span className="font-display text-3xl font-extrabold text-slate-900 tabular-nums">
+            {redCount}
+          </span>
+        </div>
+        <span className="font-display text-3xl font-bold text-slate-400">+</span>
+        <div className="flex items-center gap-2.5">
+          <span className="w-6 h-6 rounded-full bg-amber-400 border-2 border-amber-600 inline-block" />
+          <span className="font-display text-3xl font-extrabold text-slate-900 tabular-nums">
+            {yellowCount}
+          </span>
+        </div>
+        <span className="font-display text-3xl font-bold text-slate-400">=</span>
+        <span className="font-display text-4xl font-extrabold text-teal-800 tabular-nums">
+          {total}
+        </span>
+        <span className="text-sm font-semibold text-slate-500 ml-2 tabular-nums">
+          ({frameCount * 10 - total} empty {frameCount * 10 - total === 1 ? "space" : "spaces"})
+        </span>
+      </div>
+
+      {/* Frames */}
+      <div className="flex flex-col lg:flex-row gap-6 justify-center">
+        {renderFrame(0, "First Ten-Frame (1–10)")}
+        {frameCount === 2 && renderFrame(10, "Second Ten-Frame (11–20)")}
+      </div>
+    </div>
+  );
+}
+
+// ===========================================================================
+// 3. BASE-10 (DIENES) PLACE VALUE MAT
+// ===========================================================================
+export function Base10MatTool() {
+  const [hundreds, setHundreds] = useState(1);
+  const [tens, setTens] = useState(3);
+  const [ones, setOnes] = useState(4);
+
+  const total = hundreds * 100 + tens * 10 + ones;
+
+  function exchangeTenToOnes() {
+    if (tens <= 0 || ones > 20) return;
+    setTens((t) => t - 1);
+    setOnes((o) => o + 10);
+  }
+
+  function groupOnesToTen() {
+    if (ones < 10) return;
+    setOnes((o) => o - 10);
+    setTens((t) => t + 1);
+  }
+
+  function exchangeHundredToTens() {
+    if (hundreds <= 0 || tens > 15) return;
+    setHundreds((h) => h - 1);
+    setTens((t) => t + 10);
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={tens === 0}
+            onClick={exchangeTenToOnes}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm hover:bg-amber-400 disabled:opacity-40 transition-colors"
+          >
+            <ArrowLeftRight className="w-4 h-4" />
+            Exchange 1 Ten → 10 Ones
+          </button>
+          <button
+            type="button"
+            disabled={ones < 10}
+            onClick={groupOnesToTen}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 text-white font-bold text-sm hover:bg-emerald-800 disabled:opacity-40 transition-colors"
+          >
+            <ArrowLeftRight className="w-4 h-4" />
+            Group 10 Ones → 1 Ten
+          </button>
+          <button
+            type="button"
+            disabled={hundreds === 0}
+            onClick={exchangeHundredToTens}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 font-bold text-xs hover:bg-blue-100 disabled:opacity-40 transition-colors"
+          >
+            1 Hundred → 10 Tens
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setHundreds(0);
+            setTens(0);
+            setOnes(0);
+          }}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          Clear Mat
+        </button>
+      </div>
+
+      {/* Expanded Total Readout */}
+      <div className="bg-[#FFFDF7] border-2 border-slate-200 rounded-2xl px-6 py-4 flex flex-wrap items-center justify-center gap-4 text-center tabular-nums">
+        <span className="font-display text-2xl sm:text-3xl font-extrabold text-blue-700">
+          {hundreds * 100}
+        </span>
+        <span className="text-2xl font-bold text-slate-400">+</span>
+        <span className="font-display text-2xl sm:text-3xl font-extrabold text-emerald-700">
+          {tens * 10}
+        </span>
+        <span className="text-2xl font-bold text-slate-400">+</span>
+        <span className="font-display text-2xl sm:text-3xl font-extrabold text-amber-600">
+          {ones}
+        </span>
+        <span className="text-2xl font-bold text-slate-400">=</span>
+        <span className="font-display text-4xl sm:text-5xl font-extrabold text-slate-950">
+          {total}
+        </span>
+      </div>
+
+      {/* H | T | O Columns */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Hundreds Column */}
+        <div className="bg-white border-2 border-blue-200 rounded-2xl p-4 flex flex-col min-h-[300px]">
+          <div className="flex items-center justify-between pb-3 border-b border-blue-100">
+            <div>
+              <div className="font-display text-lg font-extrabold text-blue-900">
+                Hundreds (H)
+              </div>
+              <div className="text-xs font-mono font-bold text-blue-700 tabular-nums">
+                {hundreds} × 100 = {hundreds * 100}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setHundreds((h) => Math.min(9, h + 1))}
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700"
+            >
+              <Plus className="w-4 h-4" />
+              100
+            </button>
+          </div>
+          <div
+            onClick={() => setHundreds((h) => Math.min(9, h + 1))}
+            className="flex-1 pt-4 flex flex-wrap gap-2.5 content-start cursor-pointer"
+            title="Click to stamp a Hundred flat; click a flat to remove it"
+          >
+            {Array.from({ length: hundreds }).map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setHundreds((h) => Math.max(0, h - 1));
+                }}
+                title="Click to remove"
+                className="hover:opacity-80 transition-opacity"
+              >
+                <svg
+                  width="76"
+                  height="76"
+                  viewBox="0 0 100 100"
+                  className="rounded-sm border-2 border-blue-900 bg-blue-500"
+                >
+                  {Array.from({ length: 9 }).map((__, g) => (
+                    <React.Fragment key={g}>
+                      <line x1={(g + 1) * 10} y1="0" x2={(g + 1) * 10} y2="100" stroke="#1e3a8a" strokeWidth="1.2" />
+                      <line x1="0" y1={(g + 1) * 10} x2="100" y2={(g + 1) * 10} stroke="#1e3a8a" strokeWidth="1.2" />
+                    </React.Fragment>
+                  ))}
+                </svg>
+              </button>
+            ))}
+            {hundreds === 0 && (
+              <p className="text-xs text-slate-400 m-auto">Tap to stamp 100-flats</p>
+            )}
+          </div>
+        </div>
+
+        {/* Tens Column */}
+        <div className="bg-white border-2 border-emerald-200 rounded-2xl p-4 flex flex-col min-h-[300px]">
+          <div className="flex items-center justify-between pb-3 border-b border-emerald-100">
+            <div>
+              <div className="font-display text-lg font-extrabold text-emerald-900">
+                Tens (T)
+              </div>
+              <div className="text-xs font-mono font-bold text-emerald-700 tabular-nums">
+                {tens} × 10 = {tens * 10}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTens((t) => Math.min(20, t + 1))}
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
+            >
+              <Plus className="w-4 h-4" />
+              10
+            </button>
+          </div>
+          <div
+            onClick={() => setTens((t) => Math.min(20, t + 1))}
+            className="flex-1 pt-4 flex flex-wrap gap-2 content-start cursor-pointer"
+          >
+            {Array.from({ length: tens }).map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setTens((t) => Math.max(0, t - 1));
+                }}
+                title="Click to remove"
+                className="hover:opacity-80 transition-opacity"
+              >
+                <svg
+                  width="20"
+                  height="88"
+                  viewBox="0 0 18 100"
+                  className="rounded-xs border-2 border-emerald-900 bg-emerald-500"
+                >
+                  {Array.from({ length: 9 }).map((__, g) => (
+                    <line key={g} x1="0" y1={(g + 1) * 10} x2="18" y2={(g + 1) * 10} stroke="#064e3b" strokeWidth="1.4" />
+                  ))}
+                </svg>
+              </button>
+            ))}
+            {tens === 0 && (
+              <p className="text-xs text-slate-400 m-auto">Tap to stamp 10-rods</p>
+            )}
+          </div>
+        </div>
+
+        {/* Ones Column */}
+        <div className="bg-white border-2 border-amber-200 rounded-2xl p-4 flex flex-col min-h-[300px]">
+          <div className="flex items-center justify-between pb-3 border-b border-amber-100">
+            <div>
+              <div className="font-display text-lg font-extrabold text-amber-900">
+                Ones (O)
+              </div>
+              <div className="text-xs font-mono font-bold text-amber-700 tabular-nums">
+                {ones} × 1 = {ones}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOnes((o) => Math.min(30, o + 1))}
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold hover:bg-amber-400"
+            >
+              <Plus className="w-4 h-4" />
+              1
+            </button>
+          </div>
+          <div
+            onClick={() => setOnes((o) => Math.min(30, o + 1))}
+            className="flex-1 pt-4 flex flex-wrap gap-2.5 content-start cursor-pointer"
+          >
+            {Array.from({ length: ones }).map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOnes((o) => Math.max(0, o - 1));
+                }}
+                title="Click to remove"
+                className="w-8 h-8 rounded-md bg-amber-400 border-2 border-amber-700 hover:opacity-80 transition-opacity"
+              />
+            ))}
+            {ones === 0 && (
+              <p className="text-xs text-slate-400 m-auto">Tap to stamp 1-cubes</p>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ===========================================================================
+// 4. PART-WHOLE (CHERRY DIAGRAM) & INTERACTIVE NUMBER LINE (0-20 / 0-100)
+// ===========================================================================
+export function PartWholeNumberLineTool() {
+  // Part-Whole state
+  const [partA, setPartA] = useState<string>("8");
+  const [partB, setPartB] = useState<string>("5");
+  const [whole, setWhole] = useState<string>("13");
+  const [hiddenCircle, setHiddenCircle] = useState<"none" | "whole" | "partA" | "partB">("none");
+
+  // Number Line state
+  const [maxRange, setMaxRange] = useState<20 | 100>(20);
+  const [startVal, setStartVal] = useState<number>(8);
+  const [jumps, setJumps] = useState<number[]>([2, 3]);
+
+  const currentPos = jumps.reduce((acc, j) => acc + j, startVal);
+
+  function addJump(delta: number) {
+    const next = currentPos + delta;
+    if (next < 0 || next > maxRange) return;
+    setJumps((prev) => [...prev, delta]);
+  }
+
+  function handleRangeSwitch(nextRange: 20 | 100) {
+    setMaxRange(nextRange);
+    setStartVal(nextRange === 20 ? 8 : 35);
+    setJumps(nextRange === 20 ? [2, 3] : [10, 10, 5]);
+  }
+
+  // Build tick array
+  const tickStep = maxRange === 20 ? 1 : 5;
+  const ticks: number[] = [];
+  for (let v = 0; v <= maxRange; v += tickStep) ticks.push(v);
+
+  const svgWidth = 860;
+  const padX = 36;
+  const toX = (val: number) => padX + (val / maxRange) * (svgWidth - padX * 2);
+
+  // Build jump arcs
+  const arcSegments: Array<{ from: number; to: number; delta: number }> = [];
+  let cursor = startVal;
+  for (const j of jumps) {
+    arcSegments.push({ from: cursor, to: cursor + j, delta: j });
+    cursor += j;
+  }
+
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+      {/* Left: Cherry Diagram (5 cols) */}
+      <div className="xl:col-span-5 bg-white border-2 border-slate-200 rounded-2xl p-5 flex flex-col justify-between space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-display text-lg font-extrabold text-slate-900">
+            Part-Whole Model
+          </h3>
+          <div className="flex items-center gap-1 text-xs">
+            <button
+              type="button"
+              onClick={() =>
+                setHiddenCircle((prev) => (prev === "whole" ? "none" : "whole"))
+              }
+              className={`px-2.5 py-1 rounded-lg border font-bold ${
+                hiddenCircle === "whole"
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "bg-slate-50 text-slate-700 border-slate-200"
+              }`}
+            >
+              Hide Whole
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setHiddenCircle((prev) => (prev === "partB" ? "none" : "partB"))
+              }
+              className={`px-2.5 py-1 rounded-lg border font-bold ${
+                hiddenCircle === "partB"
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "bg-slate-50 text-slate-700 border-slate-200"
+              }`}
+            >
+              Hide Part
+            </button>
+          </div>
+        </div>
+
+        {/* Interactive Cherry SVG + Editable Circles */}
+        <div className="relative py-4 flex flex-col items-center">
+          {/* Whole Circle */}
+          <div className="z-10 flex flex-col items-center">
+            <span className="text-[11px] font-bold text-teal-800 mb-1">Whole</span>
+            <div className="w-24 h-24 rounded-full border-4 border-teal-700 bg-teal-50 flex items-center justify-center">
+              {hiddenCircle === "whole" ? (
+                <button
+                  type="button"
+                  onClick={() => setHiddenCircle("none")}
+                  className="font-display text-4xl font-extrabold text-teal-900 w-full h-full"
+                >
+                  ?
+                </button>
+              ) : (
+                <input
+                  type="text"
+                  value={whole}
+                  onChange={(e) => setWhole(e.target.value)}
+                  className="w-16 text-center bg-transparent font-display text-3xl font-extrabold text-slate-950 focus:outline-none"
+                  aria-label="Whole value"
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Connecting Arms */}
+          <svg width="240" height="58" viewBox="0 0 240 58" className="-my-2">
+            <line x1="120" y1="2" x2="52" y2="56" stroke="#334155" strokeWidth="5" strokeLinecap="round" />
+            <line x1="120" y1="2" x2="188" y2="56" stroke="#334155" strokeWidth="5" strokeLinecap="round" />
+          </svg>
+
+          {/* Two Parts */}
+          <div className="flex items-center justify-center gap-12 z-10">
+            <div className="flex flex-col items-center">
+              <div className="w-22 h-22 rounded-full border-4 border-blue-600 bg-blue-50 flex items-center justify-center">
+                {hiddenCircle === "partA" ? (
+                  <button
+                    type="button"
+                    onClick={() => setHiddenCircle("none")}
+                    className="font-display text-3xl font-extrabold text-blue-900 w-full h-full"
+                  >
+                    ?
+                  </button>
+                ) : (
+                  <input
+                    type="text"
+                    value={partA}
+                    onChange={(e) => {
+                      setPartA(e.target.value);
+                      const a = Number(e.target.value);
+                      const b = Number(partB);
+                      if (!Number.isNaN(a) && !Number.isNaN(b) && e.target.value !== "") {
+                        setWhole(String(a + b));
+                      }
+                    }}
+                    className="w-16 text-center bg-transparent font-display text-3xl font-extrabold text-slate-950 focus:outline-none"
+                    aria-label="First part"
+                  />
+                )}
+              </div>
+              <span className="text-[11px] font-bold text-blue-800 mt-1">Part</span>
+            </div>
+
+            <div className="flex flex-col items-center">
+              <div className="w-22 h-22 rounded-full border-4 border-amber-500 bg-amber-50 flex items-center justify-center">
+                {hiddenCircle === "partB" ? (
+                  <button
+                    type="button"
+                    onClick={() => setHiddenCircle("none")}
+                    className="font-display text-3xl font-extrabold text-amber-900 w-full h-full"
+                  >
+                    ?
+                  </button>
+                ) : (
+                  <input
+                    type="text"
+                    value={partB}
+                    onChange={(e) => {
+                      setPartB(e.target.value);
+                      const a = Number(partA);
+                      const b = Number(e.target.value);
+                      if (!Number.isNaN(a) && !Number.isNaN(b) && e.target.value !== "") {
+                        setWhole(String(a + b));
+                      }
+                    }}
+                    className="w-16 text-center bg-transparent font-display text-3xl font-extrabold text-slate-950 focus:outline-none"
+                    aria-label="Second part"
+                  />
+                )}
+              </div>
+              <span className="text-[11px] font-bold text-amber-800 mt-1">Part</span>
+            </div>
+          </div>
+        </div>
+
+        <p className="text-xs text-slate-500 text-center">
+          Click any circle to type a number, or hide a circle to discuss missing parts.
+        </p>
+      </div>
+
+      {/* Right: Interactive Number Line (7 cols) */}
+      <div className="xl:col-span-7 bg-white border-2 border-slate-200 rounded-2xl p-5 flex flex-col justify-between space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-lg font-extrabold text-slate-900">
+            Interactive Number Line
+          </h3>
+          <div className="flex items-center gap-2">
+            <div className="flex p-1 bg-slate-100 rounded-xl">
+              <button
+                type="button"
+                onClick={() => handleRangeSwitch(20)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                  maxRange === 20 ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"
+                }`}
+              >
+                0 – 20
+              </button>
+              <button
+                type="button"
+                onClick={() => handleRangeSwitch(100)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                  maxRange === 100 ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"
+                }`}
+              >
+                0 – 100
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setJumps((prev) => prev.slice(0, -1))}
+              disabled={jumps.length === 0}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              Undo
+            </button>
+            <button
+              type="button"
+              onClick={() => setJumps([])}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Clear Jumps
+            </button>
+          </div>
+        </div>
+
+        {/* Equation Strip */}
+        <div className="bg-[#FFFDF7] border border-slate-200 rounded-xl px-4 py-3 text-center font-display text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
+          <span>{startVal}</span>
+          {jumps.map((j, idx) => (
+            <span
+              key={idx}
+              className={j > 0 ? "text-blue-700" : "text-rose-600"}
+            >
+              {j > 0 ? ` + ${j}` : ` − ${Math.abs(j)}`}
+            </span>
+          ))}
+          <span className="text-slate-400"> = </span>
+          <span className="text-teal-800">{currentPos}</span>
+        </div>
+
+        {/* SVG Number Line */}
+        <div className="overflow-x-auto">
+          <svg
+            viewBox={`0 0 ${svgWidth} 175`}
+            className="w-full min-w-[540px] select-none"
+          >
+            {/* Jump Arcs */}
+            {arcSegments.map((seg, idx) => {
+              const x1 = toX(seg.from);
+              const x2 = toX(seg.to);
+              const midX = (x1 + x2) / 2;
+              const isForward = seg.delta > 0;
+              const arcPeak = isForward ? 26 : 16;
+              return (
+                <g key={idx}>
+                  <path
+                    d={`M ${x1} 106 Q ${midX} ${arcPeak} ${x2} 106`}
+                    fill="none"
+                    stroke={isForward ? "#2563EB" : "#E11D48"}
+                    strokeWidth="4"
+                  />
+                  <rect
+                    x={midX - 22}
+                    y={arcPeak + 8}
+                    width="44"
+                    height="24"
+                    rx="8"
+                    fill={isForward ? "#2563EB" : "#E11D48"}
+                  />
+                  <text
+                    x={midX}
+                    y={arcPeak + 25}
+                    textAnchor="middle"
+                    className="fill-white text-[13px] font-bold"
+                  >
+                    {isForward ? `+${seg.delta}` : seg.delta}
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* Base Line */}
+            <line
+              x1={padX}
+              y1="112"
+              x2={svgWidth - padX}
+              y2="112"
+              stroke="#0F172A"
+              strokeWidth="5"
+              strokeLinecap="round"
+            />
+
+            {/* Clickable Ticks */}
+            {ticks.map((t) => {
+              const x = toX(t);
+              const isMajor = maxRange === 20 ? t % 5 === 0 : t % 10 === 0;
+              const isStart = t === startVal;
+              const isCurrent = t === currentPos;
+              return (
+                <g
+                  key={t}
+                  onClick={() => {
+                    setStartVal(t);
+                    setJumps([]);
+                  }}
+                  className="cursor-pointer"
+                >
+                  <line
+                    x1={x}
+                    y1={isMajor ? 98 : 104}
+                    x2={x}
+                    y2={isMajor ? 126 : 120}
+                    stroke="#0F172A"
+                    strokeWidth={isMajor ? 3.5 : 2}
+                  />
+                  {(maxRange === 20 || isMajor) && (
+                    <text
+                      x={x}
+                      y="150"
+                      textAnchor="middle"
+                      className={`text-[15px] font-bold ${
+                        isCurrent ? "fill-teal-800" : "fill-slate-800"
+                      }`}
+                    >
+                      {t}
+                    </text>
+                  )}
+                  {isStart && (
+                    <circle cx={x} cy="112" r="8" fill="#0F766E" stroke="#FFFFFF" strokeWidth="2.5" />
+                  )}
+                  {isCurrent && (
+                    <circle cx={x} cy="112" r="10" fill="#D97706" stroke="#FFFFFF" strokeWidth="3" />
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+
+        {/* Forward / Backward Jump Buttons */}
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          {(maxRange === 20 ? [-5, -2, -1, 1, 2, 5, 10] : [-10, -5, -1, 1, 5, 10]).map(
+            (delta) => (
+              <button
+                key={delta}
+                type="button"
+                onClick={() => addJump(delta)}
+                className={`min-w-[58px] py-2.5 px-3.5 rounded-xl font-display font-extrabold text-base border-2 transition-transform active:scale-95 ${
+                  delta > 0
+                    ? "bg-blue-50 border-blue-300 text-blue-900 hover:bg-blue-100"
+                    : "bg-rose-50 border-rose-300 text-rose-900 hover:bg-rose-100"
+                }`}
+              >
+                {delta > 0 ? `+${delta}` : delta}
+              </button>
+            )
+          )}
+        </div>
+        <p className="text-xs text-slate-500 text-center">
+          Click any tick on the line to move your starting number, then tap forward or backward jumps.
+        </p>
+      </div>
+    </div>
+  );
+}

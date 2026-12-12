@@ -1,0 +1,8 @@
+{
+  "name": "NI Numeracy Support Hub",
+  "description": "Northern Ireland primary school maths support hub aligned with the CCEA Curriculum, PTM-style adaptive check-ins, interactive classroom manipulatives, and Gemini-powered dynamic lesson planning.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

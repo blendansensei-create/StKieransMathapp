@@ -1,0 +1,609 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  BarChart3,
+  CalendarDays,
+  CheckCircle2,
+  ClipboardCheck,
+  ClipboardEdit,
+  Download,
+  FileText,
+  MonitorPlay,
+  RotateCcw,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+import AssessmentTab from "./components/AssessmentTab";
+import PlannerTab from "./components/PlannerTab";
+import PrincipalReportTab from "./components/PrincipalReportTab";
+import ProgressTab from "./components/ProgressTab";
+import ProjectorTab from "./components/ProjectorTab";
+import PupilProfileCard from "./components/PupilProfileCard";
+import TeacherLogTab from "./components/TeacherLogTab";
+import { EMPTY_HUB_STATE, createDemoHubState } from "./data/demoData";
+import {
+  HubState,
+  ManipulativeTool,
+  PTMAssessmentRecord,
+  SessionLogEntry,
+  SupportGroup,
+  TabId,
+} from "./types";
+import { requestAIPlanUpdate } from "./utils/aiPlanner";
+import { computePupilAnalytics } from "./utils/analytics";
+
+const STORAGE_KEY = "ni_numeracy_hub_v1";
+
+function loadInitialState(): HubState {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as HubState;
+      if (parsed && Array.isArray(parsed.groups)) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Fall back to demo data if localStorage is corrupt
+  }
+  return createDemoHubState();
+}
+
+const NAV_TABS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: "planner", label: "Planner", icon: CalendarDays },
+  { id: "assessment", label: "PTM Check-in", icon: ClipboardCheck },
+  { id: "progress", label: "Progress", icon: BarChart3 },
+  { id: "projector", label: "Projector", icon: MonitorPlay },
+  { id: "log", label: "Teacher Log", icon: ClipboardEdit },
+  { id: "report", label: "Term Report", icon: FileText },
+];
+
+export default function App() {
+  const [hubState, setHubState] = useState<HubState>(loadInitialState);
+  const [activeTab, setActiveTab] = useState<TabId>("planner");
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(
+    () => loadInitialState().groups[0]?.id ?? null
+  );
+  const [projectorTool, setProjectorTool] = useState<ManipulativeTool>(
+    () => loadInitialState().groups[0]?.nextLesson.recommendedTool ?? "ten-frames"
+  );
+
+  // AI status
+  const [aiUpdatingGroupId, setAiUpdatingGroupId] = useState<string | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  // Toast notifications (for Backup Import/Export & Clear Demo Data)
+  const [toast, setToast] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
+
+  // Single-page A4 Pupil Profile Card overlay state
+  const [profileCardTarget, setProfileCardTarget] = useState<{
+    groupId: string;
+    pupilId: string;
+    autoPrint: boolean;
+  } | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Auto-save every change to localStorage
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(hubState));
+    } catch {
+      // Ignore storage quota errors cleanly
+    }
+  }, [hubState]);
+
+  function showToast(kind: "ok" | "error", text: string) {
+    setToast({ kind, text });
+    window.setTimeout(() => {
+      setToast((prev) => (prev?.text === text ? null : prev));
+    }, 4500);
+  }
+
+  // Export Backup (JSON)
+  function handleExportBackup() {
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const blob = new Blob([JSON.stringify(hubState, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ni-numeracy-hub-backup-${dateStamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast("ok", `Backup exported as ni-numeracy-hub-backup-${dateStamp}.json`);
+  }
+
+  // Import Backup (JSON)
+  function handleImportFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result)) as HubState;
+        if (
+          !parsed ||
+          !Array.isArray(parsed.groups) ||
+          !Array.isArray(parsed.assessments) ||
+          !Array.isArray(parsed.sessionLogs)
+        ) {
+          throw new Error("Invalid NI Numeracy Hub backup file format.");
+        }
+        setHubState(parsed);
+        setSelectedGroupId(parsed.groups[0]?.id ?? null);
+        if (parsed.groups[0]) {
+          setProjectorTool(parsed.groups[0].nextLesson.recommendedTool);
+        }
+        showToast(
+          "ok",
+          `Backup imported: ${parsed.groups.length} groups and ${parsed.assessments.length} check-ins restored.`
+        );
+      } catch (err) {
+        showToast(
+          "error",
+          err instanceof Error ? err.message : "Could not read JSON backup file."
+        );
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  }
+
+  function handleClearDemoData() {
+    setHubState(EMPTY_HUB_STATE);
+    setSelectedGroupId(null);
+    setShowClearConfirm(false);
+    showToast("ok", "Demo data cleared. You now have a clean workspace.");
+  }
+
+  function handleRestoreDemoData() {
+    const demo = createDemoHubState();
+    setHubState(demo);
+    setSelectedGroupId(demo.groups[0]?.id ?? null);
+    setProjectorTool(demo.groups[0]?.nextLesson.recommendedTool ?? "ten-frames");
+    showToast("ok", "Sample Northern Ireland P3, P4 & P5 groups loaded.");
+  }
+
+  // Group CRUD
+  function handleSaveGroup(group: SupportGroup, isNew: boolean) {
+    setHubState((prev) => ({
+      ...prev,
+      groups: isNew
+        ? [...prev.groups, group]
+        : prev.groups.map((g) => (g.id === group.id ? group : g)),
+    }));
+    setSelectedGroupId(group.id);
+    showToast("ok", isNew ? `Created group "${group.name}".` : `Updated "${group.name}".`);
+  }
+
+  function handleDeleteGroup(groupId: string) {
+    setHubState((prev) => {
+      const nextGroups = prev.groups.filter((g) => g.id !== groupId);
+      setSelectedGroupId((cur) => (cur === groupId ? nextGroups[0]?.id ?? null : cur));
+      return {
+        ...prev,
+        groups: nextGroups,
+      };
+    });
+    showToast("ok", "Support group deleted.");
+  }
+
+  // Manual Gemini Planner Refresh
+  async function handleRefreshPlanWithAI(groupId: string) {
+    const group = hubState.groups.find((g) => g.id === groupId);
+    if (!group) return;
+    setAiUpdatingGroupId(groupId);
+    setAiError(null);
+    try {
+      const latestLog =
+        hubState.sessionLogs
+          .filter((l) => l.groupId === groupId)
+          .sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
+
+      const updatedPlan = await requestAIPlanUpdate({
+        group,
+        assessments: hubState.assessments,
+        latestLog,
+        triggerSource: "Manual Refresh",
+      });
+
+      setHubState((prev) => ({
+        ...prev,
+        groups: prev.groups.map((g) =>
+          g.id === groupId ? { ...g, nextLesson: updatedPlan } : g
+        ),
+      }));
+      setProjectorTool(updatedPlan.recommendedTool);
+      showToast("ok", `Gemini refreshed the next lesson for ${group.name}.`);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : "Failed to update lesson with Gemini.");
+    } finally {
+      setAiUpdatingGroupId(null);
+    }
+  }
+
+  // Post-Lesson Teacher Log Submission -> Auto-Update Gemini Plan
+  async function handleSubmitSessionLog(
+    entry: SessionLogEntry
+  ): Promise<{ aiUpdated: boolean; aiError?: string }> {
+    const group = hubState.groups.find((g) => g.id === entry.groupId);
+    setHubState((prev) => ({
+      ...prev,
+      sessionLogs: [...prev.sessionLogs, entry],
+    }));
+
+    if (!group) return { aiUpdated: false, aiError: "Group not found." };
+
+    setAiUpdatingGroupId(group.id);
+    setAiError(null);
+    try {
+      const updatedPlan = await requestAIPlanUpdate({
+        group,
+        assessments: hubState.assessments,
+        latestLog: entry,
+        triggerSource: "Post-Lesson Teacher Log",
+      });
+
+      setHubState((prev) => ({
+        ...prev,
+        groups: prev.groups.map((g) =>
+          g.id === group.id ? { ...g, nextLesson: updatedPlan } : g
+        ),
+      }));
+      setProjectorTool(updatedPlan.recommendedTool);
+      return { aiUpdated: true };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Gemini request could not complete.";
+      setAiError(message);
+      return { aiUpdated: false, aiError: message };
+    } finally {
+      setAiUpdatingGroupId(null);
+    }
+  }
+
+  // PTM-Style Adaptive Assessment Completion -> Auto-Update Gemini Plan
+  async function handleCompleteAssessment(
+    record: PTMAssessmentRecord,
+    groupId: string
+  ): Promise<{ aiUpdated: boolean; aiError?: string }> {
+    const nextAssessments = [...hubState.assessments, record];
+    setHubState((prev) => ({
+      ...prev,
+      assessments: [...prev.assessments, record],
+    }));
+
+    const group = hubState.groups.find((g) => g.id === groupId);
+    if (!group) return { aiUpdated: false, aiError: "Group not found." };
+
+    const latestLog =
+      hubState.sessionLogs
+        .filter((l) => l.groupId === groupId)
+        .sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
+
+    setAiUpdatingGroupId(groupId);
+    setAiError(null);
+    try {
+      const updatedPlan = await requestAIPlanUpdate({
+        group,
+        assessments: nextAssessments,
+        latestLog,
+        latestAssessment: record,
+        triggerSource: "PTM-Style Adaptive Check-in",
+      });
+
+      setHubState((prev) => ({
+        ...prev,
+        groups: prev.groups.map((g) =>
+          g.id === groupId ? { ...g, nextLesson: updatedPlan } : g
+        ),
+      }));
+      setProjectorTool(updatedPlan.recommendedTool);
+      return { aiUpdated: true };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Gemini request could not complete.";
+      setAiError(message);
+      return { aiUpdated: false, aiError: message };
+    } finally {
+      setAiUpdatingGroupId(null);
+    }
+  }
+
+  function handleUpdateProfileNote(groupId: string, pupilId: string, note: string) {
+    setHubState((prev) => ({
+      ...prev,
+      groups: prev.groups.map((g) =>
+        g.id !== groupId
+          ? g
+          : {
+              ...g,
+              pupils: g.pupils.map((p) =>
+                p.id === pupilId ? { ...p, profileNote: note } : p
+              ),
+            }
+      ),
+    }));
+  }
+
+  function handleUpdateReportMeta(
+    patch: Partial<Pick<HubState, "schoolName" | "termLabel" | "teacherName" | "principalSummary">>
+  ) {
+    setHubState((prev) => ({ ...prev, ...patch }));
+  }
+
+  // Compute active profile card analytics if open
+  const profileCardAnalytics = useMemo(() => {
+    if (!profileCardTarget) return null;
+    const grp = hubState.groups.find((g) => g.id === profileCardTarget.groupId);
+    const pup = grp?.pupils.find((p) => p.id === profileCardTarget.pupilId);
+    if (!grp || !pup) return null;
+    return computePupilAnalytics(pup, grp, hubState.assessments, hubState.sessionLogs);
+  }, [profileCardTarget, hubState.groups, hubState.assessments, hubState.sessionLogs]);
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
+      <div className="app-main-shell min-h-screen flex flex-col">
+        {/* Top Utility Bar (Hidden when Printing) */}
+        <header className="no-print bg-white border-b border-slate-200">
+          <div className="max-w-[1380px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            {/* Brand Wordmark */}
+            <button
+              type="button"
+              onClick={() => setActiveTab("planner")}
+              className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-slate-950 whitespace-nowrap shrink-0"
+            >
+              NI Numeracy Hub
+            </button>
+
+            {/* Local JSON Backup + Demo Data Controls */}
+            <div className="flex items-center gap-2 overflow-x-auto">
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Download className="w-3.5 h-3.5 text-teal-700" />
+                Export Backup (JSON)
+              </button>
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Upload className="w-3.5 h-3.5 text-teal-700" />
+                Import Backup (JSON)
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={handleImportFileChange}
+                className="hidden"
+              />
+
+              {hubState.groups.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setShowClearConfirm(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 hover:bg-red-50 hover:text-red-700 hover:border-red-200 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Clear Demo Data
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleRestoreDemoData}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-teal-200 bg-teal-50 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Load Demo Data
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* 6-Tab Workspace Navigation Strip */}
+          <nav
+            aria-label="Primary workspace tabs"
+            className="border-t border-slate-100 bg-white"
+          >
+            <div className="max-w-[1380px] mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto">
+              {NAV_TABS.map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`relative inline-flex items-center gap-2 px-4 py-3.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      active
+                        ? "text-teal-800"
+                        : "text-slate-600 hover:text-slate-950"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{tab.label}</span>
+                    {active && (
+                      <span className="absolute bottom-0 left-3 right-3 h-0.5 bg-teal-700 rounded-full" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        </header>
+
+        {/* Inline Toast Feedback */}
+        {toast && (
+          <div className="no-print max-w-[1380px] w-full mx-auto px-4 sm:px-6 pt-4">
+            <div
+              className={`px-4 py-3 rounded-xl border text-sm font-medium flex items-center justify-between gap-3 ${
+                toast.kind === "ok"
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                  : "bg-red-50 border-red-200 text-red-900"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{toast.text}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setToast(null)}
+                className="p-0.5 opacity-70 hover:opacity-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Main Active Tab Viewport */}
+        <main className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 print:p-0 print:max-w-none">
+          {activeTab === "planner" && (
+            <PlannerTab
+              groups={hubState.groups}
+              assessments={hubState.assessments}
+              sessionLogs={hubState.sessionLogs}
+              selectedGroupId={selectedGroupId}
+              onSelectGroup={setSelectedGroupId}
+              onSaveGroup={handleSaveGroup}
+              onDeleteGroup={handleDeleteGroup}
+              onLaunchProjector={(groupId, tool) => {
+                setSelectedGroupId(groupId);
+                setProjectorTool(tool);
+                setActiveTab("projector");
+              }}
+              onOpenTeacherLog={(groupId) => {
+                setSelectedGroupId(groupId);
+                setActiveTab("log");
+              }}
+              onRefreshPlanWithAI={handleRefreshPlanWithAI}
+              aiUpdatingGroupId={aiUpdatingGroupId}
+              aiError={aiError}
+              onClearAiError={() => setAiError(null)}
+              onRestoreDemoData={handleRestoreDemoData}
+            />
+          )}
+
+          {activeTab === "assessment" && (
+            <AssessmentTab
+              groups={hubState.groups}
+              assessments={hubState.assessments}
+              onCompleteAssessment={handleCompleteAssessment}
+              onNavigateToPlanner={(groupId) => {
+                setSelectedGroupId(groupId);
+                setActiveTab("planner");
+              }}
+            />
+          )}
+
+          {activeTab === "progress" && (
+            <ProgressTab
+              groups={hubState.groups}
+              assessments={hubState.assessments}
+              sessionLogs={hubState.sessionLogs}
+              onOpenProfileCard={(groupId, pupilId, autoPrint = false) =>
+                setProfileCardTarget({ groupId, pupilId, autoPrint })
+              }
+            />
+          )}
+
+          {activeTab === "projector" && (
+            <ProjectorTab
+              groups={hubState.groups}
+              selectedGroupId={selectedGroupId}
+              activeTool={projectorTool}
+              onSelectGroup={setSelectedGroupId}
+              onSelectTool={setProjectorTool}
+            />
+          )}
+
+          {activeTab === "log" && (
+            <TeacherLogTab
+              groups={hubState.groups}
+              sessionLogs={hubState.sessionLogs}
+              selectedGroupId={selectedGroupId}
+              onSelectGroup={setSelectedGroupId}
+              onSubmitSessionLog={handleSubmitSessionLog}
+              onNavigateToPlanner={(groupId) => {
+                setSelectedGroupId(groupId);
+                setActiveTab("planner");
+              }}
+            />
+          )}
+
+          {activeTab === "report" && (
+            <PrincipalReportTab
+              state={hubState}
+              onUpdateReportMeta={handleUpdateReportMeta}
+              onOpenProfileCard={(groupId, pupilId, autoPrint = false) =>
+                setProfileCardTarget({ groupId, pupilId, autoPrint })
+              }
+            />
+          )}
+        </main>
+
+        {/* Quiet Footer (Hidden when Printing) */}
+        <footer className="no-print border-t border-slate-200 bg-white mt-auto">
+          <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span>
+              NI Numeracy Support Hub · Aligned to CCEA Northern Ireland Curriculum (P2–P7 / PTM 6–11)
+            </span>
+            <span>All pupil records saved locally in browser storage · Use Export Backup (JSON) for USB archiving</span>
+          </div>
+        </footer>
+      </div>
+
+      {/* Clear Demo Data Confirmation Modal */}
+      {showClearConfirm && (
+        <div className="no-print fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 space-y-4">
+            <h3 className="text-lg font-bold text-slate-900">Clear All Current Data?</h3>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              This removes the sample groups, check-ins, and teacher logs so you can start fresh with your own school groups. Export a JSON backup first if you want to keep any changes.
+            </p>
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowClearConfirm(false)}
+                className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleClearDemoData}
+                className="px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700"
+              >
+                Clear Data
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Printable Single-Page A4 Pupil Profile Card Overlay */}
+      {profileCardAnalytics && (
+        <PupilProfileCard
+          analytics={profileCardAnalytics}
+          schoolName={hubState.schoolName}
+          termLabel={hubState.termLabel}
+          teacherName={hubState.teacherName}
+          onUpdateProfileNote={handleUpdateProfileNote}
+          onClose={() => setProfileCardTarget(null)}
+          autoPrint={profileCardTarget?.autoPrint}
+        />
+      )}
+    </div>
+  );
+}

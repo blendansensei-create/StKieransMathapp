@@ -1,0 +1,677 @@
+import React, { useMemo, useState } from "react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  CheckCircle2,
+  ClipboardCheck,
+  Loader2,
+  Play,
+  Star,
+} from "lucide-react";
+import { PTM_QUESTION_BANK, PTMQuestion } from "../data/questionBank";
+import {
+  AssessmentType,
+  NIStrand,
+  PTMAssessmentRecord,
+  Pupil,
+  StrandScores,
+  SupportGroup,
+  YEAR_GROUP_META,
+} from "../types";
+import {
+  formatUKDate,
+  getPupilAssessments,
+  getRagColour,
+  getRagStatus,
+} from "../utils/analytics";
+import QuestionVisualAid from "./QuestionVisualAid";
+
+interface AssessmentTabProps {
+  groups: SupportGroup[];
+  assessments: PTMAssessmentRecord[];
+  onCompleteAssessment: (
+    record: PTMAssessmentRecord,
+    groupId: string
+  ) => Promise<{ aiUpdated: boolean; aiError?: string }>;
+  onNavigateToPlanner: (groupId: string) => void;
+}
+
+const TOTAL_QUESTIONS = 12;
+const STRAND_CYCLE: NIStrand[] = [
+  "Number",
+  "Measures",
+  "Shape & Space",
+  "Handling Data",
+];
+
+interface AnsweredItem {
+  question: PTMQuestion;
+  correct: boolean;
+}
+
+function pickNextQuestion(
+  targetLevel: number,
+  targetStrand: NIStrand,
+  usedIds: Set<string>
+): PTMQuestion {
+  // 1. Exact level & strand
+  const exact = PTM_QUESTION_BANK.filter(
+    (q) => q.level === targetLevel && q.strand === targetStrand && !usedIds.has(q.id)
+  );
+  if (exact.length > 0) return exact[0];
+
+  // 2. Nearest level in same strand
+  const sameStrand = PTM_QUESTION_BANK.filter(
+    (q) => q.strand === targetStrand && !usedIds.has(q.id)
+  ).sort((a, b) => Math.abs(a.level - targetLevel) - Math.abs(b.level - targetLevel));
+  if (sameStrand.length > 0) return sameStrand[0];
+
+  // 3. Any unused question nearest level
+  const anyUnused = PTM_QUESTION_BANK.filter((q) => !usedIds.has(q.id)).sort(
+    (a, b) => Math.abs(a.level - targetLevel) - Math.abs(b.level - targetLevel)
+  );
+  return anyUnused[0] ?? PTM_QUESTION_BANK[0];
+}
+
+export default function AssessmentTab({
+  groups,
+  assessments,
+  onCompleteAssessment,
+  onNavigateToPlanner,
+}: AssessmentTabProps) {
+  const [selectedGroupId, setSelectedGroupId] = useState<string>(groups[0]?.id ?? "");
+  const activeGroup =
+    groups.find((g) => g.id === selectedGroupId) ?? groups[0] ?? null;
+
+  const [selectedPupilId, setSelectedPupilId] = useState<string>(
+    activeGroup?.pupils[0]?.id ?? ""
+  );
+  const activePupil: Pupil | null =
+    activeGroup?.pupils.find((p) => p.id === selectedPupilId) ??
+    activeGroup?.pupils[0] ??
+    null;
+
+  const [checkInType, setCheckInType] = useState<AssessmentType>("Monthly");
+
+  // Active assessment session state
+  const [mode, setMode] = useState<"setup" | "active" | "celebration">("setup");
+  const [currentDifficulty, setCurrentDifficulty] = useState<number>(2);
+  const [consecCorrect, setConsecCorrect] = useState(0);
+  const [consecWrong, setConsecWrong] = useState(0);
+  const [usedIds, setUsedIds] = useState<Set<string>>(new Set());
+  const [currentQuestion, setCurrentQuestion] = useState<PTMQuestion | null>(null);
+  const [answered, setAnswered] = useState<AnsweredItem[]>([]);
+  const [tappedIdx, setTappedIdx] = useState<number | null>(null);
+  const [savedRecord, setSavedRecord] = useState<PTMAssessmentRecord | null>(null);
+  const [aiStatus, setAiStatus] = useState<{
+    loading: boolean;
+    updated?: boolean;
+    error?: string;
+  }>({ loading: false });
+
+  const pupilHistory = useMemo(
+    () => (activePupil ? getPupilAssessments(activePupil.id, assessments) : []),
+    [activePupil, assessments]
+  );
+
+  function startCheckIn() {
+    if (!activePupil) return;
+    const startLvl = YEAR_GROUP_META[activePupil.yearGroup].startDifficulty;
+    const firstStrand = STRAND_CYCLE[0];
+    const firstQ = pickNextQuestion(startLvl, firstStrand, new Set());
+
+    setCurrentDifficulty(startLvl);
+    setConsecCorrect(0);
+    setConsecWrong(0);
+    setUsedIds(new Set([firstQ.id]));
+    setCurrentQuestion(firstQ);
+    setAnswered([]);
+    setTappedIdx(null);
+    setSavedRecord(null);
+    setAiStatus({ loading: false });
+    setMode("active");
+  }
+
+  function handleAnswerTap(optionIndex: number) {
+    if (!currentQuestion || !activePupil || !activeGroup || tappedIdx !== null) return;
+    setTappedIdx(optionIndex);
+
+    const isCorrect = optionIndex === currentQuestion.correctIndex;
+    const nextAnswered: AnsweredItem[] = [
+      ...answered,
+      { question: currentQuestion, correct: isCorrect },
+    ];
+
+    // Adaptive branching: 2 right -> step up; 2 wrong -> step down gently
+    let nextLevel = currentDifficulty;
+    let nextConsecCorrect = isCorrect ? consecCorrect + 1 : 0;
+    let nextConsecWrong = isCorrect ? 0 : consecWrong + 1;
+
+    if (nextConsecCorrect >= 2) {
+      nextLevel = Math.min(6, currentDifficulty + 1);
+      nextConsecCorrect = 0;
+    } else if (nextConsecWrong >= 2) {
+      nextLevel = Math.max(1, currentDifficulty - 1);
+      nextConsecWrong = 0;
+    }
+
+    setTimeout(async () => {
+      setAnswered(nextAnswered);
+      setCurrentDifficulty(nextLevel);
+      setConsecCorrect(nextConsecCorrect);
+      setConsecWrong(nextConsecWrong);
+      setTappedIdx(null);
+
+      if (nextAnswered.length >= TOTAL_QUESTIONS) {
+        // Compute PTM-style results
+        const startLvl = YEAR_GROUP_META[activePupil.yearGroup].startDifficulty;
+        const correctCount = nextAnswered.filter((a) => a.correct).length;
+        const avgAttemptedLevel =
+          nextAnswered.reduce((s, a) => s + a.question.level, 0) / nextAnswered.length;
+
+        // PTM-style standardised indicator centred around 100 (range 72–128)
+        const accuracyComponent = (correctCount / TOTAL_QUESTIONS - 0.58) * 34;
+        const levelBonus = (avgAttemptedLevel - startLvl) * 9;
+        const scaledScore = Math.max(
+          72,
+          Math.min(128, Math.round(98 + accuracyComponent + levelBonus))
+        );
+
+        const calcStrandPct = (strand: NIStrand) => {
+          const items = nextAnswered.filter((a) => a.question.strand === strand);
+          if (items.length === 0) return 50;
+          const hits = items.filter((a) => a.correct).length;
+          return Math.round((hits / items.length) * 100);
+        };
+
+        const strandScores: StrandScores = {
+          Number: calcStrandPct("Number"),
+          Measures: calcStrandPct("Measures"),
+          "Shape & Space": calcStrandPct("Shape & Space"),
+          "Handling Data": calcStrandPct("Handling Data"),
+        };
+
+        const calcProcessPct = (proc: "Fluency" | "Reasoning") => {
+          const items = nextAnswered.filter((a) => a.question.process === proc);
+          if (items.length === 0) return 50;
+          const hits = items.filter((a) => a.correct).length;
+          return Math.round((hits / items.length) * 100);
+        };
+
+        const record: PTMAssessmentRecord = {
+          id: `asm-${Date.now()}`,
+          pupilId: activePupil.id,
+          type: checkInType,
+          date: new Date().toISOString().slice(0, 10),
+          ptmEquivalent: YEAR_GROUP_META[activePupil.yearGroup].ptmLevel,
+          scaledScore,
+          secureLevel: nextLevel,
+          correctCount,
+          totalQuestions: TOTAL_QUESTIONS,
+          strandScores,
+          processScores: {
+            Fluency: calcProcessPct("Fluency"),
+            Reasoning: calcProcessPct("Reasoning"),
+          },
+        };
+
+        setSavedRecord(record);
+        setMode("celebration");
+        setAiStatus({ loading: true });
+
+        const aiResult = await onCompleteAssessment(record, activeGroup.id);
+        setAiStatus({
+          loading: false,
+          updated: aiResult.aiUpdated,
+          error: aiResult.aiError,
+        });
+      } else {
+        const nextStrand = STRAND_CYCLE[nextAnswered.length % STRAND_CYCLE.length];
+        const nextQ = pickNextQuestion(nextLevel, nextStrand, usedIds);
+        const nextUsed = new Set(usedIds);
+        nextUsed.add(nextQ.id);
+        setUsedIds(nextUsed);
+        setCurrentQuestion(nextQ);
+      }
+    }, 320);
+  }
+
+  if (!activeGroup) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-xl p-10 text-center max-w-xl mx-auto">
+        <h2 className="text-xl font-bold text-slate-900 mb-2">No Support Groups Found</h2>
+        <p className="text-sm text-slate-600">
+          Add a group and pupils in the Planner tab first to run Baseline or Monthly PTM-style check-ins.
+        </p>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // ACTIVE KID-FRIENDLY ASSESSMENT SCREEN
+  // =========================================================================
+  if (mode === "active" && currentQuestion && activePupil) {
+    const qNumber = answered.length + 1;
+    const progressPct = Math.round(((qNumber - 1) / TOTAL_QUESTIONS) * 100);
+
+    return (
+      <div className="max-w-3xl mx-auto">
+        <div className="bg-[#FFFDF7] border-2 border-slate-200 rounded-3xl p-6 sm:p-10 space-y-7">
+          {/* Calm Kid-Friendly Header */}
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-teal-700 text-white font-display font-bold flex items-center justify-center text-lg">
+                {activePupil.name.charAt(0)}
+              </div>
+              <div>
+                <div className="font-display font-bold text-slate-900 text-lg leading-tight">
+                  {activePupil.name}
+                </div>
+                <div className="text-xs font-medium text-slate-500">
+                  Question {qNumber} of {TOTAL_QUESTIONS}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setMode("setup")}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Teacher Exit
+            </button>
+          </div>
+
+          {/* Progress Bar */}
+          <div className="w-full h-3.5 bg-slate-200 rounded-full overflow-hidden">
+            <div
+              style={{ width: `${Math.max(8, progressPct)}%` }}
+              className="h-full bg-teal-600 rounded-full transition-all duration-300"
+            />
+          </div>
+
+          {/* Question Prompt */}
+          <div className="text-center space-y-2">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 leading-snug text-balance">
+              {currentQuestion.prompt}
+            </h2>
+          </div>
+
+          {/* Clean Visual Prompt */}
+          <div className="py-2 flex justify-center">
+            <QuestionVisualAid visual={currentQuestion.visual} />
+          </div>
+
+          {/* Large Tap-Friendly Answer Pad */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            {currentQuestion.options.map((opt, idx) => {
+              const isTapped = tappedIdx === idx;
+              return (
+                <button
+                  key={`${currentQuestion.id}-${idx}`}
+                  type="button"
+                  onClick={() => handleAnswerTap(idx)}
+                  className={`min-h-[72px] px-6 py-4 rounded-2xl border-2 font-display text-xl sm:text-2xl font-bold transition-all active:scale-[0.98] ${
+                    isTapped
+                      ? "bg-teal-700 text-white border-teal-800 scale-[0.99]"
+                      : "bg-white text-slate-900 border-slate-300 hover:border-teal-600 hover:bg-teal-50/40"
+                  }`}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // CELEBRATION + TEACHER SUMMARY SCREEN
+  // =========================================================================
+  if (mode === "celebration" && savedRecord && activePupil) {
+    return (
+      <div className="max-w-3xl mx-auto space-y-6">
+        {/* Kid-Friendly Celebration Card */}
+        <div className="bg-[#FFFDF7] border-2 border-teal-200 rounded-3xl p-8 sm:p-10 text-center space-y-4">
+          <div className="w-20 h-20 mx-auto rounded-full bg-amber-100 border-4 border-amber-400 flex items-center justify-center">
+            <Star className="w-10 h-10 text-amber-500 fill-amber-400" />
+          </div>
+          <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900">
+            Brilliant Work, {activePupil.name}!
+          </h2>
+          <p className="text-base text-slate-700 max-w-md mx-auto">
+            You finished all {savedRecord.totalQuestions} maths puzzles. Give yourself a big thumbs up and hand the screen back to your teacher!
+          </p>
+        </div>
+
+        {/* AI Update Status */}
+        <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 text-sm">
+            {aiStatus.loading ? (
+              <>
+                <Loader2 className="w-5 h-5 text-teal-700 animate-spin shrink-0" />
+                <span className="font-medium text-slate-700">
+                  Sending {activePupil.name}&apos;s NI strand breakdown to Gemini to update {activeGroup.name}&apos;s next lesson...
+                </span>
+              </>
+            ) : aiStatus.updated ? (
+              <>
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <span className="font-medium text-emerald-900">
+                  Saved! Gemini has automatically updated {activeGroup.name}&apos;s next scheduled lesson in the Dynamic Planner.
+                </span>
+              </>
+            ) : (
+              <>
+                <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
+                <span className="font-medium text-amber-900">
+                  Check-in saved locally. Gemini planner update did not complete: {aiStatus.error}
+                </span>
+              </>
+            )}
+          </div>
+          {!aiStatus.loading && (
+            <button
+              type="button"
+              onClick={() => onNavigateToPlanner(activeGroup.id)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 whitespace-nowrap shrink-0"
+            >
+              View Updated Plan
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Teacher PTM-Style Summary Card */}
+        <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
+            <div>
+              <p className="text-xs font-medium text-slate-500">
+                Teacher Summary · {savedRecord.type} Check-in · {formatUKDate(savedRecord.date)}
+              </p>
+              <h3 className="text-xl font-bold text-slate-900">
+                {activePupil.name} — {savedRecord.ptmEquivalent} Indicator
+              </h3>
+            </div>
+            <div className="text-right tabular-nums">
+              <div className="text-3xl font-extrabold text-teal-800 font-mono">
+                {savedRecord.scaledScore}
+              </div>
+              <div className="text-xs text-slate-500">
+                PTM-Style Scaled Score (100 = Expected)
+              </div>
+            </div>
+          </div>
+
+          {/* Strand Breakdown */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-bold text-slate-600">
+              CCEA NI Curriculum Strand Breakdown
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {(Object.entries(savedRecord.strandScores) as Array<[NIStrand, number]>).map(
+                ([strand, pct]) => {
+                  const rag = getRagStatus(pct);
+                  const c = getRagColour(rag);
+                  return (
+                    <div
+                      key={strand}
+                      className={`p-3.5 rounded-lg border ${c.bg} ${c.border} flex items-center justify-between`}
+                    >
+                      <div>
+                        <div className="font-semibold text-sm text-slate-900">{strand}</div>
+                        <div className={`text-xs font-semibold ${c.text}`}>{rag}</div>
+                      </div>
+                      <div className="font-mono text-lg font-bold text-slate-900 tabular-nums">
+                        {pct}%
+                      </div>
+                    </div>
+                  );
+                }
+              )}
+            </div>
+          </div>
+
+          {/* Process Split */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+            <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <div>
+                <div className="text-xs font-semibold text-slate-500">
+                  Fluency in Facts &amp; Procedures
+                </div>
+                <div className="text-sm font-bold text-slate-900 mt-0.5">
+                  {getRagStatus(savedRecord.processScores.Fluency)}
+                </div>
+              </div>
+              <div className="font-mono text-xl font-bold text-slate-900 tabular-nums">
+                {savedRecord.processScores.Fluency}%
+              </div>
+            </div>
+            <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <div>
+                <div className="text-xs font-semibold text-slate-500">
+                  Conceptual Understanding &amp; Reasoning
+                </div>
+                <div className="text-sm font-bold text-slate-900 mt-0.5">
+                  {getRagStatus(savedRecord.processScores.Reasoning)}
+                </div>
+              </div>
+              <div className="font-mono text-xl font-bold text-slate-900 tabular-nums">
+                {savedRecord.processScores.Reasoning}%
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <button
+              type="button"
+              onClick={() => setMode("setup")}
+              className="px-5 py-2.5 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800"
+            >
+              Done — Return to Check-in Launcher
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // TEACHER CHECK-IN LAUNCHER VIEW
+  // =========================================================================
+  return (
+    <div className="space-y-8">
+      <div>
+        <p className="text-xs font-medium text-teal-700 mb-1">
+          GL Assessment PTM 6–11 Structure · Baseline &amp; Monthly Progress Check-Ins Only
+        </p>
+        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+          PTM-Style Adaptive Assessment
+        </h1>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Launcher Config */}
+        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-6">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">
+              Launch a Pupil Check-In (12 Visual Questions)
+            </h2>
+            <p className="text-sm text-slate-600 mt-1 leading-relaxed">
+              Questions start calibrated to the pupil&apos;s NI Year Group and adapt gently: 2 correct in a row steps up difficulty; 2 incorrect steps down to pinpoint their secure level without frustration.
+            </p>
+          </div>
+
+          {/* Group Selection */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-2">
+              1. Select Support Group
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {groups.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedGroupId(g.id);
+                    setSelectedPupilId(g.pupils[0]?.id ?? "");
+                  }}
+                  className={`px-3.5 py-2.5 rounded-lg border text-sm font-semibold transition-colors ${
+                    activeGroup.id === g.id
+                      ? "bg-teal-700 text-white border-teal-700"
+                      : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  {g.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Pupil Selection */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-2">
+              2. Select Pupil
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {activeGroup.pupils.map((p) => {
+                const selected = activePupil?.id === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setSelectedPupilId(p.id)}
+                    className={`p-3 rounded-xl border text-left transition-colors ${
+                      selected
+                        ? "bg-teal-50 border-teal-600 text-teal-950"
+                        : "bg-white border-slate-200 text-slate-800 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="font-bold text-sm">{p.name}</div>
+                    <div className="text-xs text-slate-500 mt-0.5">
+                      {YEAR_GROUP_META[p.yearGroup].label} ·{" "}
+                      {YEAR_GROUP_META[p.yearGroup].ptmLevel}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Check-in Type */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-2">
+              3. Check-In Period (Auto Date-Stamped)
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              {(["Baseline", "Monthly"] as AssessmentType[]).map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setCheckInType(type)}
+                  className={`p-3.5 rounded-xl border text-left transition-colors ${
+                    checkInType === type
+                      ? "bg-slate-900 text-white border-slate-900"
+                      : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  <div className="font-bold text-sm">
+                    {type === "Baseline" ? "Baseline Test" : "Monthly Progress Check"}
+                  </div>
+                  <div
+                    className={`text-xs mt-0.5 ${
+                      checkInType === type ? "text-slate-300" : "text-slate-500"
+                    }`}
+                  >
+                    {type === "Baseline"
+                      ? "Initial term starting level"
+                      : "Tracks progress & updates AI plan"}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={!activePupil}
+            onClick={startCheckIn}
+            className="w-full inline-flex items-center justify-center gap-2.5 py-4 px-6 rounded-xl bg-teal-700 text-white font-display font-bold text-lg hover:bg-teal-800 disabled:opacity-50 transition-colors"
+          >
+            <Play className="w-5 h-5 fill-current" />
+            Launch {checkInType} Check-In for {activePupil?.name ?? "Pupil"}
+          </button>
+        </div>
+
+        {/* Right: Selected Pupil Check-In History */}
+        <aside className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+          <div className="flex items-center gap-2.5">
+            <ClipboardCheck className="w-5 h-5 text-teal-700" />
+            <h2 className="text-lg font-bold text-slate-900">
+              {activePupil ? `${activePupil.name} — Recorded Check-Ins` : "Check-In History"}
+            </h2>
+          </div>
+
+          {activePupil && (
+            <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
+              <div>
+                <span className="font-semibold text-slate-800">Starting Calibration: </span>
+                {YEAR_GROUP_META[activePupil.yearGroup].label} (
+                {YEAR_GROUP_META[activePupil.yearGroup].ptmLevel} ·{" "}
+                {YEAR_GROUP_META[activePupil.yearGroup].keyStage})
+              </div>
+              <div>
+                <span className="font-semibold text-slate-800">Coverage: </span>
+                Number (UK £/p), Measures (cm/m/g/kg/ml/l/Time), Shape &amp; Space, Handling Data
+              </div>
+            </div>
+          )}
+
+          {pupilHistory.length === 0 ? (
+            <div className="py-8 text-center text-sm text-slate-500">
+              No PTM-style check-ins recorded yet for {activePupil?.name}. Run a Baseline Test to establish their starting profile.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-200">
+              {pupilHistory
+                .slice()
+                .reverse()
+                .map((rec) => (
+                  <div key={rec.id} className="py-3.5 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="font-semibold text-sm text-slate-900">
+                          {rec.type} Check-In
+                        </span>
+                        <span className="text-xs text-slate-500 ml-2">
+                          {formatUKDate(rec.date)}
+                        </span>
+                      </div>
+                      <div className="inline-flex items-center gap-1.5 font-mono font-bold text-sm text-teal-800 tabular-nums">
+                        <Award className="w-4 h-4" />
+                        {rec.scaledScore}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 text-xs text-slate-600 tabular-nums">
+                      <span>Number: {rec.strandScores.Number}%</span>
+                      <span>Measures: {rec.strandScores.Measures}%</span>
+                      <span>Shape &amp; Space: {rec.strandScores["Shape & Space"]}%</span>
+                      <span>Handling Data: {rec.strandScores["Handling Data"]}%</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 tabular-nums">
+                      Fluency {rec.processScores.Fluency}% · Reasoning {rec.processScores.Reasoning}%
+                    </div>
+                  </div>
+                ))}
+            </div>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
