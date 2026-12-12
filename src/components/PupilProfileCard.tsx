@@ -1,12 +1,18 @@
 import React, { useEffect } from "react";
 import { Printer, X } from "lucide-react";
-import { NIStrand, SCHEDULE_LABELS, YEAR_GROUP_META } from "../types";
+import { GLPtmBaseline, NIStrand, SCHEDULE_LABELS, YEAR_GROUP_META } from "../types";
 import {
   PupilAnalytics,
+  buildFallbackPupilSnapshot,
   formatUKDate,
+  getAssessmentAccuracyPct,
   getRagColour,
   getRagStatus,
+  getStanineBand,
 } from "../utils/analytics";
+import CurrentPupilSnapshotCard from "./CurrentPupilSnapshotCard";
+import GLPtmBaselineSection from "./GLPtmBaselineSection";
+import SchoolBadge from "./SchoolBadge";
 
 interface PupilProfileCardProps {
   analytics: PupilAnalytics;
@@ -14,6 +20,9 @@ interface PupilProfileCardProps {
   termLabel: string;
   teacherName: string;
   onUpdateProfileNote: (groupId: string, pupilId: string, note: string) => void;
+  onSaveGlPtmBaseline: (groupId: string, pupilId: string, baseline: GLPtmBaseline) => void;
+  onRefreshPupilSnapshot: (groupId: string, pupilId: string) => Promise<void>;
+  refreshingSnapshot: boolean;
   onClose: () => void;
   autoPrint?: boolean;
 }
@@ -24,11 +33,15 @@ export default function PupilProfileCard({
   termLabel,
   teacherName,
   onUpdateProfileNote,
+  onSaveGlPtmBaseline,
+  onRefreshPupilSnapshot,
+  refreshingSnapshot,
   onClose,
   autoPrint = false,
 }: PupilProfileCardProps) {
-  const { pupil, group, baseline, latest, scoreGain } = analytics;
+  const { pupil, group, baseline, latest } = analytics;
   const yearMeta = YEAR_GROUP_META[pupil.yearGroup];
+  const snapshot = pupil.currentSnapshot ?? buildFallbackPupilSnapshot(analytics);
 
   function triggerSinglePagePrint() {
     document.body.classList.add("printing-pupil-card");
@@ -39,7 +52,6 @@ export default function PupilProfileCard({
     window.addEventListener("afterprint", cleanup);
     setTimeout(() => {
       window.print();
-      // Fallback cleanup in case afterprint doesn't fire in embedded preview
       setTimeout(() => {
         document.body.classList.remove("printing-pupil-card");
       }, 1500);
@@ -52,22 +64,16 @@ export default function PupilProfileCard({
     }
   }, [autoPrint]);
 
-  const primaryNextStep = analytics.priorityGapStrand
-    ? `Targeted small-group support in ${analytics.priorityGapStrand.strand} (currently ${analytics.priorityGapStrand.score}% — ${getRagStatus(
-        analytics.priorityGapStrand.score
-      )}). ${group.nextLesson.niObjective}`
-    : group.nextLesson.niObjective;
-
   return (
     <div className="pupil-card-print-overlay fixed inset-0 z-50 bg-slate-900/55 overflow-y-auto p-4 sm:p-8 flex justify-center items-start">
-      <div className="bg-white border border-slate-300 rounded-xl w-full max-w-[820px] shadow-xl print-flat print:border-0 print:rounded-none">
+      <div className="bg-white border border-slate-300 rounded-xl w-full max-w-[860px] shadow-xl print-flat print:border-0 print:rounded-none">
         {/* Non-printable Action Bar */}
         <div className="no-print px-6 py-3.5 bg-slate-50 border-b border-slate-200 rounded-t-xl flex items-center justify-between gap-3">
           <div>
             <span className="text-sm font-bold text-slate-900">
-              A4 Pupil Numeracy Profile Card — {pupil.name}
+              Pupil Numeracy Profile &amp; GL PTM Record — {pupil.name}
             </span>
-            <span className="text-xs text-slate-500 ml-2">
+            <span className="text-xs text-slate-500 ml-2 hidden sm:inline">
               Formatted for single-page A4 print or Save as PDF
             </span>
           </div>
@@ -93,20 +99,23 @@ export default function PupilProfileCard({
 
         {/* Printable Single-Page A4 Body */}
         <div className="p-7 sm:p-9 space-y-6 text-slate-900">
-          {/* Header */}
+          {/* Header with St Kieran's Inline SVG Badge */}
           <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b-2 border-slate-900">
-            <div>
-              <div className="text-xs font-semibold text-teal-800">
-                {schoolName} · {termLabel}
+            <div className="flex items-start gap-3.5">
+              <SchoolBadge className="w-14 h-14 shrink-0" />
+              <div>
+                <div className="text-xs font-semibold text-teal-800">
+                  {schoolName} · {termLabel}
+                </div>
+                <h2 className="font-display text-3xl font-extrabold text-slate-950 mt-0.5">
+                  {pupil.name}
+                </h2>
+                <p className="text-sm text-slate-600 mt-1">
+                  {yearMeta.label} ({yearMeta.ptmLevel} · {yearMeta.keyStage}) · Group:{" "}
+                  <span className="font-semibold text-slate-800">{group.name}</span> (
+                  {SCHEDULE_LABELS[group.schedule]})
+                </p>
               </div>
-              <h2 className="font-display text-3xl font-extrabold text-slate-950 mt-0.5">
-                {pupil.name}
-              </h2>
-              <p className="text-sm text-slate-600 mt-1">
-                {yearMeta.label} ({yearMeta.ptmLevel} · {yearMeta.keyStage}) · Group:{" "}
-                <span className="font-semibold text-slate-800">{group.name}</span> (
-                {SCHEDULE_LABELS[group.schedule]})
-              </p>
             </div>
             <div className="text-right text-xs text-slate-600 space-y-0.5">
               <div className="font-bold text-slate-900 text-sm">
@@ -121,6 +130,36 @@ export default function PupilProfileCard({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
               <div className="text-[11px] font-semibold text-slate-500">
+                GL PTM Baseline SAS
+              </div>
+              <div className="font-mono text-2xl font-bold text-slate-950 tabular-nums mt-0.5">
+                {pupil.glPtmBaseline ? pupil.glPtmBaseline.sas : "—"}
+              </div>
+              <div className="text-[11px] text-slate-500">
+                {pupil.glPtmBaseline
+                  ? `Stanine ${pupil.glPtmBaseline.stanine}/9 · ${pupil.glPtmBaseline.assessmentWindow}`
+                  : "Not logged"}
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
+              <div className="text-[11px] font-semibold text-slate-500">
+                12-Q Check-In Accuracy
+              </div>
+              <div className="font-mono text-2xl font-bold text-teal-800 tabular-nums mt-0.5">
+                {latest ? `${getAssessmentAccuracyPct(latest)}%` : "—"}
+              </div>
+              <div className="text-[11px] text-slate-500 tabular-nums">
+                {baseline && latest && baseline.id !== latest.id
+                  ? `From ${getAssessmentAccuracyPct(baseline)}% baseline`
+                  : latest
+                  ? `${latest.correctCount}/${latest.totalQuestions} correct`
+                  : "Not recorded"}
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
+              <div className="text-[11px] font-semibold text-slate-500">
                 Attendance Rate
               </div>
               <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
@@ -133,48 +172,75 @@ export default function PupilProfileCard({
 
             <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
               <div className="text-[11px] font-semibold text-slate-500">
-                Baseline {yearMeta.ptmLevel}
+                Classroom Ratings
               </div>
-              <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
-                {baseline ? baseline.scaledScore : "—"}
-              </div>
-              <div className="text-[11px] text-slate-500">
-                {baseline ? formatUKDate(baseline.date) : "Not recorded"}
-              </div>
-            </div>
-
-            <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
-              <div className="text-[11px] font-semibold text-slate-500">
-                Latest {yearMeta.ptmLevel}
-              </div>
-              <div className="font-mono text-2xl font-bold text-teal-800 tabular-nums mt-0.5">
-                {latest ? latest.scaledScore : "—"}
+              <div className="font-mono text-xl font-bold text-slate-900 tabular-nums mt-1">
+                {analytics.avgEffort ?? "—"} / {analytics.avgUnderstanding ?? "—"}
               </div>
               <div className="text-[11px] text-slate-500">
-                {latest ? formatUKDate(latest.date) : "Not recorded"}
-              </div>
-            </div>
-
-            <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
-              <div className="text-[11px] font-semibold text-slate-500">
-                Scaled Score Progress
-              </div>
-              <div
-                className={`font-mono text-2xl font-bold tabular-nums mt-0.5 ${
-                  scoreGain !== null && scoreGain >= 0
-                    ? "text-emerald-700"
-                    : "text-slate-900"
-                }`}
-              >
-                {scoreGain !== null
-                  ? `${scoreGain >= 0 ? "+" : ""}${scoreGain} pts`
-                  : "Baseline only"}
-              </div>
-              <div className="text-[11px] text-slate-500 tabular-nums">
-                Effort {analytics.avgEffort ?? "—"}/3 · Und. {analytics.avgUnderstanding ?? "—"}/3
+                Mean Effort / Understanding (1–3)
               </div>
             </div>
           </div>
+
+          {/* Interactive Current Pupil Snapshot (Screen) + Print-clean Snapshot */}
+          <div className="no-print">
+            <CurrentPupilSnapshotCard
+              analytics={analytics}
+              onRefreshSnapshot={onRefreshPupilSnapshot}
+              refreshing={refreshingSnapshot}
+            />
+          </div>
+
+          <div className="hidden print:block p-4 rounded-lg border border-slate-300 space-y-2">
+            <div className="text-xs font-bold text-teal-900">
+              Current Pupil Snapshot
+            </div>
+            <p className="text-xs text-slate-800 leading-relaxed">{snapshot.narrative}</p>
+            <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
+              <div>
+                <strong>Strength:</strong> {snapshot.currentStrength}
+              </div>
+              <div>
+                <strong>Sticking Point:</strong> {snapshot.keyStickingPoint}
+              </div>
+              <div>
+                <strong>Next Focus:</strong> {snapshot.nextSessionFocus}
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive GL Assessment PTM Baseline Section (Screen) + Print Summary */}
+          <div className="no-print">
+            <GLPtmBaselineSection
+              pupil={pupil}
+              groupId={group.id}
+              onSaveBaseline={onSaveGlPtmBaseline}
+              compact
+            />
+          </div>
+
+          {pupil.glPtmBaseline && (
+            <div className="hidden print:block p-3.5 rounded-lg border border-slate-300 text-xs space-y-1">
+              <div className="font-bold text-slate-900">
+                Formal GL Assessment PTM Baseline ({pupil.glPtmBaseline.assessmentWindow})
+              </div>
+              <div>
+                SAS: <strong>{pupil.glPtmBaseline.sas}</strong> (100 = national average) · Stanine:{" "}
+                <strong>{pupil.glPtmBaseline.stanine}/9</strong> (
+                {getStanineBand(pupil.glPtmBaseline.stanine)})
+              </div>
+              <div>
+                <strong>Priority Weak CCEA Strands:</strong>{" "}
+                {pupil.glPtmBaseline.weakStrands.join(", ") || "None recorded"}
+              </div>
+              {pupil.glPtmBaseline.notes && (
+                <div>
+                  <strong>Diagnostic Notes:</strong> {pupil.glPtmBaseline.notes}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Red / Amber / Green NI Curriculum Strand Status */}
           <div className="space-y-2.5">
@@ -218,40 +284,6 @@ export default function PupilProfileCard({
                 Complete a Baseline PTM Check-in to display strand mastery status.
               </p>
             )}
-          </div>
-
-          {/* Top 3 Classroom Strengths & Primary Next Step */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-4 rounded-lg border border-slate-200 bg-white space-y-2">
-              <h3 className="text-xs font-bold text-slate-700">
-                Top 3 Classroom Strengths
-              </h3>
-              {analytics.topStrengths.length > 0 ? (
-                <ul className="space-y-1.5 text-sm text-slate-800">
-                  {analytics.topStrengths.map((s, idx) => (
-                    <li key={s} className="flex items-start gap-2">
-                      <span className="font-mono font-bold text-teal-700">
-                        {idx + 1}.
-                      </span>
-                      <span>{s}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-xs text-slate-500">
-                  Positive classroom strengths will appear after logging sessions.
-                </p>
-              )}
-            </div>
-
-            <div className="p-4 rounded-lg border border-slate-200 bg-white space-y-2">
-              <h3 className="text-xs font-bold text-slate-700">
-                Primary Numeracy Next Step
-              </h3>
-              <p className="text-sm text-slate-800 leading-relaxed">
-                {primaryNextStep}
-              </p>
-            </div>
           </div>
 
           {/* Editable Notes Box for Class Teachers or Parents */}

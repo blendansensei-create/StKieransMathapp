@@ -7,11 +7,14 @@ import {
   YEAR_GROUP_META,
 } from "../types";
 import {
+  buildFallbackPupilSnapshot,
   computePupilAnalytics,
   formatUKDate,
+  getAssessmentAccuracyPct,
   getRagColour,
   getRagStatus,
 } from "../utils/analytics";
+import SchoolBadge from "./SchoolBadge";
 
 interface PrincipalReportTabProps {
   state: HubState;
@@ -34,18 +37,26 @@ export default function PrincipalReportTab({
   const totalPupils = state.groups.reduce((s, g) => s + g.pupils.length, 0);
   const totalSessions = state.sessionLogs.length;
 
-  // Overall mean PTM gain across pupils with baseline + latest
   const allAnalytics = state.groups.flatMap((g) =>
     g.pupils.map((p) =>
       computePupilAnalytics(p, g, state.assessments, state.sessionLogs)
     )
   );
-  const gains = allAnalytics
-    .map((a) => a.scoreGain)
+
+  const glSasList = allAnalytics
+    .map((a) => a.pupil.glPtmBaseline?.sas)
+    .filter((v): v is number => typeof v === "number");
+  const meanGlSas =
+    glSasList.length > 0
+      ? Number((glSasList.reduce((s, v) => s + v, 0) / glSasList.length).toFixed(1))
+      : null;
+
+  const accGains = allAnalytics
+    .map((a) => a.accuracyGain)
     .filter((v): v is number => v !== null);
-  const meanGain =
-    gains.length > 0
-      ? Number((gains.reduce((s, v) => s + v, 0) / gains.length).toFixed(1))
+  const meanAccGain =
+    accGains.length > 0
+      ? Number((accGains.reduce((s, v) => s + v, 0) / accGains.length).toFixed(1))
       : null;
 
   const meanAttendance =
@@ -62,7 +73,7 @@ export default function PrincipalReportTab({
       <div className="no-print flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-teal-700 mb-1">
-            A4 Print-Optimised Governance &amp; Impact Summary · CCEA NI Curriculum
+            A4 Print-Optimised Governance &amp; Impact Summary · GL PTM Baselines &amp; CCEA Strands
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
             Printable End-of-Term Principal Report
@@ -84,45 +95,48 @@ export default function PrincipalReportTab({
         {/* Formal Report Header */}
         <header className="pb-6 border-b-2 border-slate-900 space-y-4">
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-            <div className="space-y-2 flex-1">
-              <div className="inline-flex items-center gap-2 text-xs font-bold text-teal-800">
-                <FileText className="w-4 h-4 no-print" />
-                <span>Northern Ireland Primary Numeracy Support — Termly Impact Report</span>
-              </div>
-              <input
-                type="text"
-                value={state.schoolName}
-                onChange={(e) => onUpdateReportMeta({ schoolName: e.target.value })}
-                className="block w-full font-display text-3xl font-extrabold text-slate-950 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-teal-600 focus:outline-none py-0.5 print:border-0"
-                aria-label="School Name"
-              />
-              <div className="flex flex-wrap gap-3 text-sm text-slate-600">
-                <label className="inline-flex items-center gap-1.5">
-                  <span className="font-semibold text-slate-800">Term:</span>
-                  <input
-                    type="text"
-                    value={state.termLabel}
-                    onChange={(e) => onUpdateReportMeta({ termLabel: e.target.value })}
-                    className="bg-transparent border-b border-slate-200 focus:border-teal-600 focus:outline-none px-1 print:border-0"
-                  />
-                </label>
-                <span aria-hidden="true">·</span>
-                <label className="inline-flex items-center gap-1.5">
-                  <span className="font-semibold text-slate-800">Lead Teacher:</span>
-                  <input
-                    type="text"
-                    value={state.teacherName}
-                    onChange={(e) => onUpdateReportMeta({ teacherName: e.target.value })}
-                    className="bg-transparent border-b border-slate-200 focus:border-teal-600 focus:outline-none px-1 print:border-0"
-                  />
-                </label>
+            <div className="flex items-start gap-4 flex-1">
+              <SchoolBadge className="w-16 h-16 shrink-0" />
+              <div className="space-y-2 flex-1">
+                <div className="inline-flex items-center gap-2 text-xs font-bold text-teal-800">
+                  <FileText className="w-4 h-4 no-print" />
+                  <span>Northern Ireland Primary Numeracy Support — Termly Impact Report</span>
+                </div>
+                <input
+                  type="text"
+                  value={state.schoolName}
+                  onChange={(e) => onUpdateReportMeta({ schoolName: e.target.value })}
+                  className="block w-full font-display text-3xl font-extrabold text-slate-950 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-teal-600 focus:outline-none py-0.5 print:border-0"
+                  aria-label="School Name"
+                />
+                <div className="flex flex-wrap gap-3 text-sm text-slate-600">
+                  <label className="inline-flex items-center gap-1.5">
+                    <span className="font-semibold text-slate-800">Term:</span>
+                    <input
+                      type="text"
+                      value={state.termLabel}
+                      onChange={(e) => onUpdateReportMeta({ termLabel: e.target.value })}
+                      className="bg-transparent border-b border-slate-200 focus:border-teal-600 focus:outline-none px-1 print:border-0"
+                    />
+                  </label>
+                  <span aria-hidden="true">·</span>
+                  <label className="inline-flex items-center gap-1.5">
+                    <span className="font-semibold text-slate-800">Lead Teacher:</span>
+                    <input
+                      type="text"
+                      value={state.teacherName}
+                      onChange={(e) => onUpdateReportMeta({ teacherName: e.target.value })}
+                      className="bg-transparent border-b border-slate-200 focus:border-teal-600 focus:outline-none px-1 print:border-0"
+                    />
+                  </label>
+                </div>
               </div>
             </div>
 
             <div className="text-left md:text-right text-xs text-slate-600 shrink-0 tabular-nums">
               <div className="font-bold text-slate-900 text-sm">Report Date</div>
               <div>{formatUKDate(new Date().toISOString().slice(0, 10))}</div>
-              <div className="mt-1">Aligned to CCEA NI Curriculum &amp; PTM 6–11</div>
+              <div className="mt-1">Aligned to CCEA NI Curriculum &amp; GL PTM 6–11</div>
             </div>
           </div>
 
@@ -135,21 +149,21 @@ export default function PrincipalReportTab({
               </div>
             </div>
             <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
-              <div className="text-xs font-semibold text-slate-500">Sessions Logged</div>
+              <div className="text-xs font-semibold text-slate-500">Mean GL PTM SAS</div>
               <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
-                {totalSessions}
+                {meanGlSas !== null ? meanGlSas : "—"}
               </div>
             </div>
             <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
               <div className="text-xs font-semibold text-slate-500">Mean Attendance</div>
               <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
-                {meanAttendance}%
+                {meanAttendance}% <span className="text-xs font-normal text-slate-500">({totalSessions} logs)</span>
               </div>
             </div>
             <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
-              <div className="text-xs font-semibold text-slate-500">Mean PTM Score Gain</div>
+              <div className="text-xs font-semibold text-slate-500">Mean Check-In Gain</div>
               <div className="font-mono text-2xl font-bold text-emerald-700 tabular-nums mt-0.5">
-                {meanGain !== null ? `${meanGain >= 0 ? "+" : ""}${meanGain} pts` : "—"}
+                {meanAccGain !== null ? `${meanAccGain >= 0 ? "+" : ""}${meanAccGain}%` : "—"}
               </div>
             </div>
           </div>
@@ -216,6 +230,15 @@ export default function PrincipalReportTab({
                   <div className="space-y-4">
                     {pupilsAnalytics.map((a) => {
                       const yearMeta = YEAR_GROUP_META[a.pupil.yearGroup];
+                      const gl = a.pupil.glPtmBaseline;
+                      const snapshot =
+                        a.pupil.currentSnapshot ?? buildFallbackPupilSnapshot(a);
+                      const basePct = a.baseline
+                        ? getAssessmentAccuracyPct(a.baseline)
+                        : null;
+                      const latestPct = a.latest
+                        ? getAssessmentAccuracyPct(a.latest)
+                        : null;
                       const securedStrands: string[] = [];
                       const gapStrands: string[] = [];
 
@@ -250,21 +273,27 @@ export default function PrincipalReportTab({
                               </span>
                             </div>
 
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-3">
                               <div className="text-xs font-mono tabular-nums text-slate-700">
-                                Baseline: <strong>{a.baseline?.scaledScore ?? "—"}</strong> → Latest:{" "}
-                                <strong className="text-teal-800">
-                                  {a.latest?.scaledScore ?? "—"}
+                                GL PTM:{" "}
+                                <strong className="text-slate-950">
+                                  {gl ? `SAS ${gl.sas} (St.${gl.stanine})` : "—"}
                                 </strong>
-                                {a.scoreGain !== null && (
+                                <span className="mx-1.5 text-slate-300">|</span>
+                                Check-In:{" "}
+                                <strong>{basePct !== null ? `${basePct}%` : "—"}</strong> →{" "}
+                                <strong className="text-teal-800">
+                                  {latestPct !== null ? `${latestPct}%` : "—"}
+                                </strong>
+                                {a.accuracyGain !== null && (
                                   <span
-                                    className={`ml-1.5 font-bold ${
-                                      a.scoreGain >= 0
+                                    className={`ml-1 font-bold ${
+                                      a.accuracyGain >= 0
                                         ? "text-emerald-700"
                                         : "text-red-700"
                                     }`}
                                   >
-                                    ({a.scoreGain >= 0 ? `+${a.scoreGain}` : a.scoreGain} pts)
+                                    ({a.accuracyGain >= 0 ? `+${a.accuracyGain}%` : `${a.accuracyGain}%`})
                                   </span>
                                 )}
                               </div>
@@ -282,12 +311,36 @@ export default function PrincipalReportTab({
                             </div>
                           </div>
 
+                          {/* Current Pupil Snapshot Narrative in Term Report */}
+                          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 leading-relaxed space-y-1">
+                            <div>
+                              <span className="font-bold text-teal-900">
+                                Pupil Snapshot:{" "}
+                              </span>
+                              {snapshot.narrative}
+                            </div>
+                            <div className="text-[11px] text-slate-700 pt-0.5">
+                              <strong>Strength:</strong> {snapshot.currentStrength} ·{" "}
+                              <strong>Sticking Point:</strong> {snapshot.keyStickingPoint} ·{" "}
+                              <strong>Next Focus:</strong> {snapshot.nextSessionFocus}
+                            </div>
+                          </div>
+
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                            {/* NI Curriculum Achievements & Gaps */}
+                            {/* GL Assessment Baseline & CCEA Strands */}
                             <div className="space-y-1.5">
                               <div className="font-bold text-slate-700">
-                                NI Curriculum Strands
+                                GL PTM Baseline &amp; CCEA Strands
                               </div>
+                              {gl && (
+                                <div className="text-slate-700">
+                                  <span className="font-semibold text-slate-900">
+                                    {gl.assessmentWindow}:{" "}
+                                  </span>
+                                  SAS {gl.sas}, Stanine {gl.stanine}/9 (
+                                  {gl.weakStrands.join(", ") || "No weak strands tagged"})
+                                </div>
+                              )}
                               <div>
                                 <span className="font-semibold text-emerald-800">
                                   Secure:{" "}

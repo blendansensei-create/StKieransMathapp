@@ -18,10 +18,13 @@ import {
   Pupil,
   StrandScores,
   SupportGroup,
+  WEEKDAY_FULL_LABELS,
+  Weekday,
   YEAR_GROUP_META,
 } from "../types";
 import {
   formatUKDate,
+  getAssessmentAccuracyPct,
   getPupilAssessments,
   getRagColour,
   getRagStatus,
@@ -34,8 +37,8 @@ interface AssessmentTabProps {
   onCompleteAssessment: (
     record: PTMAssessmentRecord,
     groupId: string
-  ) => Promise<{ aiUpdated: boolean; aiError?: string }>;
-  onNavigateToPlanner: (groupId: string) => void;
+  ) => Promise<{ aiUpdated: boolean; updatedDays?: Weekday[]; aiError?: string }>;
+  onNavigateToPlanner: (groupId: string, day?: Weekday) => void;
 }
 
 const TOTAL_QUESTIONS = 12;
@@ -108,6 +111,7 @@ export default function AssessmentTab({
   const [aiStatus, setAiStatus] = useState<{
     loading: boolean;
     updated?: boolean;
+    updatedDays?: Weekday[];
     error?: string;
   }>({ loading: false });
 
@@ -200,6 +204,10 @@ export default function AssessmentTab({
           return Math.round((hits / items.length) * 100);
         };
 
+        const missedTopics = nextAnswered
+          .filter((a) => !a.correct)
+          .map((a) => `${a.question.strand} (${a.question.process}): ${a.question.prompt.slice(0, 65)}`);
+
         const record: PTMAssessmentRecord = {
           id: `asm-${Date.now()}`,
           pupilId: activePupil.id,
@@ -215,6 +223,7 @@ export default function AssessmentTab({
             Fluency: calcProcessPct("Fluency"),
             Reasoning: calcProcessPct("Reasoning"),
           },
+          missedTopics,
         };
 
         setSavedRecord(record);
@@ -225,6 +234,7 @@ export default function AssessmentTab({
         setAiStatus({
           loading: false,
           updated: aiResult.aiUpdated,
+          updatedDays: aiResult.updatedDays,
           error: aiResult.aiError,
         });
       } else {
@@ -356,14 +366,18 @@ export default function AssessmentTab({
               <>
                 <Loader2 className="w-5 h-5 text-teal-700 animate-spin shrink-0" />
                 <span className="font-medium text-slate-700">
-                  Sending {activePupil.name}&apos;s NI strand breakdown to Gemini to update {activeGroup.name}&apos;s next lesson...
+                  Sending {activePupil.name}&apos;s error patterns to Gemini to adapt {activeGroup.name}&apos;s remaining weekly lessons...
                 </span>
               </>
             ) : aiStatus.updated ? (
               <>
                 <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                 <span className="font-medium text-emerald-900">
-                  Saved! Gemini has automatically updated {activeGroup.name}&apos;s next scheduled lesson in the Dynamic Planner.
+                  Saved! Gemini adapted {activeGroup.name}&apos;s remaining upcoming lessons
+                  {aiStatus.updatedDays && aiStatus.updatedDays.length > 0
+                    ? ` (${aiStatus.updatedDays.map((d) => WEEKDAY_FULL_LABELS[d]).join(", ")})`
+                    : ""}{" "}
+                  with individual prompts for {activePupil.name}.
                 </span>
               </>
             ) : (
@@ -378,10 +392,10 @@ export default function AssessmentTab({
           {!aiStatus.loading && (
             <button
               type="button"
-              onClick={() => onNavigateToPlanner(activeGroup.id)}
+              onClick={() => onNavigateToPlanner(activeGroup.id, aiStatus.updatedDays?.[0])}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 whitespace-nowrap shrink-0"
             >
-              View Updated Plan
+              View Adapted Plan
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           )}
@@ -395,15 +409,15 @@ export default function AssessmentTab({
                 Teacher Summary · {savedRecord.type} Check-in · {formatUKDate(savedRecord.date)}
               </p>
               <h3 className="text-xl font-bold text-slate-900">
-                {activePupil.name} — {savedRecord.ptmEquivalent} Indicator
+                {activePupil.name} — {savedRecord.ptmEquivalent} Adaptive Check-In
               </h3>
             </div>
             <div className="text-right tabular-nums">
               <div className="text-3xl font-extrabold text-teal-800 font-mono">
-                {savedRecord.scaledScore}
+                {getAssessmentAccuracyPct(savedRecord)}%
               </div>
               <div className="text-xs text-slate-500">
-                PTM-Style Scaled Score (100 = Expected)
+                {savedRecord.correctCount}/{savedRecord.totalQuestions} Correct (Indicator {savedRecord.scaledScore})
               </div>
             </div>
           </div>

@@ -13,8 +13,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Printer, TrendingUp, Users } from "lucide-react";
+import { Award, Printer, TrendingUp, Users } from "lucide-react";
 import {
+  GLPtmBaseline,
   NIStrand,
   PTMAssessmentRecord,
   SessionLogEntry,
@@ -24,16 +25,23 @@ import {
 import {
   computePupilAnalytics,
   formatShortDate,
+  getAssessmentAccuracyPct,
   getPupilAssessments,
   getRagColour,
   getRagStatus,
+  getSasBand,
 } from "../utils/analytics";
+import CurrentPupilSnapshotCard from "./CurrentPupilSnapshotCard";
+import GLPtmBaselineSection from "./GLPtmBaselineSection";
 
 interface ProgressTabProps {
   groups: SupportGroup[];
   assessments: PTMAssessmentRecord[];
   sessionLogs: SessionLogEntry[];
   onOpenProfileCard: (groupId: string, pupilId: string, autoPrint?: boolean) => void;
+  onSaveGlPtmBaseline: (groupId: string, pupilId: string, baseline: GLPtmBaseline) => void;
+  onRefreshPupilSnapshot: (groupId: string, pupilId: string) => Promise<void>;
+  refreshingSnapshotPupilId: string | null;
 }
 
 export default function ProgressTab({
@@ -41,6 +49,9 @@ export default function ProgressTab({
   assessments,
   sessionLogs,
   onOpenProfileCard,
+  onSaveGlPtmBaseline,
+  onRefreshPupilSnapshot,
+  refreshingSnapshotPupilId,
 }: ProgressTabProps) {
   const [selectedGroupId, setSelectedGroupId] = useState<string>(groups[0]?.id ?? "");
   const activeGroup =
@@ -65,41 +76,59 @@ export default function ProgressTab({
     return computePupilAnalytics(activePupil, activeGroup, assessments, sessionLogs);
   }, [activePupil, activeGroup, assessments, sessionLogs]);
 
-  // Chart 1 Data: PTM-Style Progress Over Time
-  const ptmLineData = useMemo(() => {
+  // Chart 1A: Dedicated GL Assessment PTM SAS Benchmark Comparison Bar Chart (Ref line at SAS 100)
+  const glSasBarData = useMemo(() => {
+    if (!activeGroup) return [];
+    const targetPupils = activePupil ? [activePupil] : activeGroup.pupils;
+    return targetPupils
+      .filter((p) => Boolean(p.glPtmBaseline))
+      .map((p) => {
+        const b = p.glPtmBaseline!;
+        const band = getSasBand(b.sas);
+        return {
+          name: p.name,
+          sas: b.sas,
+          stanine: b.stanine,
+          window: b.assessmentWindow,
+          bandLabel: band.label,
+          colour: band.bar,
+        };
+      });
+  }, [activeGroup, activePupil]);
+
+  // Chart 1B: Dedicated 0–100% 12-Question Adaptive Check-In Accuracy Trend Line (Separate from SAS)
+  const checkInPctTrendData = useMemo(() => {
     if (!activeGroup) return [];
     if (activePupil) {
       return getPupilAssessments(activePupil.id, assessments).map((rec) => ({
         label: `${rec.type} (${formatShortDate(rec.date)})`,
-        scaledScore: rec.scaledScore,
+        accuracyPct: getAssessmentAccuracyPct(rec),
+        detail: `${rec.correctCount}/${rec.totalQuestions}`,
       }));
     }
-    // Group average by Baseline vs Latest Monthly
-    const baselineScores: number[] = [];
-    const latestScores: number[] = [];
+    const baselinePcts: number[] = [];
+    const latestPcts: number[] = [];
     for (const a of groupPupilAnalytics) {
-      if (a.baseline) baselineScores.push(a.baseline.scaledScore);
-      if (a.latest && a.latest.id !== a.baseline?.id) {
-        latestScores.push(a.latest.scaledScore);
-      } else if (a.latest) {
-        latestScores.push(a.latest.scaledScore);
-      }
+      if (a.baseline) baselinePcts.push(getAssessmentAccuracyPct(a.baseline));
+      if (a.latest) latestPcts.push(getAssessmentAccuracyPct(a.latest));
     }
-    const pts: Array<{ label: string; scaledScore: number }> = [];
-    if (baselineScores.length > 0) {
+    const pts: Array<{ label: string; accuracyPct: number; detail: string }> = [];
+    if (baselinePcts.length > 0) {
       pts.push({
         label: "Group Baseline",
-        scaledScore: Math.round(
-          baselineScores.reduce((s, v) => s + v, 0) / baselineScores.length
+        accuracyPct: Math.round(
+          baselinePcts.reduce((s, v) => s + v, 0) / baselinePcts.length
         ),
+        detail: `${baselinePcts.length} pupils`,
       });
     }
-    if (latestScores.length > 0) {
+    if (latestPcts.length > 0) {
       pts.push({
         label: "Latest Check-In",
-        scaledScore: Math.round(
-          latestScores.reduce((s, v) => s + v, 0) / latestScores.length
+        accuracyPct: Math.round(
+          latestPcts.reduce((s, v) => s + v, 0) / latestPcts.length
         ),
+        detail: `${latestPcts.length} pupils`,
       });
     }
     return pts;
@@ -135,7 +164,6 @@ export default function ProgressTab({
       });
     }
 
-    // Group mean across latest assessments
     const withLatest = groupPupilAnalytics.filter((a) => a.latest !== null);
     if (withLatest.length === 0) return [];
     return keys.map(({ key, short }) => {
@@ -215,7 +243,7 @@ export default function ProgressTab({
       <div className="bg-white border border-slate-200 rounded-xl p-10 text-center max-w-xl mx-auto">
         <h2 className="text-xl font-bold text-slate-900 mb-2">No Progress Data Yet</h2>
         <p className="text-sm text-slate-600">
-          Add a support group and record PTM-style check-ins or lesson logs to inspect progress charts.
+          Add a support group and record GL PTM baselines, check-ins, or lesson logs to inspect progress charts.
         </p>
       </div>
     );
@@ -227,7 +255,7 @@ export default function ProgressTab({
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-teal-700 mb-1">
-            NI Curriculum Strand Mastery · PTM Scaled Trajectory &amp; Classroom Engagement
+            GL Assessment PTM SAS Benchmark · 12-Question Check-In Trends &amp; CCEA Strand Gaps
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
             Pupil Progress &amp; Numeracy Gap Charts
@@ -298,43 +326,129 @@ export default function ProgressTab({
         )}
       </div>
 
-      {/* Charts Grid */}
+      {/* Individual Pupil Snapshot + GL Assessment PTM Baseline Editor (when a child is selected) */}
+      {activePupil && activePupilAnalytics && (
+        <div className="space-y-5">
+          <CurrentPupilSnapshotCard
+            analytics={activePupilAnalytics}
+            onRefreshSnapshot={onRefreshPupilSnapshot}
+            refreshing={refreshingSnapshotPupilId === activePupil.id}
+          />
+          <GLPtmBaselineSection
+            pupil={activePupil}
+            groupId={activeGroup.id}
+            onSaveBaseline={onSaveGlPtmBaseline}
+          />
+        </div>
+      )}
+
+      {/* Charts Grid Row 1: Dedicated GL PTM SAS Benchmark Chart (separate from) 0-100% Check-In Trend */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Chart 1: PTM-Style Progress Over Time */}
+        {/* Chart 1A: Formal GL Assessment PTM SAS Benchmark Comparison */}
         <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
           <div className="flex items-start justify-between gap-2">
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                1. PTM-Style Progress Over Time
+                1. GL Assessment PTM Baseline (SAS Benchmark)
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Formal standardised Standard Age Score (SAS) · Dashed line = 100 National Average
+              </p>
+            </div>
+            <Award className="w-5 h-5 text-teal-700 shrink-0" />
+          </div>
+
+          <div className="h-64 w-full">
+            {glSasBarData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={glSasBarData} margin={{ top: 14, right: 16, left: -12, bottom: 4 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#334155", fontWeight: 600 }} />
+                  <YAxis domain={[65, 135]} tick={{ fontSize: 11, fill: "#475569" }} />
+                  <Tooltip
+                    formatter={(value, _name, item) => {
+                      const payload = item?.payload as
+                        | { stanine?: number; window?: string; bandLabel?: string }
+                        | undefined;
+                      return [
+                        `SAS ${value ?? 0} · Stanine ${payload?.stanine ?? "—"} (${payload?.window ?? ""})`,
+                        payload?.bandLabel ?? "GL PTM",
+                      ];
+                    }}
+                  />
+                  <ReferenceLine
+                    y={100}
+                    stroke="#0F766E"
+                    strokeWidth={2}
+                    strokeDasharray="5 5"
+                    label={{
+                      value: "SAS 100 Average",
+                      position: "insideTopRight",
+                      fontSize: 11,
+                      fill: "#0F766E",
+                      fontWeight: 700,
+                    }}
+                  />
+                  <Bar dataKey="sas" name="GL PTM SAS" radius={[6, 6, 0, 0]} maxBarSize={52}>
+                    {glSasBarData.map((entry) => (
+                      <Cell key={entry.name} fill={entry.colour} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-sm text-slate-500 text-center px-4">
+                No formal GL Assessment PTM baseline logged yet. Select a pupil above to enter their SAS &amp; Stanine.
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Chart 1B: 12-Question Adaptive Check-In Accuracy Trend (0-100%) */}
+        <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                2. 12-Question Adaptive Check-In Trend (0–100%)
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 {activePupil
                   ? `${activePupil.name} (${YEAR_GROUP_META[activePupil.yearGroup].ptmLevel})`
-                  : `${activeGroup.name} Mean Scaled Score`}{" "}
-                · Dashed line = 100 Age-Expected Benchmark
+                  : `${activeGroup.name} Mean Accuracy %`}{" "}
+                · Separate from formal GL SAS scale
               </p>
             </div>
             <TrendingUp className="w-5 h-5 text-teal-700 shrink-0" />
           </div>
 
           <div className="h-64 w-full">
-            {ptmLineData.length > 0 ? (
+            {checkInPctTrendData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={ptmLineData} margin={{ top: 12, right: 16, left: -12, bottom: 4 }}>
+                <LineChart data={checkInPctTrendData} margin={{ top: 14, right: 16, left: -12, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                   <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#475569" }} />
-                  <YAxis domain={[70, 125]} tick={{ fontSize: 11, fill: "#475569" }} />
-                  <Tooltip />
+                  <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: "#475569" }} />
+                  <Tooltip
+                    formatter={(value, _name, item) => {
+                      const d = (item?.payload as { detail?: string } | undefined)?.detail;
+                      return [`${value ?? 0}%${d ? ` (${d})` : ""}`, "Check-In Accuracy"];
+                    }}
+                  />
                   <ReferenceLine
-                    y={100}
-                    stroke="#0F766E"
-                    strokeDasharray="5 5"
-                    label={{ value: "100 Expected", position: "insideTopRight", fontSize: 11, fill: "#0F766E" }}
+                    y={75}
+                    stroke="#059669"
+                    strokeDasharray="4 4"
+                    label={{
+                      value: "75% Secure",
+                      position: "insideTopRight",
+                      fontSize: 11,
+                      fill: "#059669",
+                    }}
                   />
                   <Line
                     type="monotone"
-                    dataKey="scaledScore"
-                    name="PTM Scaled Score"
+                    dataKey="accuracyPct"
+                    name="Check-In Accuracy %"
                     stroke="#0F766E"
                     strokeWidth={3}
                     dot={{ r: 5, fill: "#0F766E" }}
@@ -344,18 +458,92 @@ export default function ProgressTab({
               </ResponsiveContainer>
             ) : (
               <div className="h-full flex items-center justify-center text-sm text-slate-500">
-                No PTM-style assessments recorded yet.
+                No 12-question adaptive check-ins recorded yet.
               </div>
             )}
           </div>
         </div>
+      </div>
 
-        {/* Chart 3: Classroom Effort & Understanding Trend */}
-        <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+      {/* Charts Row 2: CCEA Strand Mastery Bar Chart + Classroom Effort/Understanding Trend */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                3. CCEA NI Curriculum Strand Mastery &amp; Process Gaps
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Latest check-in performance across all 4 NI Strands plus Fluency vs. Reasoning
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+              <span className="text-emerald-800">● Secure (75%+)</span>
+              <span className="text-amber-800">● Developing (50–74%)</span>
+              <span className="text-red-800">■ Gap (&lt;50%)</span>
+            </div>
+          </div>
+
+          <div className="h-64 w-full">
+            {strandBarData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={strandBarData} margin={{ top: 10, right: 16, left: -12, bottom: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#334155", fontWeight: 600 }} />
+                  <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: "#475569" }} />
+                  <Tooltip
+                    formatter={(value, _name, item) => [
+                      `${value ?? 0}% (${(item?.payload as { rag?: string } | undefined)?.rag ?? ""})`,
+                      "Mastery",
+                    ]}
+                  />
+                  <ReferenceLine y={75} stroke="#059669" strokeDasharray="4 4" />
+                  <ReferenceLine y={50} stroke="#DC2626" strokeDasharray="4 4" />
+                  <Bar dataKey="score" radius={[6, 6, 0, 0]} maxBarSize={48}>
+                    {strandBarData.map((entry) => (
+                      <Cell key={entry.name} fill={entry.colour} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-sm text-slate-500">
+                Complete a PTM-style check-in to populate strand gap data.
+              </div>
+            )}
+          </div>
+
+          {strandBarData.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+              {strandBarData.map((item) => {
+                const c = getRagColour(item.rag);
+                return (
+                  <div
+                    key={item.name}
+                    className={`p-2.5 rounded-lg border ${c.bg} ${c.border}`}
+                  >
+                    <div className="text-xs font-bold text-slate-900">{item.name}</div>
+                    <div className="flex items-baseline justify-between mt-1">
+                      <span className={`text-[11px] font-semibold ${c.text}`}>
+                        {item.rag}
+                      </span>
+                      <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
+                        {item.score}%
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Chart 4: Classroom Effort & Understanding Trend */}
+        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-4">
           <div className="flex items-start justify-between gap-2">
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                3. Classroom Effort &amp; Understanding Trend (1–3)
+                4. Effort &amp; Understanding Trend (1–3)
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 Logged post-lesson teacher ratings alongside attendance
@@ -403,98 +591,25 @@ export default function ProgressTab({
         </div>
       </div>
 
-      {/* Chart 2: Full-Width NI Curriculum Strand Mastery & Gap Bar Chart */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">
-              2. NI Curriculum Strand Mastery &amp; Process Gap Chart
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Latest check-in performance across all 4 NI Strands plus Fluency vs. Reasoning
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
-            <span className="text-emerald-800">● Secure (75%+)</span>
-            <span className="text-amber-800">● Developing (50–74%)</span>
-            <span className="text-red-800">■ Priority Gap (&lt;50%)</span>
-          </div>
-        </div>
-
-        <div className="h-72 w-full">
-          {strandBarData.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={strandBarData} margin={{ top: 10, right: 20, left: -12, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#334155", fontWeight: 600 }} />
-                <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: "#475569" }} />
-                <Tooltip
-                  formatter={(value, _name, item) => [
-                    `${value ?? 0}% (${(item?.payload as { rag?: string } | undefined)?.rag ?? ""})`,
-                    "Mastery",
-                  ]}
-                />
-                <ReferenceLine y={75} stroke="#059669" strokeDasharray="4 4" />
-                <ReferenceLine y={50} stroke="#DC2626" strokeDasharray="4 4" />
-                <Bar dataKey="score" radius={[6, 6, 0, 0]} maxBarSize={54}>
-                  {strandBarData.map((entry) => (
-                    <Cell key={entry.name} fill={entry.colour} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          ) : (
-            <div className="h-full flex items-center justify-center text-sm text-slate-500">
-              Complete a PTM-style check-in to populate strand gap data.
-            </div>
-          )}
-        </div>
-
-        {/* Explicit Text RAG Status Strip (No Hue-Only Signalling) */}
-        {strandBarData.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-2">
-            {strandBarData.map((item) => {
-              const c = getRagColour(item.rag);
-              return (
-                <div
-                  key={item.name}
-                  className={`p-3 rounded-lg border ${c.bg} ${c.border}`}
-                >
-                  <div className="text-xs font-bold text-slate-900">{item.name}</div>
-                  <div className="flex items-baseline justify-between mt-1">
-                    <span className={`text-[11px] font-semibold ${c.text}`}>
-                      {item.rag}
-                    </span>
-                    <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
-                      {item.score}%
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
       {/* Pupil Comparison Table with Print Pupil Profile Card Buttons */}
       <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold text-slate-900">
             Pupil Profile Directory — {activeGroup.name}
           </h2>
           <span className="text-xs text-slate-500">
-            Click any pupil to inspect or print their single-page A4 Profile Card
+            Click any pupil name to edit GL PTM Baseline &amp; view Snapshot, or open their A4 Profile Card
           </span>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[760px]">
+          <table className="w-full text-left border-collapse min-w-[820px]">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                 <th className="py-3 px-5">Pupil</th>
+                <th className="py-3 px-4 text-right">GL PTM SAS</th>
+                <th className="py-3 px-4 text-right">Stanine</th>
+                <th className="py-3 px-4 text-right">Check-In %</th>
                 <th className="py-3 px-4 text-right">Attendance</th>
-                <th className="py-3 px-4 text-right">Baseline PTM</th>
-                <th className="py-3 px-4 text-right">Latest PTM</th>
-                <th className="py-3 px-4 text-right">Gain</th>
                 <th className="py-3 px-4">Priority Focus Strand</th>
                 <th className="py-3 px-5 text-right">A4 Profile Card</th>
               </tr>
@@ -505,6 +620,7 @@ export default function ProgressTab({
                   ? getRagStatus(a.priorityGapStrand.score)
                   : null;
                 const gapCol = gapRag ? getRagColour(gapRag) : null;
+                const latestPct = a.latest ? getAssessmentAccuracyPct(a.latest) : null;
                 return (
                   <tr key={a.pupil.id} className="hover:bg-slate-50/70">
                     <td className="py-3.5 px-5">
@@ -520,27 +636,32 @@ export default function ProgressTab({
                         {YEAR_GROUP_META[a.pupil.yearGroup].ptmLevel}
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-800">
-                      {a.attendanceRate}%
+                    <td className="py-3.5 px-4 text-right font-mono font-bold tabular-nums text-slate-900">
+                      {a.pupil.glPtmBaseline ? a.pupil.glPtmBaseline.sas : "—"}
                     </td>
                     <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-700">
-                      {a.baseline ? a.baseline.scaledScore : "—"}
+                      {a.pupil.glPtmBaseline ? `${a.pupil.glPtmBaseline.stanine}/9` : "—"}
                     </td>
-                    <td className="py-3.5 px-4 text-right font-mono font-bold tabular-nums text-teal-800">
-                      {a.latest ? a.latest.scaledScore : "—"}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono font-bold tabular-nums">
-                      {a.scoreGain !== null ? (
-                        <span
-                          className={
-                            a.scoreGain >= 0 ? "text-emerald-700" : "text-red-700"
-                          }
-                        >
-                          {a.scoreGain >= 0 ? `+${a.scoreGain}` : a.scoreGain}
+                    <td className="py-3.5 px-4 text-right font-mono tabular-nums">
+                      {latestPct !== null ? (
+                        <span className="font-bold text-teal-800">
+                          {latestPct}%
+                          {a.accuracyGain !== null && (
+                            <span
+                              className={`ml-1 text-xs ${
+                                a.accuracyGain >= 0 ? "text-emerald-700" : "text-red-700"
+                              }`}
+                            >
+                              ({a.accuracyGain >= 0 ? `+${a.accuracyGain}%` : `${a.accuracyGain}%`})
+                            </span>
+                          )}
                         </span>
                       ) : (
                         <span className="text-slate-400">—</span>
                       )}
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-800">
+                      {a.attendanceRate}%
                     </td>
                     <td className="py-3.5 px-4 text-xs">
                       {a.priorityGapStrand && gapCol && gapRag ? (
@@ -560,7 +681,7 @@ export default function ProgressTab({
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap"
                       >
                         <Printer className="w-3.5 h-3.5 text-teal-700" />
-                        Print Pupil Profile Card
+                        Profile &amp; Print
                       </button>
                     </td>
                   </tr>

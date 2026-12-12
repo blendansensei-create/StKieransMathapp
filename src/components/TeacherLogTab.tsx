@@ -15,20 +15,31 @@ import {
   AttendanceStatus,
   PROCESS_CHIPS,
   PupilSessionLog,
+  SCHEDULE_DAYS,
   SCHEDULE_LABELS,
   SessionLogEntry,
   SupportGroup,
+  WEEKDAY_FULL_LABELS,
+  Weekday,
   YEAR_GROUP_META,
 } from "../types";
-import { formatUKDate } from "../utils/analytics";
+import {
+  formatUKDate,
+  getDefaultScheduledDay,
+  getLessonForDay,
+  getRemainingScheduledDays,
+  getWeekdayFromIsoDate,
+} from "../utils/analytics";
 
 interface TeacherLogTabProps {
   groups: SupportGroup[];
   sessionLogs: SessionLogEntry[];
   selectedGroupId: string | null;
   onSelectGroup: (groupId: string) => void;
-  onSubmitSessionLog: (entry: SessionLogEntry) => Promise<{ aiUpdated: boolean; aiError?: string }>;
-  onNavigateToPlanner: (groupId: string) => void;
+  onSubmitSessionLog: (
+    entry: SessionLogEntry
+  ) => Promise<{ aiUpdated: boolean; updatedDays?: Weekday[]; aiError?: string }>;
+  onNavigateToPlanner: (groupId: string, day?: Weekday) => void;
 }
 
 const RATING_LABELS: Record<1 | 2 | 3, string> = {
@@ -67,7 +78,12 @@ export default function TeacherLogTab({
   const [sessionDate, setSessionDate] = useState(
     () => new Date().toISOString().slice(0, 10)
   );
-  const [lessonTitle, setLessonTitle] = useState(activeGroup?.nextLesson.title ?? "");
+  const [sessionDay, setSessionDay] = useState<Weekday>(() =>
+    activeGroup ? getDefaultScheduledDay(activeGroup.schedule) : "Mon"
+  );
+  const [lessonTitle, setLessonTitle] = useState(() =>
+    activeGroup ? getLessonForDay(activeGroup, getDefaultScheduledDay(activeGroup.schedule)).title : ""
+  );
   const [rows, setRows] = useState<Record<string, PupilSessionLog>>(() =>
     buildInitialRows(activeGroup)
   );
@@ -75,11 +91,15 @@ export default function TeacherLogTab({
   const [resultBanner, setResultBanner] = useState<{
     type: "success" | "partial";
     message: string;
+    nextDay?: Weekday;
   } | null>(null);
 
   useEffect(() => {
+    if (!activeGroup) return;
+    const defaultDay = getDefaultScheduledDay(activeGroup.schedule);
+    setSessionDay(defaultDay);
     setRows(buildInitialRows(activeGroup));
-    setLessonTitle(activeGroup?.nextLesson.title ?? "");
+    setLessonTitle(getLessonForDay(activeGroup, defaultDay).title);
     setResultBanner(null);
   }, [activeGroup?.id]);
 
@@ -92,6 +112,33 @@ export default function TeacherLogTab({
         </p>
       </div>
     );
+  }
+
+  const scheduledDays = SCHEDULE_DAYS[activeGroup.schedule];
+  const effectiveSessionDay = scheduledDays.includes(sessionDay)
+    ? sessionDay
+    : scheduledDays[0];
+  const upcomingDaysAfterLog = getRemainingScheduledDays(
+    activeGroup.schedule,
+    effectiveSessionDay,
+    sessionDate
+  );
+
+  function handleDateChange(newDate: string) {
+    setSessionDate(newDate);
+    if (!activeGroup) return;
+    const wd = getWeekdayFromIsoDate(newDate);
+    if (wd && SCHEDULE_DAYS[activeGroup.schedule].includes(wd)) {
+      setSessionDay(wd);
+      setLessonTitle(getLessonForDay(activeGroup, wd).title);
+    }
+  }
+
+  function handleDayPick(day: Weekday) {
+    setSessionDay(day);
+    if (activeGroup) {
+      setLessonTitle(getLessonForDay(activeGroup, day).title);
+    }
   }
 
   function updateRow(pupilId: string, patch: Partial<PupilSessionLog>) {
@@ -144,7 +191,9 @@ export default function TeacherLogTab({
       id: `log-${Date.now()}`,
       groupId: activeGroup.id,
       date: sessionDate,
-      lessonTitle: lessonTitle.trim() || activeGroup.nextLesson.title,
+      sessionDay: effectiveSessionDay,
+      lessonTitle:
+        lessonTitle.trim() || getLessonForDay(activeGroup, effectiveSessionDay).title,
       createdAt: new Date().toISOString(),
       pupilLogs: activeGroup.pupils.map((p) => {
         const row = rows[p.id];
@@ -165,14 +214,19 @@ export default function TeacherLogTab({
     setSubmitting(false);
 
     if (result.aiUpdated) {
+      const updatedList = (result.updatedDays ?? upcomingDaysAfterLog)
+        .map((d) => WEEKDAY_FULL_LABELS[d])
+        .join(", ");
       setResultBanner({
         type: "success",
-        message: `Session log saved for ${activeGroup.name} and Gemini has updated their next scheduled lesson in the Dynamic Planner.`,
+        message: `Session log saved for ${activeGroup.name} (${WEEKDAY_FULL_LABELS[effectiveSessionDay]}). Gemini automatically adapted the remaining upcoming lessons (${updatedList}) with individual pupil differentiation.`,
+        nextDay: (result.updatedDays ?? upcomingDaysAfterLog)[0],
       });
     } else {
       setResultBanner({
         type: "partial",
-        message: `Session log saved locally for ${activeGroup.name}, but the Gemini planner update could not complete: ${result.aiError ?? "Unknown error"}`,
+        message: `Session log saved locally for ${activeGroup.name}, but the Gemini planner progression could not complete: ${result.aiError ?? "Unknown error"}`,
+        nextDay: upcomingDaysAfterLog[0],
       });
     }
   }
@@ -187,7 +241,7 @@ export default function TeacherLogTab({
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-teal-700 mb-1">
-            Fast Post-Session Capture · Under 2 Minutes on Mobile or Desktop
+            Fast Post-Session Capture · Auto-Adapts Remaining Weekly Lessons
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
             Post-Lesson Teacher Log
@@ -231,10 +285,10 @@ export default function TeacherLogTab({
           </div>
           <button
             type="button"
-            onClick={() => onNavigateToPlanner(activeGroup.id)}
+            onClick={() => onNavigateToPlanner(activeGroup.id, resultBanner.nextDay)}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 whitespace-nowrap shrink-0 self-start sm:self-center"
           >
-            View Updated Lesson
+            View Adapted Lessons
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -243,8 +297,8 @@ export default function TeacherLogTab({
       {/* Main Form */}
       <form onSubmit={handleSaveAndUpdateAI} className="space-y-6">
         {/* Session Metadata Strip */}
-        <div className="bg-white border border-slate-200 rounded-xl p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
+        <div className="bg-white border border-slate-200 rounded-xl p-5 grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div className="md:col-span-3">
             <label className="block text-xs font-semibold text-slate-600 mb-1.5">
               Session Date
             </label>
@@ -253,14 +307,37 @@ export default function TeacherLogTab({
               <input
                 type="date"
                 value={sessionDate}
-                onChange={(e) => setSessionDate(e.target.value)}
+                onChange={(e) => handleDateChange(e.target.value)}
                 className="w-full pl-9 pr-3 py-2.5 min-h-[44px] rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
           </div>
-          <div className="md:col-span-2">
+
+          <div className="md:col-span-4">
             <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-              Session Focus / Lesson Taught ({SCHEDULE_LABELS[activeGroup.schedule]})
+              Timetable Slot Taught ({SCHEDULE_LABELS[activeGroup.schedule]})
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {scheduledDays.map((day) => (
+                <button
+                  key={day}
+                  type="button"
+                  onClick={() => handleDayPick(day)}
+                  className={`px-3 py-2 min-h-[44px] rounded-lg border text-xs font-bold transition-colors ${
+                    effectiveSessionDay === day
+                      ? "bg-slate-900 text-white border-slate-900"
+                      : "bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100"
+                  }`}
+                >
+                  {day}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="md:col-span-5">
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+              Lesson Taught
             </label>
             <input
               type="text"
@@ -301,6 +378,9 @@ export default function TeacherLogTab({
                     <p className="text-xs text-slate-500">
                       {YEAR_GROUP_META[pupil.yearGroup].label} ·{" "}
                       {YEAR_GROUP_META[pupil.yearGroup].ptmLevel}
+                      {pupil.glPtmBaseline
+                        ? ` · GL PTM SAS ${pupil.glPtmBaseline.sas} (Stanine ${pupil.glPtmBaseline.stanine})`
+                        : ""}
                     </p>
                   </div>
 
@@ -437,7 +517,7 @@ export default function TeacherLogTab({
                       {/* Custom Note Box */}
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                          Teacher Note for {pupil.name} (Sent to Gemini for Next Session)
+                          Teacher Note for {pupil.name} (Sent to Gemini to adapt upcoming days)
                         </label>
                         <input
                           type="text"
@@ -457,8 +537,12 @@ export default function TeacherLogTab({
 
         {/* Prominent Submit CTA */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs text-slate-600 max-w-lg leading-relaxed">
-            Saving stores all attendance, ratings, chips, and notes locally and sends the group&apos;s latest NI strand gaps to Gemini to update their next scheduled lesson.
+          <p className="text-xs text-slate-600 max-w-xl leading-relaxed">
+            Saving stores attendance, ratings, chips, and notes locally and automatically regenerates{" "}
+            <strong className="text-slate-900">
+              {upcomingDaysAfterLog.map((d) => WEEKDAY_FULL_LABELS[d]).join(", ")}
+            </strong>{" "}
+            using <span className="font-mono">gemini-3.5-flash-lite</span> so every child&apos;s prompts adapt to how {WEEKDAY_FULL_LABELS[effectiveSessionDay]} went.
           </p>
           <button
             type="submit"
@@ -468,12 +552,12 @@ export default function TeacherLogTab({
             {submitting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Updating Next Lesson with Gemini...
+                Adapting Remaining Lessons...
               </>
             ) : (
               <>
                 <Sparkles className="w-4 h-4" />
-                Save Log &amp; Update Next Lesson with AI
+                Save Log &amp; Adapt Upcoming Lessons
               </>
             )}
           </button>
@@ -497,6 +581,7 @@ export default function TeacherLogTab({
                 <div key={log.id} className="p-5 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="font-semibold text-sm text-slate-900">
+                      {log.sessionDay ? `${log.sessionDay} · ` : ""}
                       {log.lessonTitle}
                     </div>
                     <div className="text-xs text-slate-500 tabular-nums">

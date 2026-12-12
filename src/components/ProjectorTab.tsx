@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -11,7 +11,16 @@ import {
   SplitSquareHorizontal,
   Timer,
 } from "lucide-react";
-import { ManipulativeTool, SupportGroup, TOOL_LABELS } from "../types";
+import {
+  ManipulativeTool,
+  SCHEDULE_DAYS,
+  SupportGroup,
+  TOOL_LABELS,
+  WEEKDAY_FULL_LABELS,
+  Weekday,
+} from "../types";
+import { getDefaultScheduledDay, getLessonForDay } from "../utils/analytics";
+import SchoolBadge from "./SchoolBadge";
 import {
   Base10MatTool,
   HundredSquareTool,
@@ -23,8 +32,10 @@ import WhiteboardPad from "./projector/WhiteboardPad";
 interface ProjectorTabProps {
   groups: SupportGroup[];
   selectedGroupId: string | null;
+  selectedDay: Weekday;
   activeTool: ManipulativeTool;
   onSelectGroup: (groupId: string) => void;
+  onSelectDay: (day: Weekday) => void;
   onSelectTool: (tool: ManipulativeTool) => void;
 }
 
@@ -51,12 +62,35 @@ function formatMMSS(totalSeconds: number) {
 export default function ProjectorTab({
   groups,
   selectedGroupId,
+  selectedDay,
   activeTool,
   onSelectGroup,
+  onSelectDay,
   onSelectTool,
 }: ProjectorTabProps) {
   const activeGroup =
     groups.find((g) => g.id === selectedGroupId) ?? groups[0] ?? null;
+
+  const scheduledDays: Weekday[] = activeGroup
+    ? SCHEDULE_DAYS[activeGroup.schedule]
+    : ["Mon"];
+
+  const effectiveDay: Weekday = scheduledDays.includes(selectedDay)
+    ? selectedDay
+    : scheduledDays[0];
+
+  useEffect(() => {
+    if (activeGroup && !SCHEDULE_DAYS[activeGroup.schedule].includes(selectedDay)) {
+      const nextDay = getDefaultScheduledDay(activeGroup.schedule);
+      onSelectDay(nextDay);
+      onSelectTool(getLessonForDay(activeGroup, nextDay).recommendedTool);
+    }
+  }, [activeGroup?.id, activeGroup?.schedule]);
+
+  const activeDayLesson = useMemo(() => {
+    if (!activeGroup) return null;
+    return getLessonForDay(activeGroup, effectiveDay);
+  }, [activeGroup, effectiveDay]);
 
   const [whiteboardMode, setWhiteboardMode] = useState<WhiteboardMode>("off");
   const [showLessonDrawer, setShowLessonDrawer] = useState<boolean>(false);
@@ -93,7 +127,19 @@ export default function ProjectorTab({
     onSelectGroup(groupId);
     const nextGroup = groups.find((g) => g.id === groupId);
     if (nextGroup) {
-      onSelectTool(nextGroup.nextLesson.recommendedTool);
+      const nextDays = SCHEDULE_DAYS[nextGroup.schedule];
+      const nextDay = nextDays.includes(effectiveDay)
+        ? effectiveDay
+        : getDefaultScheduledDay(nextGroup.schedule);
+      onSelectDay(nextDay);
+      onSelectTool(getLessonForDay(nextGroup, nextDay).recommendedTool);
+    }
+  }
+
+  function handleDaySwitch(day: Weekday) {
+    onSelectDay(day);
+    if (activeGroup) {
+      onSelectTool(getLessonForDay(activeGroup, day).recommendedTool);
     }
   }
 
@@ -106,13 +152,25 @@ export default function ProjectorTab({
       {/* Top Kid-Friendly Projector Control Strip */}
       <div className="bg-white border-2 border-slate-200 rounded-2xl p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          {/* Group Selector + Lesson Plan Peek */}
+          {/* School Badge + Group Selector + Scheduled Day Selector + Lesson Plan Peek */}
           <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2.5 pr-2 border-r border-slate-200">
+              <SchoolBadge className="w-11 h-11 shrink-0" />
+              <div className="hidden sm:block leading-tight">
+                <div className="font-display text-sm font-extrabold text-slate-900">
+                  St Kieran&apos;s Primary School
+                </div>
+                <div className="text-[11px] font-semibold text-teal-700">
+                  Projector Workspace
+                </div>
+              </div>
+            </div>
+
             {groups.length > 0 && (
               <select
                 value={activeGroup?.id ?? ""}
                 onChange={(e) => handleGroupSwitch(e.target.value)}
-                className="px-4 py-2.5 rounded-xl border-2 border-slate-300 bg-[#FFFDF7] font-display font-bold text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                className="px-3.5 py-2.5 rounded-xl border-2 border-slate-300 bg-[#FFFDF7] font-display font-bold text-sm sm:text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
                 aria-label="Select support group"
               >
                 {groups.map((g) => (
@@ -123,7 +181,34 @@ export default function ProjectorTab({
               </select>
             )}
 
+            {/* Specific Scheduled Session Day Selector */}
             {activeGroup && (
+              <div
+                className="flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl"
+                role="group"
+                aria-label="Select scheduled session day"
+              >
+                {scheduledDays.map((day) => {
+                  const active = day === effectiveDay;
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      onClick={() => handleDaySwitch(day)}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                        active
+                          ? "bg-teal-700 text-white shadow-xs"
+                          : "text-slate-700 hover:bg-white"
+                      }`}
+                    >
+                      {day}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {activeGroup && activeDayLesson && (
               <button
                 type="button"
                 onClick={() => setShowLessonDrawer((s) => !s)}
@@ -134,7 +219,9 @@ export default function ProjectorTab({
                 ) : (
                   <ChevronDown className="w-4 h-4" />
                 )}
-                {showLessonDrawer ? "Hide Lesson Plan" : "Show 3-Part Lesson Plan"}
+                {showLessonDrawer
+                  ? `Hide ${effectiveDay} Plan`
+                  : `Show 3-Part Lesson Plan (${effectiveDay})`}
               </button>
             )}
           </div>
@@ -202,33 +289,73 @@ export default function ProjectorTab({
           />
         </div>
 
-        {/* Collapsible 3-Part Lesson Plan Strip */}
-        {showLessonDrawer && activeGroup && (
-          <div className="pt-2 border-t border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="text-xs font-bold text-teal-800 mb-1">
-                1. Warm-Up (5 mins)
+        {/* Collapsible 3-Part Lesson Plan Drawer for Selected Day */}
+        {showLessonDrawer && activeGroup && activeDayLesson && (
+          <div className="pt-3 border-t border-slate-200 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-xs font-bold text-teal-800">
+                  {WEEKDAY_FULL_LABELS[effectiveDay]} Session · {activeDayLesson.targetStrand} ·{" "}
+                  {activeDayLesson.status}
+                </span>
+                <h3 className="font-display text-lg font-bold text-slate-950">
+                  {activeDayLesson.title}
+                </h3>
               </div>
-              <p className="text-slate-700 leading-relaxed">
-                {activeGroup.nextLesson.warmUp}
+              <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 max-w-xl">
+                <strong>Focus:</strong> {activeDayLesson.focusReminder}
               </p>
             </div>
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="text-xs font-bold text-teal-800 mb-1">
-                2. Hands-On Activity (15 mins)
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="text-xs font-bold text-teal-800 mb-1">
+                  1. Warm-Up (5 mins)
+                </div>
+                <p className="text-slate-700 leading-relaxed">
+                  {activeDayLesson.warmUp}
+                </p>
               </div>
-              <p className="text-slate-700 leading-relaxed">
-                {activeGroup.nextLesson.handsOnActivity}
-              </p>
-            </div>
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="text-xs font-bold text-teal-800 mb-1">
-                3. Whiteboard Show-Me Check (5 mins)
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="text-xs font-bold text-teal-800 mb-1">
+                  2. Hands-On Activity (15 mins)
+                </div>
+                <p className="text-slate-700 leading-relaxed">
+                  {activeDayLesson.handsOnActivity}
+                </p>
               </div>
-              <p className="text-slate-700 leading-relaxed">
-                {activeGroup.nextLesson.showMeCheck}
-              </p>
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="text-xs font-bold text-teal-800 mb-1">
+                  3. Whiteboard Show-Me Check (5 mins)
+                </div>
+                <p className="text-slate-700 leading-relaxed">
+                  {activeDayLesson.showMeCheck}
+                </p>
+              </div>
             </div>
+
+            {/* Quick Individual Pupil Targets for the Teacher at the Board */}
+            {activeDayLesson.pupilDifferentiation &&
+              activeDayLesson.pupilDifferentiation.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1">
+                  {activeDayLesson.pupilDifferentiation.map((diff) => (
+                    <div
+                      key={diff.pupilName}
+                      className="p-3 rounded-xl bg-[#FFFDF7] border border-slate-200 text-xs space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-bold text-slate-900">
+                          {diff.pupilName}
+                        </span>
+                        <span className="font-mono text-[10px] font-bold text-teal-800">
+                          {diff.targetNumbers}
+                        </span>
+                      </div>
+                      <p className="text-slate-600 leading-snug">{diff.scaffold}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
           </div>
         )}
 
@@ -328,13 +455,13 @@ export default function ProjectorTab({
                 : "bg-[#FFFDF7] border-2 border-slate-200 rounded-3xl p-5 sm:p-7"
             }
           >
-            <div className="mb-4 flex items-center justify-between gap-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
                 {TOOL_LABELS[activeTool]}
               </h2>
-              {activeGroup && (
-                <span className="text-xs font-semibold text-slate-500">
-                  {activeGroup.nextLesson.title}
+              {activeGroup && activeDayLesson && (
+                <span className="text-xs font-semibold text-slate-600">
+                  {WEEKDAY_FULL_LABELS[effectiveDay]} · {activeDayLesson.title}
                 </span>
               )}
             </div>

@@ -2,6 +2,18 @@ export type YearGroup = "P2" | "P3" | "P4" | "P5" | "P6" | "P7";
 
 export type WeeklySchedule = "5x" | "4x" | "3x";
 
+export type Weekday = "Mon" | "Tue" | "Wed" | "Thu" | "Fri";
+
+export const WEEKDAYS: Weekday[] = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+
+export const WEEKDAY_FULL_LABELS: Record<Weekday, string> = {
+  Mon: "Monday",
+  Tue: "Tuesday",
+  Wed: "Wednesday",
+  Thu: "Thursday",
+  Fri: "Friday",
+};
+
 export type NIStrand = "Number" | "Measures" | "Shape & Space" | "Handling Data";
 
 export type ProcessCategory = "Fluency" | "Reasoning";
@@ -38,7 +50,7 @@ export const YEAR_GROUP_META: Record<
   P7: { label: "Primary 7", ptmLevel: "PTM 11", startDifficulty: 6, keyStage: "Key Stage 2" },
 };
 
-export const SCHEDULE_DAYS: Record<WeeklySchedule, string[]> = {
+export const SCHEDULE_DAYS: Record<WeeklySchedule, Weekday[]> = {
   "5x": ["Mon", "Tue", "Wed", "Thu", "Fri"],
   "4x": ["Mon", "Tue", "Thu", "Fri"],
   "3x": ["Mon", "Wed", "Fri"],
@@ -104,22 +116,49 @@ export interface ProcessScores {
   Reasoning: number; // 0-100
 }
 
+export interface GLPtmBaseline {
+  assessmentWindow: string; // e.g., "Autumn 2026", "Summer 2026"
+  sas: number; // GL Assessment Standard Age Score (69–141, 100 = national average)
+  stanine: number; // 1–9
+  weakStrands: string[]; // Priority weak CCEA strands
+  notes: string; // Diagnostic notes from GL PTM report
+  recordedDate: string; // YYYY-MM-DD
+}
+
+export interface PupilSnapshot {
+  narrative: string; // 3–4 sentence synthesis
+  currentStrength: string;
+  keyStickingPoint: string;
+  nextSessionFocus: string;
+  updatedAt: string;
+  generatedByAI: boolean;
+}
+
 export interface PTMAssessmentRecord {
   id: string;
   pupilId: string;
   type: AssessmentType;
   date: string; // YYYY-MM-DD
   ptmEquivalent: string; // e.g., PTM 7
-  scaledScore: number; // PTM-style standardised indicator 70-130 (100 = age-expected)
+  scaledScore: number; // 12-question adaptive check-in indicator 70-130
   secureLevel: number; // 1-6 (maps to P2-P7)
   correctCount: number;
   totalQuestions: number;
   strandScores: StrandScores;
   processScores: ProcessScores;
+  missedTopics?: string[]; // Specific missed question prompts/strands for AI differentiation
   summaryNote?: string;
 }
 
+export interface PupilDifferentiationItem {
+  pupilName: string;
+  scaffold: string;
+  targetNumbers: string;
+  manipulative: string;
+}
+
 export interface LessonPlan {
+  day?: Weekday;
   title: string;
   status: LessonStatus;
   statusReason: string;
@@ -130,6 +169,7 @@ export interface LessonPlan {
   warmUp: string;
   handsOnActivity: string;
   showMeCheck: string;
+  pupilDifferentiation?: PupilDifferentiationItem[];
   resourcesNeeded: string[];
   updatedAt: string;
   updatedByAI?: boolean;
@@ -140,6 +180,8 @@ export interface Pupil {
   name: string; // First name or initials only
   yearGroup: YearGroup;
   profileNote: string; // Editable sharing note for class teachers / parents
+  glPtmBaseline?: GLPtmBaseline;
+  currentSnapshot?: PupilSnapshot;
 }
 
 export interface SupportGroup {
@@ -149,7 +191,8 @@ export interface SupportGroup {
   timeSlot: string; // e.g., "09:15 – 09:40"
   currentFocus: string;
   pupils: Pupil[];
-  nextLesson: LessonPlan;
+  nextLesson: LessonPlan; // Kept synced to next upcoming scheduled session
+  weeklyLessons: Partial<Record<Weekday, LessonPlan>>;
 }
 
 export interface PupilSessionLog {
@@ -165,6 +208,7 @@ export interface SessionLogEntry {
   id: string;
   groupId: string;
   date: string; // YYYY-MM-DD
+  sessionDay?: Weekday;
   lessonTitle: string;
   pupilLogs: PupilSessionLog[];
   createdAt: string;

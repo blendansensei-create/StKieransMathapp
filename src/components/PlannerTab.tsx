@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
@@ -10,14 +10,15 @@ import {
   Loader2,
   MonitorPlay,
   Plus,
+  Printer,
   RefreshCw,
+  Sparkles,
   Trash2,
   UserPlus,
   Users,
   X,
 } from "lucide-react";
 import {
-  LessonPlan,
   LessonStatus,
   ManipulativeTool,
   PTMAssessmentRecord,
@@ -27,30 +28,45 @@ import {
   SessionLogEntry,
   SupportGroup,
   TOOL_LABELS,
+  WEEKDAYS,
+  WEEKDAY_FULL_LABELS,
+  Weekday,
   WeeklySchedule,
   YEAR_GROUP_META,
   YearGroup,
 } from "../types";
-import { formatShortDate, getPupilAssessments } from "../utils/analytics";
+import {
+  buildStarterWeeklyLessons,
+  computePupilAnalytics,
+  formatShortDate,
+  getDefaultScheduledDay,
+  getLessonForDay,
+  getPupilAssessments,
+} from "../utils/analytics";
+import CurrentPupilSnapshotCard from "./CurrentPupilSnapshotCard";
 
 interface PlannerTabProps {
   groups: SupportGroup[];
   assessments: PTMAssessmentRecord[];
   sessionLogs: SessionLogEntry[];
   selectedGroupId: string | null;
+  selectedDay: Weekday;
   onSelectGroup: (groupId: string) => void;
+  onSelectDay: (day: Weekday) => void;
   onSaveGroup: (group: SupportGroup, isNew: boolean) => void;
   onDeleteGroup: (groupId: string) => void;
-  onLaunchProjector: (groupId: string, tool: ManipulativeTool) => void;
+  onLaunchProjector: (groupId: string, day: Weekday, tool: ManipulativeTool) => void;
   onOpenTeacherLog: (groupId: string) => void;
-  onRefreshPlanWithAI: (groupId: string) => Promise<void>;
+  onOpenProfileCard: (groupId: string, pupilId: string, autoPrint?: boolean) => void;
+  onGenerateWeekWithAI: (groupId: string) => Promise<void>;
+  onRefreshPupilSnapshot: (groupId: string, pupilId: string) => Promise<void>;
   aiUpdatingGroupId: string | null;
+  refreshingSnapshotPupilId: string | null;
   aiError: string | null;
   onClearAiError: () => void;
   onRestoreDemoData: () => void;
 }
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"] as const;
 const YEAR_GROUPS: YearGroup[] = ["P2", "P3", "P4", "P5", "P6", "P7"];
 
 function statusMeta(status: LessonStatus) {
@@ -78,42 +94,23 @@ function statusMeta(status: LessonStatus) {
   };
 }
 
-function createBlankLessonPlan(focus: string): LessonPlan {
-  return {
-    title: focus ? `${focus.slice(0, 42)}` : "Core Number & Place Value Foundations",
-    status: "Consolidate",
-    statusReason:
-      "Initial baseline session — submit a Post-Lesson Log or PTM Check-in for Gemini to tailor the next lesson.",
-    niObjective:
-      "CCEA NI Curriculum Mathematics & Numeracy: Develop secure understanding of number, place value, and mental strategies.",
-    targetStrand: "Number",
-    recommendedTool: "ten-frames",
-    focusReminder:
-      "Observe concrete manipulative accuracy and mini whiteboard recording during this opening session.",
-    warmUp:
-      "5-min Rapid Recall: Flash numbers on fingers or projector manipulatives; pupils respond on mini whiteboards.",
-    handsOnActivity:
-      "15-min Concrete Exploration: Pupils build target numbers with physical counters or Base-10 blocks and explain their strategy to a partner.",
-    showMeCheck:
-      "5-min Whiteboard Show-Me: Present one consolidation prompt and ask every pupil to hold up their working on 3-2-1.",
-    resourcesNeeded: ["Mini whiteboards & pens", "Double-sided counters", "Base-10 blocks"],
-    updatedAt: new Date().toISOString(),
-    updatedByAI: false,
-  };
-}
-
 export default function PlannerTab({
   groups,
   assessments,
   sessionLogs,
   selectedGroupId,
+  selectedDay,
   onSelectGroup,
+  onSelectDay,
   onSaveGroup,
   onDeleteGroup,
   onLaunchProjector,
   onOpenTeacherLog,
-  onRefreshPlanWithAI,
+  onOpenProfileCard,
+  onGenerateWeekWithAI,
+  onRefreshPupilSnapshot,
   aiUpdatingGroupId,
+  refreshingSnapshotPupilId,
   aiError,
   onClearAiError,
   onRestoreDemoData,
@@ -121,6 +118,9 @@ export default function PlannerTab({
   const [editingGroup, setEditingGroup] = useState<SupportGroup | null>(null);
   const [isNewGroup, setIsNewGroup] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  // Selected pupil for Quick Pre-Lesson Snapshot card
+  const [snapshotPupilId, setSnapshotPupilId] = useState<string>("");
 
   // Form fields for Group Modal
   const [formName, setFormName] = useState("");
@@ -134,6 +134,53 @@ export default function PlannerTab({
 
   const activeGroup =
     groups.find((g) => g.id === selectedGroupId) ?? groups[0] ?? null;
+
+  const activeScheduleDays: Weekday[] = activeGroup
+    ? SCHEDULE_DAYS[activeGroup.schedule]
+    : ["Mon"];
+
+  const effectiveDay: Weekday = activeScheduleDays.includes(selectedDay)
+    ? selectedDay
+    : activeScheduleDays[0];
+
+  useEffect(() => {
+    if (activeGroup && !SCHEDULE_DAYS[activeGroup.schedule].includes(selectedDay)) {
+      onSelectDay(getDefaultScheduledDay(activeGroup.schedule));
+    }
+  }, [activeGroup?.id, activeGroup?.schedule]);
+
+  useEffect(() => {
+    if (activeGroup && activeGroup.pupils.length > 0) {
+      const stillInGroup = activeGroup.pupils.some((p) => p.id === snapshotPupilId);
+      if (!stillInGroup) {
+        setSnapshotPupilId(activeGroup.pupils[0].id);
+      }
+    }
+  }, [activeGroup?.id, activeGroup?.pupils.length]);
+
+  const activeDayLesson = useMemo(() => {
+    if (!activeGroup) return null;
+    return getLessonForDay(activeGroup, effectiveDay);
+  }, [activeGroup, effectiveDay]);
+
+  const snapshotPupil = useMemo(() => {
+    if (!activeGroup) return null;
+    return (
+      activeGroup.pupils.find((p) => p.id === snapshotPupilId) ??
+      activeGroup.pupils[0] ??
+      null
+    );
+  }, [activeGroup, snapshotPupilId]);
+
+  const snapshotAnalytics = useMemo(() => {
+    if (!activeGroup || !snapshotPupil) return null;
+    return computePupilAnalytics(
+      snapshotPupil,
+      activeGroup,
+      assessments,
+      sessionLogs
+    );
+  }, [activeGroup, snapshotPupil, assessments, sessionLogs]);
 
   function openNewGroupModal() {
     setIsNewGroup(true);
@@ -208,26 +255,58 @@ export default function PlannerTab({
       return;
     }
 
-    const groupObj: SupportGroup = editingGroup
-      ? {
-          ...editingGroup,
-          name: formName.trim(),
-          schedule: formSchedule,
-          timeSlot: formTimeSlot.trim() || "09:30 – 10:00",
-          currentFocus: formFocus.trim() || "Core Number & Place Value",
-          pupils: formPupils,
-        }
-      : {
-          id: `grp-${Date.now()}`,
-          name: formName.trim(),
-          schedule: formSchedule,
-          timeSlot: formTimeSlot.trim() || "09:30 – 10:00",
-          currentFocus: formFocus.trim() || "Core Number & Place Value",
-          pupils: formPupils,
-          nextLesson: createBlankLessonPlan(formFocus.trim()),
-        };
+    const focusText = formFocus.trim() || "Core Number & Place Value";
+    const schedDays = SCHEDULE_DAYS[formSchedule];
 
-    onSaveGroup(groupObj, isNewGroup);
+    if (editingGroup) {
+      // Preserve existing weekly lessons for days still on the schedule; fill any newly added days
+      const starter = buildStarterWeeklyLessons(
+        {
+          name: formName.trim(),
+          schedule: formSchedule,
+          currentFocus: focusText,
+          pupils: formPupils,
+        },
+        editingGroup.nextLesson
+      );
+      const mergedWeekly: Partial<Record<Weekday, typeof editingGroup.nextLesson>> = {};
+      for (const d of schedDays) {
+        mergedWeekly[d] = editingGroup.weeklyLessons?.[d] ?? starter[d]!;
+      }
+      const firstLesson = mergedWeekly[schedDays[0]] ?? editingGroup.nextLesson;
+
+      const updated: SupportGroup = {
+        ...editingGroup,
+        name: formName.trim(),
+        schedule: formSchedule,
+        timeSlot: formTimeSlot.trim() || "09:30 – 10:00",
+        currentFocus: focusText,
+        pupils: formPupils,
+        weeklyLessons: mergedWeekly,
+        nextLesson: firstLesson,
+      };
+      onSaveGroup(updated, false);
+    } else {
+      const starterWeekly = buildStarterWeeklyLessons({
+        name: formName.trim(),
+        schedule: formSchedule,
+        currentFocus: focusText,
+        pupils: formPupils,
+      });
+      const firstLesson = starterWeekly[schedDays[0]]!;
+      const created: SupportGroup = {
+        id: `grp-${Date.now()}`,
+        name: formName.trim(),
+        schedule: formSchedule,
+        timeSlot: formTimeSlot.trim() || "09:30 – 10:00",
+        currentFocus: focusText,
+        pupils: formPupils,
+        nextLesson: firstLesson,
+        weeklyLessons: starterWeekly,
+      };
+      onSaveGroup(created, true);
+    }
+
     closeModal();
   }
 
@@ -241,7 +320,7 @@ export default function PlannerTab({
           No Numeracy Support Groups Yet
         </h2>
         <p className="text-slate-600 max-w-md mx-auto mb-6 text-sm leading-relaxed">
-          Create your first small maths intervention group (3–6 pupils across Primary 2 to Primary 7) or reload the Northern Ireland sample groups to explore every view.
+          Create your first small maths intervention group (3–6 pupils across Primary 2 to Primary 7) or reload the St Kieran&apos;s Primary School sample groups.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3">
           <button
@@ -265,6 +344,7 @@ export default function PlannerTab({
   }
 
   const isModalOpen = isNewGroup || editingGroup !== null;
+  const sessionIndex = activeScheduleDays.indexOf(effectiveDay) + 1;
 
   return (
     <div className="space-y-8">
@@ -272,7 +352,7 @@ export default function PlannerTab({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-teal-700 mb-1">
-            CCEA Northern Ireland Curriculum · Small-Group Numeracy Intervention
+            CCEA Northern Ireland Curriculum · Progressive Per-Session Weekly Planning
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
             Group Setup &amp; AI Dynamic Planner
@@ -319,40 +399,50 @@ export default function PlannerTab({
             </h2>
           </div>
           <p className="text-xs text-slate-500">
-            Select any group below to inspect its Gemini-tailored 3-part lesson plan
+            Click any scheduled day slot below to inspect that exact day&apos;s progressive, pupil-differentiated lesson
           </p>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[780px]">
+          <table className="w-full text-left border-collapse min-w-[820px]">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
-                <th className="py-3 px-5 w-60">Support Group</th>
+                <th className="py-3 px-5 w-56">Support Group</th>
                 {WEEKDAYS.map((day) => (
-                  <th key={day} className="py-3 px-3 text-center">
+                  <th key={day} className="py-3 px-2.5 text-center">
                     {day}
                   </th>
                 ))}
-                <th className="py-3 px-4 text-right w-44">Next Lesson Status</th>
+                <th className="py-3 px-4 text-right w-40">Weekly Sequence</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 text-sm">
               {groups.map((group) => {
                 const days = SCHEDULE_DAYS[group.schedule];
-                const isSelected = activeGroup?.id === group.id;
-                const sm = statusMeta(group.nextLesson.status);
+                const isSelectedGroup = activeGroup?.id === group.id;
                 const years = Array.from(new Set(group.pupils.map((p) => p.yearGroup))).join(
                   ", "
                 );
+                const aiCount = days.filter(
+                  (d) => group.weeklyLessons?.[d]?.updatedByAI
+                ).length;
+
                 return (
                   <tr
                     key={group.id}
-                    onClick={() => onSelectGroup(group.id)}
-                    className={`cursor-pointer transition-colors ${
-                      isSelected ? "bg-teal-50/50" : "hover:bg-slate-50"
+                    className={`transition-colors ${
+                      isSelectedGroup ? "bg-teal-50/35" : "hover:bg-slate-50/70"
                     }`}
                   >
-                    <td className="py-4 px-5 align-top">
+                    <td
+                      onClick={() => {
+                        onSelectGroup(group.id);
+                        if (!days.includes(selectedDay)) {
+                          onSelectDay(days[0]);
+                        }
+                      }}
+                      className="py-4 px-5 align-top cursor-pointer"
+                    >
                       <div className="font-semibold text-slate-900">{group.name}</div>
                       <div className="text-xs text-slate-500 mt-0.5 tabular-nums">
                         {years} · {group.pupils.length} pupils · {group.timeSlot}
@@ -361,37 +451,70 @@ export default function PlannerTab({
                         {SCHEDULE_LABELS[group.schedule]}
                       </div>
                     </td>
+
                     {WEEKDAYS.map((day) => {
                       const scheduled = days.includes(day);
+                      const dayLesson = scheduled ? getLessonForDay(group, day) : null;
+                      const isActiveCell = isSelectedGroup && effectiveDay === day;
+                      const sm = dayLesson ? statusMeta(dayLesson.status) : null;
+
                       return (
-                        <td key={day} className="py-4 px-2 text-center align-middle">
-                          {scheduled ? (
-                            <div
-                              className={`mx-auto max-w-[110px] py-2 px-2.5 rounded-lg border text-xs font-medium ${
-                                isSelected
-                                  ? "bg-white border-teal-300 text-teal-900"
-                                  : "bg-slate-50 border-slate-200 text-slate-700"
+                        <td key={day} className="py-3 px-2 text-center align-middle">
+                          {scheduled && dayLesson && sm ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onSelectGroup(group.id);
+                                onSelectDay(day);
+                              }}
+                              className={`w-full max-w-[136px] mx-auto text-left p-2 rounded-lg border text-xs transition-all ${
+                                isActiveCell
+                                  ? "bg-teal-700 border-teal-800 text-white shadow-xs"
+                                  : isSelectedGroup
+                                  ? "bg-white border-teal-200 text-slate-800 hover:border-teal-500"
+                                  : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-white hover:border-slate-300"
                               }`}
                             >
-                              <div className="font-semibold tabular-nums">
-                                {group.timeSlot.split("–")[0].trim()}
+                              <div className="flex items-center justify-between gap-1 font-semibold tabular-nums">
+                                <span>{group.timeSlot.split("–")[0].trim()}</span>
+                                <span
+                                  className={
+                                    isActiveCell ? "text-teal-100" : sm.text
+                                  }
+                                  title={dayLesson.status}
+                                >
+                                  {sm.symbol}
+                                </span>
                               </div>
-                              <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                                {group.nextLesson.targetStrand}
+                              <div
+                                className={`text-[11px] font-medium truncate mt-0.5 ${
+                                  isActiveCell ? "text-white" : "text-slate-900"
+                                }`}
+                                title={dayLesson.title}
+                              >
+                                {dayLesson.title}
                               </div>
-                            </div>
+                              <div
+                                className={`text-[10px] truncate mt-0.5 ${
+                                  isActiveCell ? "text-teal-100" : "text-slate-500"
+                                }`}
+                              >
+                                {dayLesson.targetStrand}
+                              </div>
+                            </button>
                           ) : (
                             <span className="text-slate-300 text-xs">—</span>
                           )}
                         </td>
                       );
                     })}
+
                     <td className="py-4 px-4 text-right align-middle">
-                      <div
-                        className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-md border ${sm.bg} ${sm.text} ${sm.border}`}
-                      >
-                        <span aria-hidden="true">{sm.symbol}</span>
-                        <span>{group.nextLesson.status}</span>
+                      <div className="text-xs font-semibold text-slate-800 tabular-nums">
+                        {days.length} distinct lessons
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        {aiCount > 0 ? `${aiCount}/${days.length} AI-tailored` : "Baseline sequence"}
                       </div>
                     </td>
                   </tr>
@@ -402,8 +525,8 @@ export default function PlannerTab({
         </div>
       </section>
 
-      {/* Active Group Detail + Dynamic Lesson Plan */}
-      {activeGroup && (
+      {/* Active Group Detail + Per-Session Dynamic Lesson Plan */}
+      {activeGroup && activeDayLesson && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Group Roster & Settings (4 cols) */}
           <aside className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
@@ -448,16 +571,20 @@ export default function PlannerTab({
                 <span className="text-xs font-semibold text-slate-500">
                   Group Roster ({activeGroup.pupils.length} pupils)
                 </span>
-                <span className="text-xs text-slate-400">PTM Equivalent</span>
+                <span className="text-xs text-slate-400">GL SAS / Check-in</span>
               </div>
               <div className="divide-y divide-slate-100">
                 {activeGroup.pupils.map((pupil) => {
                   const history = getPupilAssessments(pupil.id, assessments);
                   const latest = history[history.length - 1];
+                  const isFocusedPupil = snapshotPupil?.id === pupil.id;
                   return (
                     <div
                       key={pupil.id}
-                      className="py-2.5 flex items-center justify-between gap-2 text-sm"
+                      onClick={() => setSnapshotPupilId(pupil.id)}
+                      className={`py-2.5 px-2 -mx-2 rounded-lg flex items-center justify-between gap-2 text-sm cursor-pointer transition-colors ${
+                        isFocusedPupil ? "bg-teal-50/70" : "hover:bg-slate-50"
+                      }`}
                     >
                       <div>
                         <div className="font-semibold text-slate-900">{pupil.name}</div>
@@ -467,18 +594,16 @@ export default function PlannerTab({
                         </div>
                       </div>
                       <div className="text-right tabular-nums">
-                        {latest ? (
-                          <>
-                            <div className="text-sm font-semibold text-slate-800">
-                              {latest.scaledScore}
-                            </div>
-                            <div className="text-[11px] text-slate-500">
-                              {latest.type} · {formatShortDate(latest.date)}
-                            </div>
-                          </>
-                        ) : (
-                          <span className="text-xs text-slate-400">No check-in</span>
-                        )}
+                        <div className="text-xs font-mono font-bold text-slate-900">
+                          {pupil.glPtmBaseline
+                            ? `SAS ${pupil.glPtmBaseline.sas}`
+                            : "No GL SAS"}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {latest
+                            ? `${Math.round((latest.correctCount / latest.totalQuestions) * 100)}% · ${formatShortDate(latest.date)}`
+                            : "No check-in"}
+                        </div>
                       </div>
                     </div>
                   );
@@ -492,13 +617,14 @@ export default function PlannerTab({
                 onClick={() =>
                   onLaunchProjector(
                     activeGroup.id,
-                    activeGroup.nextLesson.recommendedTool
+                    effectiveDay,
+                    activeDayLesson.recommendedTool
                   )
                 }
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-teal-700 text-white font-semibold text-sm hover:bg-teal-800 transition-colors"
               >
                 <MonitorPlay className="w-4 h-4" />
-                Open Lesson on Projector
+                Open {effectiveDay} Lesson on Projector
               </button>
               <button
                 type="button"
@@ -511,166 +637,290 @@ export default function PlannerTab({
             </div>
           </aside>
 
-          {/* Right Column: Gemini Dynamic Next Session Plan (8 cols) */}
-          <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-6 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-slate-200">
-              <div>
-                <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-500 mb-1.5">
-                  <span>Next Scheduled Session</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{activeGroup.nextLesson.targetStrand}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    {activeGroup.nextLesson.updatedByAI
-                      ? "Updated by Gemini"
-                      : "Baseline Plan"}
-                  </span>
+          {/* Right Column: Per-Session Sequenced Dynamic Lesson Plan (8 cols) */}
+          <div className="lg:col-span-8 space-y-6">
+            <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-6">
+              {/* Day Switcher Bar + Generate / Refresh Week's Lessons CTA */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {activeScheduleDays.map((day, idx) => {
+                    const isSelected = day === effectiveDay;
+                    const dLesson = getLessonForDay(activeGroup, day);
+                    const sm = statusMeta(dLesson.status);
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        onClick={() => onSelectDay(day)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-bold transition-colors whitespace-nowrap ${
+                          isSelected
+                            ? "bg-slate-900 text-white border-slate-900"
+                            : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        <span className="font-mono text-[10px] opacity-75">
+                          S{idx + 1}
+                        </span>
+                        <span>{WEEKDAY_FULL_LABELS[day]}</span>
+                        <span
+                          className={isSelected ? "text-teal-300" : sm.text}
+                          aria-hidden="true"
+                        >
+                          {sm.symbol}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-                <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
-                  {activeGroup.nextLesson.title}
-                </h3>
-              </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                {(() => {
-                  const sm = statusMeta(activeGroup.nextLesson.status);
-                  return (
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold ${sm.bg} ${sm.text} ${sm.border}`}
-                    >
-                      <span aria-hidden="true">{sm.symbol}</span>
-                      {activeGroup.nextLesson.status}
-                    </span>
-                  );
-                })()}
                 <button
                   type="button"
                   disabled={aiUpdatingGroupId === activeGroup.id}
-                  onClick={() => onRefreshPlanWithAI(activeGroup.id)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 transition-colors whitespace-nowrap"
+                  onClick={() => onGenerateWeekWithAI(activeGroup.id)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
                 >
                   {aiUpdatingGroupId === activeGroup.id ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
-                    <RefreshCw className="w-3.5 h-3.5" />
+                    <Sparkles className="w-3.5 h-3.5" />
                   )}
                   {aiUpdatingGroupId === activeGroup.id
-                    ? "Updating with Gemini..."
-                    : "Refresh with Gemini"}
+                    ? `Generating ${activeScheduleDays.length} Lessons...`
+                    : "Generate / Refresh Week's Lessons"}
                 </button>
               </div>
-            </div>
 
-            {/* Next Session Focus Reminder Banner */}
-            <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
-              <div className="text-xs font-bold text-amber-900">
-                Next Session Focus Reminder
-              </div>
-              <p className="text-sm text-amber-950 leading-relaxed">
-                {activeGroup.nextLesson.focusReminder}
-              </p>
-              <p className="text-xs text-amber-800 pt-1">
-                Scheduling note: {activeGroup.nextLesson.statusReason}
-              </p>
-            </div>
-
-            {/* NI Objective & Pre-loaded Manipulative */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
-                <div className="text-xs font-semibold text-slate-500 mb-1">
-                  CCEA NI Curriculum Objective
+              {/* Active Day Header */}
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-1">
+                    <span className="font-semibold text-teal-800">
+                      {WEEKDAY_FULL_LABELS[effectiveDay]} · Session {sessionIndex} of{" "}
+                      {activeScheduleDays.length}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{activeDayLesson.targetStrand}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {activeDayLesson.updatedByAI
+                        ? "Tailored by Gemini 3.5 Flash Lite"
+                        : "Baseline Sequence"}
+                    </span>
+                  </div>
+                  <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
+                    {activeDayLesson.title}
+                  </h3>
                 </div>
-                <p className="text-slate-800 leading-relaxed">
-                  {activeGroup.nextLesson.niObjective}
+
+                <div className="shrink-0">
+                  {(() => {
+                    const sm = statusMeta(activeDayLesson.status);
+                    return (
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold ${sm.bg} ${sm.text} ${sm.border}`}
+                      >
+                        <span aria-hidden="true">{sm.symbol}</span>
+                        {activeDayLesson.status}
+                      </span>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              {/* Next Session Focus Reminder Banner */}
+              <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
+                <div className="text-xs font-bold text-amber-900">
+                  {WEEKDAY_FULL_LABELS[effectiveDay]} Focus Reminder
+                </div>
+                <p className="text-sm text-amber-950 leading-relaxed">
+                  {activeDayLesson.focusReminder}
+                </p>
+                <p className="text-xs text-amber-800 pt-1">
+                  Sequence rationale: {activeDayLesson.statusReason}
                 </p>
               </div>
-              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 flex flex-col justify-between gap-3">
-                <div>
+
+              {/* NI Objective & Pre-loaded Manipulative */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
                   <div className="text-xs font-semibold text-slate-500 mb-1">
-                    Pre-Loaded Projector Manipulative
+                    CCEA NI Curriculum Objective
                   </div>
-                  <div className="flex items-center gap-2 font-semibold text-slate-900">
-                    <Layers className="w-4 h-4 text-teal-700" />
-                    <span>{TOOL_LABELS[activeGroup.nextLesson.recommendedTool]}</span>
+                  <p className="text-slate-800 leading-relaxed">
+                    {activeDayLesson.niObjective}
+                  </p>
+                </div>
+                <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 flex flex-col justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-semibold text-slate-500 mb-1">
+                      Pre-Loaded Projector Manipulative
+                    </div>
+                    <div className="flex items-center gap-2 font-semibold text-slate-900">
+                      <Layers className="w-4 h-4 text-teal-700" />
+                      <span>{TOOL_LABELS[activeDayLesson.recommendedTool]}</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onLaunchProjector(
+                        activeGroup.id,
+                        effectiveDay,
+                        activeDayLesson.recommendedTool
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-900 self-start"
+                  >
+                    Open {WEEKDAY_FULL_LABELS[effectiveDay]} in Projector Workspace
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* 3-Part Practical Lesson Structure */}
+              <div className="space-y-3">
+                <h4 className="text-sm font-bold text-slate-900">
+                  3-Part Practical Session Structure (25 mins)
+                </h4>
+
+                <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+                  <div className="p-4 bg-white">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold text-teal-800">
+                        01. Warm-Up Retrieval
+                      </span>
+                      <span className="text-xs font-mono text-slate-500 tabular-nums">
+                        5 mins
+                      </span>
+                    </div>
+                    <p className="text-sm text-slate-700 leading-relaxed">
+                      {activeDayLesson.warmUp}
+                    </p>
+                  </div>
+
+                  <div className="p-4 bg-white">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold text-teal-800">
+                        02. Hands-On Concrete Activity
+                      </span>
+                      <span className="text-xs font-mono text-slate-500 tabular-nums">
+                        15 mins
+                      </span>
+                    </div>
+                    <p className="text-sm text-slate-700 leading-relaxed">
+                      {activeDayLesson.handsOnActivity}
+                    </p>
+                  </div>
+
+                  <div className="p-4 bg-white">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold text-teal-800">
+                        03. Whiteboard Show-Me Check
+                      </span>
+                      <span className="text-xs font-mono text-slate-500 tabular-nums">
+                        5 mins
+                      </span>
+                    </div>
+                    <p className="text-sm text-slate-700 leading-relaxed">
+                      {activeDayLesson.showMeCheck}
+                    </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onLaunchProjector(
-                      activeGroup.id,
-                      activeGroup.nextLesson.recommendedTool
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-900 self-start"
-                >
-                  Open directly in Projector Workspace
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+              </div>
+
+              {/* Individual Pupil Differentiation Table for This Session */}
+              {activeDayLesson.pupilDifferentiation &&
+                activeDayLesson.pupilDifferentiation.length > 0 && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-sm font-bold text-slate-900">
+                        Individual Pupil Differentiation — {WEEKDAY_FULL_LABELS[effectiveDay]}
+                      </h4>
+                      <span className="text-xs text-slate-500">
+                        Tailored from GL PTM SAS, Check-in errors &amp; Teacher Logs
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {activeDayLesson.pupilDifferentiation.map((diff) => (
+                        <div
+                          key={diff.pupilName}
+                          className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-sm text-slate-950">
+                              {diff.pupilName}
+                            </span>
+                            <span className="font-mono text-[11px] font-semibold text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded">
+                              {diff.targetNumbers}
+                            </span>
+                          </div>
+                          <p className="text-slate-700 leading-relaxed">{diff.scaffold}</p>
+                          <div className="text-[11px] text-slate-500 pt-0.5">
+                            <span className="font-semibold text-slate-700">Desk tool: </span>
+                            {diff.manipulative}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+              {/* Physical Resources Checklist & Session Count */}
+              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-600">
+                <div>
+                  <span className="font-semibold text-slate-800">Desk resources: </span>
+                  {activeDayLesson.resourcesNeeded.join(" · ")}
+                </div>
+                <div className="text-slate-500 tabular-nums">
+                  {sessionLogs.filter((l) => l.groupId === activeGroup.id).length} sessions logged this term
+                </div>
               </div>
             </div>
 
-            {/* 3-Part Practical Lesson Structure */}
-            <div className="space-y-4">
-              <h4 className="text-sm font-bold text-slate-900">
-                3-Part Practical Session Structure (25 mins)
-              </h4>
-
-              <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
-                <div className="p-4 bg-white">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-bold text-teal-800">
-                      01. Warm-Up Retrieval
+            {/* Quick Pre-Lesson Pupil Snapshot Strip (Accessible directly from Planner Group View) */}
+            {snapshotAnalytics && snapshotPupil && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs font-bold text-slate-600 mr-1">
+                      Pre-Lesson Pupil Snapshot:
                     </span>
-                    <span className="text-xs font-mono text-slate-500 tabular-nums">
-                      5 mins
-                    </span>
+                    {activeGroup.pupils.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setSnapshotPupilId(p.id)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                          snapshotPupil.id === p.id
+                            ? "bg-teal-700 text-white border-teal-700"
+                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        {p.name}
+                      </button>
+                    ))}
                   </div>
-                  <p className="text-sm text-slate-700 leading-relaxed">
-                    {activeGroup.nextLesson.warmUp}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenProfileCard(activeGroup.id, snapshotPupil.id, false)
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-teal-700" />
+                    Profile &amp; GL PTM Baseline
+                  </button>
                 </div>
 
-                <div className="p-4 bg-white">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-bold text-teal-800">
-                      02. Hands-On Concrete Activity
-                    </span>
-                    <span className="text-xs font-mono text-slate-500 tabular-nums">
-                      15 mins
-                    </span>
-                  </div>
-                  <p className="text-sm text-slate-700 leading-relaxed">
-                    {activeGroup.nextLesson.handsOnActivity}
-                  </p>
-                </div>
-
-                <div className="p-4 bg-white">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-bold text-teal-800">
-                      03. Whiteboard Show-Me Check
-                    </span>
-                    <span className="text-xs font-mono text-slate-500 tabular-nums">
-                      5 mins
-                    </span>
-                  </div>
-                  <p className="text-sm text-slate-700 leading-relaxed">
-                    {activeGroup.nextLesson.showMeCheck}
-                  </p>
-                </div>
+                <CurrentPupilSnapshotCard
+                  analytics={snapshotAnalytics}
+                  onRefreshSnapshot={onRefreshPupilSnapshot}
+                  refreshing={refreshingSnapshotPupilId === snapshotPupil.id}
+                  compact
+                />
               </div>
-            </div>
-
-            {/* Physical Resources Checklist & Session Count */}
-            <div className="pt-2 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-600">
-              <div>
-                <span className="font-semibold text-slate-800">Desk resources: </span>
-                {activeGroup.nextLesson.resourcesNeeded.join(" · ")}
-              </div>
-              <div className="text-slate-500 tabular-nums">
-                {sessionLogs.filter((l) => l.groupId === activeGroup.id).length} sessions logged this term
-              </div>
-            </div>
+            )}
           </div>
         </div>
       )}
@@ -728,7 +978,7 @@ export default function PlannerTab({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Weekly Schedule
+                  Weekly Schedule (Creates one distinct lesson per scheduled day)
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {(["5x", "4x", "3x"] as WeeklySchedule[]).map((sched) => (
@@ -855,7 +1105,7 @@ export default function PlannerTab({
                   className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  {isNewGroup ? "Create Group" : "Save Changes"}
+                  {isNewGroup ? "Create Group & Plan Week" : "Save Changes"}
                 </button>
               </div>
             </form>

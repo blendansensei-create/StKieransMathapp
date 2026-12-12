@@ -7,6 +7,7 @@ import {
   ClipboardEdit,
   Download,
   FileText,
+  KeyRound,
   MonitorPlay,
   RotateCcw,
   Trash2,
@@ -19,20 +20,97 @@ import PrincipalReportTab from "./components/PrincipalReportTab";
 import ProgressTab from "./components/ProgressTab";
 import ProjectorTab from "./components/ProjectorTab";
 import PupilProfileCard from "./components/PupilProfileCard";
+import SchoolBadge from "./components/SchoolBadge";
 import TeacherLogTab from "./components/TeacherLogTab";
 import { EMPTY_HUB_STATE, createDemoHubState } from "./data/demoData";
 import {
+  GLPtmBaseline,
   HubState,
   ManipulativeTool,
   PTMAssessmentRecord,
+  SCHEDULE_DAYS,
   SessionLogEntry,
   SupportGroup,
   TabId,
+  WEEKDAY_FULL_LABELS,
+  Weekday,
 } from "./types";
-import { requestAIPlanUpdate } from "./utils/aiPlanner";
-import { computePupilAnalytics } from "./utils/analytics";
+import {
+  GEMINI_MODEL,
+  getSavedGeminiKey,
+  requestPupilSnapshotAI,
+  requestWeeklyLessonsAI,
+  saveGeminiKey,
+} from "./utils/aiPlanner";
+import {
+  buildStarterWeeklyLessons,
+  computePupilAnalytics,
+  getDefaultScheduledDay,
+  getLessonForDay,
+  getRemainingScheduledDays,
+} from "./utils/analytics";
 
 const STORAGE_KEY = "ni_numeracy_hub_v1";
+
+function migrateHubState(parsed: HubState): HubState {
+  const demo = createDemoHubState();
+  const demoGroupMap = new Map(demo.groups.map((g) => [g.id, g]));
+
+  const schoolName =
+    !parsed.schoolName ||
+    parsed.schoolName.includes("Ballymena") ||
+    parsed.schoolName.includes("Sample")
+      ? "St Kieran's Primary School"
+      : parsed.schoolName;
+
+  const migratedGroups: SupportGroup[] = parsed.groups.map((group) => {
+    const demoGroup = demoGroupMap.get(group.id);
+    const schedDays = SCHEDULE_DAYS[group.schedule] ?? SCHEDULE_DAYS["4x"];
+
+    const migratedPupils = group.pupils.map((pupil) => {
+      const demoPupil = demoGroup?.pupils.find((dp) => dp.id === pupil.id);
+      return {
+        ...pupil,
+        glPtmBaseline: pupil.glPtmBaseline ?? demoPupil?.glPtmBaseline,
+        currentSnapshot: pupil.currentSnapshot ?? demoPupil?.currentSnapshot,
+      };
+    });
+
+    const existingWeekly = group.weeklyLessons ?? {};
+    const hasAllScheduledDays = schedDays.every((d) => Boolean(existingWeekly[d]));
+
+    let weeklyLessons = existingWeekly;
+    if (!hasAllScheduledDays) {
+      const fallback = demoGroup?.weeklyLessons
+        ? demoGroup.weeklyLessons
+        : buildStarterWeeklyLessons(
+            {
+              name: group.name,
+              schedule: group.schedule,
+              currentFocus: group.currentFocus,
+              pupils: migratedPupils,
+            },
+            group.nextLesson
+          );
+      weeklyLessons = { ...fallback, ...existingWeekly };
+    }
+
+    const firstLesson = weeklyLessons[schedDays[0]] ?? group.nextLesson;
+
+    return {
+      ...group,
+      pupils: migratedPupils,
+      weeklyLessons,
+      nextLesson: firstLesson,
+    };
+  });
+
+  return {
+    ...parsed,
+    schoolName,
+    groups: migratedGroups,
+  };
+}
 
 function loadInitialState(): HubState {
   try {
@@ -40,7 +118,7 @@ function loadInitialState(): HubState {
     if (raw) {
       const parsed = JSON.parse(raw) as HubState;
       if (parsed && Array.isArray(parsed.groups)) {
-        return parsed;
+        return migrateHubState(parsed);
       }
     }
   } catch {
@@ -49,7 +127,11 @@ function loadInitialState(): HubState {
   return createDemoHubState();
 }
 
-const NAV_TABS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+const NAV_TABS: Array<{
+  id: TabId;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
   { id: "planner", label: "Planner", icon: CalendarDays },
   { id: "assessment", label: "PTM Check-in", icon: ClipboardCheck },
   { id: "progress", label: "Progress", icon: BarChart3 },
@@ -64,15 +146,30 @@ export default function App() {
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(
     () => loadInitialState().groups[0]?.id ?? null
   );
-  const [projectorTool, setProjectorTool] = useState<ManipulativeTool>(
-    () => loadInitialState().groups[0]?.nextLesson.recommendedTool ?? "ten-frames"
-  );
+  const [selectedDay, setSelectedDay] = useState<Weekday>(() => {
+    const firstGroup = loadInitialState().groups[0];
+    return firstGroup ? getDefaultScheduledDay(firstGroup.schedule) : "Mon";
+  });
+  const [projectorTool, setProjectorTool] = useState<ManipulativeTool>(() => {
+    const firstGroup = loadInitialState().groups[0];
+    if (!firstGroup) return "ten-frames";
+    const day = getDefaultScheduledDay(firstGroup.schedule);
+    return getLessonForDay(firstGroup, day).recommendedTool;
+  });
 
-  // AI status
+  // Gemini API key modal state
+  const [geminiKey, setGeminiKey] = useState<string>(getSavedGeminiKey);
+  const [showKeyModal, setShowKeyModal] = useState(false);
+  const [keyDraft, setKeyDraft] = useState("");
+
+  // AI loading & error state
   const [aiUpdatingGroupId, setAiUpdatingGroupId] = useState<string | null>(null);
+  const [refreshingSnapshotPupilId, setRefreshingSnapshotPupilId] = useState<string | null>(
+    null
+  );
   const [aiError, setAiError] = useState<string | null>(null);
 
-  // Toast notifications (for Backup Import/Export & Clear Demo Data)
+  // Toast notifications & confirmations
   const [toast, setToast] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
 
@@ -98,7 +195,27 @@ export default function App() {
     setToast({ kind, text });
     window.setTimeout(() => {
       setToast((prev) => (prev?.text === text ? null : prev));
-    }, 4500);
+    }, 5000);
+  }
+
+  function openGeminiKeyModal() {
+    setKeyDraft(geminiKey);
+    setShowKeyModal(true);
+  }
+
+  function handleSaveGeminiKeySubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const cleaned = keyDraft.trim();
+    saveGeminiKey(cleaned);
+    setGeminiKey(cleaned);
+    setShowKeyModal(false);
+    setAiError(null);
+    showToast(
+      "ok",
+      cleaned
+        ? `Gemini API key saved locally for ${GEMINI_MODEL}.`
+        : "Gemini API key cleared from browser storage."
+    );
   }
 
   // Export Backup (JSON)
@@ -110,12 +227,12 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `ni-numeracy-hub-backup-${dateStamp}.json`;
+    a.download = `st-kierans-numeracy-hub-backup-${dateStamp}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast("ok", `Backup exported as ni-numeracy-hub-backup-${dateStamp}.json`);
+    showToast("ok", `Backup exported as st-kierans-numeracy-hub-backup-${dateStamp}.json`);
   }
 
   // Import Backup (JSON)
@@ -125,23 +242,27 @@ export default function App() {
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result)) as HubState;
+        const rawParsed = JSON.parse(String(reader.result)) as HubState;
         if (
-          !parsed ||
-          !Array.isArray(parsed.groups) ||
-          !Array.isArray(parsed.assessments) ||
-          !Array.isArray(parsed.sessionLogs)
+          !rawParsed ||
+          !Array.isArray(rawParsed.groups) ||
+          !Array.isArray(rawParsed.assessments) ||
+          !Array.isArray(rawParsed.sessionLogs)
         ) {
           throw new Error("Invalid NI Numeracy Hub backup file format.");
         }
-        setHubState(parsed);
-        setSelectedGroupId(parsed.groups[0]?.id ?? null);
-        if (parsed.groups[0]) {
-          setProjectorTool(parsed.groups[0].nextLesson.recommendedTool);
+        const migrated = migrateHubState(rawParsed);
+        setHubState(migrated);
+        const firstGroup = migrated.groups[0] ?? null;
+        setSelectedGroupId(firstGroup?.id ?? null);
+        if (firstGroup) {
+          const day = getDefaultScheduledDay(firstGroup.schedule);
+          setSelectedDay(day);
+          setProjectorTool(getLessonForDay(firstGroup, day).recommendedTool);
         }
         showToast(
           "ok",
-          `Backup imported: ${parsed.groups.length} groups and ${parsed.assessments.length} check-ins restored.`
+          `Backup imported: ${migrated.groups.length} groups and ${migrated.assessments.length} check-ins restored.`
         );
       } catch (err) {
         showToast(
@@ -164,12 +285,95 @@ export default function App() {
   function handleRestoreDemoData() {
     const demo = createDemoHubState();
     setHubState(demo);
-    setSelectedGroupId(demo.groups[0]?.id ?? null);
-    setProjectorTool(demo.groups[0]?.nextLesson.recommendedTool ?? "ten-frames");
-    showToast("ok", "Sample Northern Ireland P3, P4 & P5 groups loaded.");
+    const first = demo.groups[0];
+    setSelectedGroupId(first?.id ?? null);
+    if (first) {
+      const day = getDefaultScheduledDay(first.schedule);
+      setSelectedDay(day);
+      setProjectorTool(getLessonForDay(first, day).recommendedTool);
+    }
+    showToast("ok", "St Kieran's Primary School sample P3, P4 & P5 groups loaded.");
   }
 
-  // Group CRUD
+  // Helper to merge regenerated weekly lessons into a group cleanly
+  function mergeWeeklyLessonsIntoState(
+    groupId: string,
+    newLessons: Partial<Record<Weekday, SupportGroup["nextLesson"]>>,
+    focusDay?: Weekday
+  ) {
+    setHubState((prev) => ({
+      ...prev,
+      groups: prev.groups.map((g) => {
+        if (g.id !== groupId) return g;
+        const mergedWeekly = {
+          ...g.weeklyLessons,
+          ...newLessons,
+        };
+        const schedDays = SCHEDULE_DAYS[g.schedule];
+        const primaryDay =
+          focusDay && mergedWeekly[focusDay]
+            ? focusDay
+            : schedDays.find((d) => Boolean(mergedWeekly[d])) ?? schedDays[0];
+        const nextLesson = mergedWeekly[primaryDay] ?? g.nextLesson;
+        return {
+          ...g,
+          weeklyLessons: mergedWeekly,
+          nextLesson,
+        };
+      }),
+    }));
+  }
+
+  // Generate / Refresh full week's progressive lessons for a group
+  async function handleGenerateWeekWithAI(
+    groupId: string,
+    overrideGroup?: SupportGroup,
+    triggerSource: "New Group Creation" | "Generate / Refresh Week's Lessons" = "Generate / Refresh Week's Lessons"
+  ) {
+    const group =
+      overrideGroup ?? hubState.groups.find((g) => g.id === groupId) ?? null;
+    if (!group) return;
+
+    const targetDays = SCHEDULE_DAYS[group.schedule];
+    setAiUpdatingGroupId(group.id);
+    setAiError(null);
+
+    try {
+      const latestLog =
+        hubState.sessionLogs
+          .filter((l) => l.groupId === group.id)
+          .sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
+
+      const generated = await requestWeeklyLessonsAI({
+        apiKey: geminiKey,
+        group,
+        assessments: hubState.assessments,
+        sessionLogs: hubState.sessionLogs,
+        targetDays,
+        latestLog,
+        triggerSource,
+      });
+
+      const firstDay = targetDays[0];
+      mergeWeeklyLessonsIntoState(group.id, generated, firstDay);
+      setSelectedDay(firstDay);
+      if (generated[firstDay]) {
+        setProjectorTool(generated[firstDay]!.recommendedTool);
+      }
+      showToast(
+        "ok",
+        `Generated ${targetDays.length} progressive, pupil-differentiated lessons for ${group.name} (${targetDays.join(", ")}).`
+      );
+    } catch (err) {
+      setAiError(
+        err instanceof Error ? err.message : "Failed to generate weekly lessons with Gemini."
+      );
+    } finally {
+      setAiUpdatingGroupId(null);
+    }
+  }
+
+  // Group CRUD (auto-generates full week's lessons on new group creation if Gemini key is configured)
   function handleSaveGroup(group: SupportGroup, isNew: boolean) {
     setHubState((prev) => ({
       ...prev,
@@ -178,7 +382,26 @@ export default function App() {
         : prev.groups.map((g) => (g.id === group.id ? group : g)),
     }));
     setSelectedGroupId(group.id);
-    showToast("ok", isNew ? `Created group "${group.name}".` : `Updated "${group.name}".`);
+    const firstDay = SCHEDULE_DAYS[group.schedule][0];
+    setSelectedDay(firstDay);
+    setProjectorTool(getLessonForDay(group, firstDay).recommendedTool);
+
+    if (isNew) {
+      if (geminiKey.trim()) {
+        showToast(
+          "ok",
+          `Created "${group.name}". Generating ${SCHEDULE_DAYS[group.schedule].length} progressive lessons with Gemini...`
+        );
+        void handleGenerateWeekWithAI(group.id, group, "New Group Creation");
+      } else {
+        showToast(
+          "ok",
+          `Created "${group.name}" with starter weekly lessons. Add your Gemini API key to personalise them with AI.`
+        );
+      }
+    } else {
+      showToast("ok", `Updated "${group.name}".`);
+    }
   }
 
   function handleDeleteGroup(groupId: string) {
@@ -193,45 +416,12 @@ export default function App() {
     showToast("ok", "Support group deleted.");
   }
 
-  // Manual Gemini Planner Refresh
-  async function handleRefreshPlanWithAI(groupId: string) {
-    const group = hubState.groups.find((g) => g.id === groupId);
-    if (!group) return;
-    setAiUpdatingGroupId(groupId);
-    setAiError(null);
-    try {
-      const latestLog =
-        hubState.sessionLogs
-          .filter((l) => l.groupId === groupId)
-          .sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
-
-      const updatedPlan = await requestAIPlanUpdate({
-        group,
-        assessments: hubState.assessments,
-        latestLog,
-        triggerSource: "Manual Refresh",
-      });
-
-      setHubState((prev) => ({
-        ...prev,
-        groups: prev.groups.map((g) =>
-          g.id === groupId ? { ...g, nextLesson: updatedPlan } : g
-        ),
-      }));
-      setProjectorTool(updatedPlan.recommendedTool);
-      showToast("ok", `Gemini refreshed the next lesson for ${group.name}.`);
-    } catch (err) {
-      setAiError(err instanceof Error ? err.message : "Failed to update lesson with Gemini.");
-    } finally {
-      setAiUpdatingGroupId(null);
-    }
-  }
-
-  // Post-Lesson Teacher Log Submission -> Auto-Update Gemini Plan
+  // Post-Lesson Teacher Log Submission -> Auto-Regenerate Remaining Upcoming Weekly Lessons
   async function handleSubmitSessionLog(
     entry: SessionLogEntry
-  ): Promise<{ aiUpdated: boolean; aiError?: string }> {
+  ): Promise<{ aiUpdated: boolean; updatedDays?: Weekday[]; aiError?: string }> {
     const group = hubState.groups.find((g) => g.id === entry.groupId);
+    const nextLogs = [...hubState.sessionLogs, entry];
     setHubState((prev) => ({
       ...prev,
       sessionLogs: [...prev.sessionLogs, entry],
@@ -239,24 +429,32 @@ export default function App() {
 
     if (!group) return { aiUpdated: false, aiError: "Group not found." };
 
+    const targetDays = getRemainingScheduledDays(
+      group.schedule,
+      entry.sessionDay,
+      entry.date
+    );
+
     setAiUpdatingGroupId(group.id);
     setAiError(null);
     try {
-      const updatedPlan = await requestAIPlanUpdate({
+      const regenerated = await requestWeeklyLessonsAI({
+        apiKey: geminiKey,
         group,
         assessments: hubState.assessments,
+        sessionLogs: nextLogs,
+        targetDays,
         latestLog: entry,
         triggerSource: "Post-Lesson Teacher Log",
       });
 
-      setHubState((prev) => ({
-        ...prev,
-        groups: prev.groups.map((g) =>
-          g.id === group.id ? { ...g, nextLesson: updatedPlan } : g
-        ),
-      }));
-      setProjectorTool(updatedPlan.recommendedTool);
-      return { aiUpdated: true };
+      const nextFocusDay = targetDays[0];
+      mergeWeeklyLessonsIntoState(group.id, regenerated, nextFocusDay);
+      setSelectedDay(nextFocusDay);
+      if (regenerated[nextFocusDay]) {
+        setProjectorTool(regenerated[nextFocusDay]!.recommendedTool);
+      }
+      return { aiUpdated: true, updatedDays: targetDays };
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Gemini request could not complete.";
@@ -267,11 +465,11 @@ export default function App() {
     }
   }
 
-  // PTM-Style Adaptive Assessment Completion -> Auto-Update Gemini Plan
+  // PTM-Style Adaptive Assessment Completion -> Auto-Regenerate Remaining Upcoming Weekly Lessons
   async function handleCompleteAssessment(
     record: PTMAssessmentRecord,
     groupId: string
-  ): Promise<{ aiUpdated: boolean; aiError?: string }> {
+  ): Promise<{ aiUpdated: boolean; updatedDays?: Weekday[]; aiError?: string }> {
     const nextAssessments = [...hubState.assessments, record];
     setHubState((prev) => ({
       ...prev,
@@ -286,25 +484,29 @@ export default function App() {
         .filter((l) => l.groupId === groupId)
         .sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
 
+    const targetDays = getRemainingScheduledDays(group.schedule, null, record.date);
+
     setAiUpdatingGroupId(groupId);
     setAiError(null);
     try {
-      const updatedPlan = await requestAIPlanUpdate({
+      const regenerated = await requestWeeklyLessonsAI({
+        apiKey: geminiKey,
         group,
         assessments: nextAssessments,
+        sessionLogs: hubState.sessionLogs,
+        targetDays,
         latestLog,
         latestAssessment: record,
         triggerSource: "PTM-Style Adaptive Check-in",
       });
 
-      setHubState((prev) => ({
-        ...prev,
-        groups: prev.groups.map((g) =>
-          g.id === groupId ? { ...g, nextLesson: updatedPlan } : g
-        ),
-      }));
-      setProjectorTool(updatedPlan.recommendedTool);
-      return { aiUpdated: true };
+      const nextFocusDay = targetDays[0];
+      mergeWeeklyLessonsIntoState(groupId, regenerated, nextFocusDay);
+      setSelectedDay(nextFocusDay);
+      if (regenerated[nextFocusDay]) {
+        setProjectorTool(regenerated[nextFocusDay]!.recommendedTool);
+      }
+      return { aiUpdated: true, updatedDays: targetDays };
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Gemini request could not complete.";
@@ -312,6 +514,72 @@ export default function App() {
       return { aiUpdated: false, aiError: message };
     } finally {
       setAiUpdatingGroupId(null);
+    }
+  }
+
+  // Save Formal GL Assessment PTM Baseline per Pupil
+  function handleSaveGlPtmBaseline(
+    groupId: string,
+    pupilId: string,
+    baseline: GLPtmBaseline
+  ) {
+    setHubState((prev) => ({
+      ...prev,
+      groups: prev.groups.map((g) =>
+        g.id !== groupId
+          ? g
+          : {
+              ...g,
+              pupils: g.pupils.map((p) =>
+                p.id === pupilId ? { ...p, glPtmBaseline: baseline } : p
+              ),
+            }
+      ),
+    }));
+    showToast(
+      "ok",
+      `Saved GL Assessment PTM Baseline (SAS ${baseline.sas}, Stanine ${baseline.stanine}).`
+    );
+  }
+
+  // Refresh Individual Current Pupil Snapshot with Gemini 3.5 Flash Lite
+  async function handleRefreshPupilSnapshot(groupId: string, pupilId: string) {
+    const group = hubState.groups.find((g) => g.id === groupId);
+    const pupil = group?.pupils.find((p) => p.id === pupilId);
+    if (!group || !pupil) return;
+
+    setRefreshingSnapshotPupilId(pupilId);
+    setAiError(null);
+    try {
+      const snapshot = await requestPupilSnapshotAI({
+        apiKey: geminiKey,
+        pupil,
+        group,
+        assessments: hubState.assessments,
+        sessionLogs: hubState.sessionLogs,
+      });
+
+      setHubState((prev) => ({
+        ...prev,
+        groups: prev.groups.map((g) =>
+          g.id !== groupId
+            ? g
+            : {
+                ...g,
+                pupils: g.pupils.map((p) =>
+                  p.id === pupilId ? { ...p, currentSnapshot: snapshot } : p
+                ),
+              }
+        ),
+      }));
+      showToast("ok", `Refreshed Current Pupil Snapshot for ${pupil.name}.`);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Could not refresh pupil snapshot.";
+      setAiError(message);
+      showToast("error", message);
+    } finally {
+      setRefreshingSnapshotPupilId(null);
     }
   }
 
@@ -332,7 +600,9 @@ export default function App() {
   }
 
   function handleUpdateReportMeta(
-    patch: Partial<Pick<HubState, "schoolName" | "termLabel" | "teacherName" | "principalSummary">>
+    patch: Partial<
+      Pick<HubState, "schoolName" | "termLabel" | "teacherName" | "principalSummary">
+    >
   ) {
     setHubState((prev) => ({ ...prev, ...patch }));
   }
@@ -352,17 +622,38 @@ export default function App() {
         {/* Top Utility Bar (Hidden when Printing) */}
         <header className="no-print bg-white border-b border-slate-200">
           <div className="max-w-[1380px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-            {/* Brand Wordmark */}
+            {/* St Kieran's Primary School Inline SVG Crest + Wordmark */}
             <button
               type="button"
               onClick={() => setActiveTab("planner")}
-              className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-slate-950 whitespace-nowrap shrink-0"
+              className="flex items-center gap-3 text-left shrink-0 group"
             >
-              NI Numeracy Hub
+              <SchoolBadge className="w-10 h-10 shrink-0" />
+              <div className="leading-tight">
+                <div className="font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-950 group-hover:text-teal-800 transition-colors whitespace-nowrap">
+                  St Kieran&apos;s Primary School
+                </div>
+                <div className="text-[11px] font-semibold text-teal-700 whitespace-nowrap">
+                  NI Numeracy Support Hub
+                </div>
+              </div>
             </button>
 
-            {/* Local JSON Backup + Demo Data Controls */}
+            {/* Gemini Key + Local JSON Backup + Demo Data Controls */}
             <div className="flex items-center gap-2 overflow-x-auto">
+              <button
+                type="button"
+                onClick={openGeminiKeyModal}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  geminiKey
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
+                    : "border-teal-700 bg-teal-700 text-white hover:bg-teal-800"
+                }`}
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                {geminiKey ? "Gemini Key Saved" : "Set Gemini Key"}
+              </button>
+
               <button
                 type="button"
                 onClick={handleExportBackup}
@@ -475,11 +766,14 @@ export default function App() {
               assessments={hubState.assessments}
               sessionLogs={hubState.sessionLogs}
               selectedGroupId={selectedGroupId}
+              selectedDay={selectedDay}
               onSelectGroup={setSelectedGroupId}
+              onSelectDay={setSelectedDay}
               onSaveGroup={handleSaveGroup}
               onDeleteGroup={handleDeleteGroup}
-              onLaunchProjector={(groupId, tool) => {
+              onLaunchProjector={(groupId, day, tool) => {
                 setSelectedGroupId(groupId);
+                setSelectedDay(day);
                 setProjectorTool(tool);
                 setActiveTab("projector");
               }}
@@ -487,8 +781,13 @@ export default function App() {
                 setSelectedGroupId(groupId);
                 setActiveTab("log");
               }}
-              onRefreshPlanWithAI={handleRefreshPlanWithAI}
+              onOpenProfileCard={(groupId, pupilId, autoPrint = false) =>
+                setProfileCardTarget({ groupId, pupilId, autoPrint })
+              }
+              onGenerateWeekWithAI={(groupId) => handleGenerateWeekWithAI(groupId)}
+              onRefreshPupilSnapshot={handleRefreshPupilSnapshot}
               aiUpdatingGroupId={aiUpdatingGroupId}
+              refreshingSnapshotPupilId={refreshingSnapshotPupilId}
               aiError={aiError}
               onClearAiError={() => setAiError(null)}
               onRestoreDemoData={handleRestoreDemoData}
@@ -500,8 +799,9 @@ export default function App() {
               groups={hubState.groups}
               assessments={hubState.assessments}
               onCompleteAssessment={handleCompleteAssessment}
-              onNavigateToPlanner={(groupId) => {
+              onNavigateToPlanner={(groupId, day) => {
                 setSelectedGroupId(groupId);
+                if (day) setSelectedDay(day);
                 setActiveTab("planner");
               }}
             />
@@ -515,6 +815,9 @@ export default function App() {
               onOpenProfileCard={(groupId, pupilId, autoPrint = false) =>
                 setProfileCardTarget({ groupId, pupilId, autoPrint })
               }
+              onSaveGlPtmBaseline={handleSaveGlPtmBaseline}
+              onRefreshPupilSnapshot={handleRefreshPupilSnapshot}
+              refreshingSnapshotPupilId={refreshingSnapshotPupilId}
             />
           )}
 
@@ -522,8 +825,10 @@ export default function App() {
             <ProjectorTab
               groups={hubState.groups}
               selectedGroupId={selectedGroupId}
+              selectedDay={selectedDay}
               activeTool={projectorTool}
               onSelectGroup={setSelectedGroupId}
+              onSelectDay={setSelectedDay}
               onSelectTool={setProjectorTool}
             />
           )}
@@ -535,8 +840,9 @@ export default function App() {
               selectedGroupId={selectedGroupId}
               onSelectGroup={setSelectedGroupId}
               onSubmitSessionLog={handleSubmitSessionLog}
-              onNavigateToPlanner={(groupId) => {
+              onNavigateToPlanner={(groupId, day) => {
                 setSelectedGroupId(groupId);
+                if (day) setSelectedDay(day);
                 setActiveTab("planner");
               }}
             />
@@ -557,12 +863,67 @@ export default function App() {
         <footer className="no-print border-t border-slate-200 bg-white mt-auto">
           <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
             <span>
-              NI Numeracy Support Hub · Aligned to CCEA Northern Ireland Curriculum (P2–P7 / PTM 6–11)
+              St Kieran&apos;s Primary School · CCEA Northern Ireland Curriculum (P2–P7 / GL PTM 6–11)
             </span>
-            <span>All pupil records saved locally in browser storage · Use Export Backup (JSON) for USB archiving</span>
+            <span>
+              Saved locally in browser storage · Active day: {WEEKDAY_FULL_LABELS[selectedDay]} · Use Export Backup (JSON) for USB archiving
+            </span>
           </div>
         </footer>
       </div>
+
+      {/* Set Gemini API Key Modal */}
+      {showKeyModal && (
+        <div className="no-print fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-slate-900">
+                Set Gemini API Key ({GEMINI_MODEL})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowKeyModal(false)}
+                className="p-1 text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Your key is stored only in this browser&apos;s local storage so St Kieran&apos;s NI Numeracy Hub can generate per-day differentiated weekly lessons and Current Pupil Snapshots directly from static hosting. Leave blank and save to clear.
+            </p>
+            <form onSubmit={handleSaveGeminiKeySubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Gemini API Key
+                </label>
+                <input
+                  type="password"
+                  value={keyDraft}
+                  onChange={(e) => setKeyDraft(e.target.value)}
+                  placeholder="AIza..."
+                  autoComplete="off"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <div className="flex justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowKeyModal(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800"
+                >
+                  Save Key Locally
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Clear Demo Data Confirmation Modal */}
       {showClearConfirm && (
@@ -600,6 +961,11 @@ export default function App() {
           termLabel={hubState.termLabel}
           teacherName={hubState.teacherName}
           onUpdateProfileNote={handleUpdateProfileNote}
+          onSaveGlPtmBaseline={handleSaveGlPtmBaseline}
+          onRefreshPupilSnapshot={handleRefreshPupilSnapshot}
+          refreshingSnapshot={
+            refreshingSnapshotPupilId === profileCardAnalytics.pupil.id
+          }
           onClose={() => setProfileCardTarget(null)}
           autoPrint={profileCardTarget?.autoPrint}
         />
