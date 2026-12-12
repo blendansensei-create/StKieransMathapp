@@ -633,8 +633,16 @@ export default function App() {
                 <div className="font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-950 group-hover:text-teal-800 transition-colors whitespace-nowrap">
                   St Kieran&apos;s Primary School
                 </div>
-                <div className="text-[11px] font-semibold text-teal-700 whitespace-nowrap">
-                  NI Numeracy Support Hub
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className="text-[11px] font-semibold text-teal-700 whitespace-nowrap">
+                    NI Numeracy Support Hub
+                  </span>
+                  <span
+                    className="inline-flex items-center px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 font-mono text-[10px] font-semibold text-slate-600 tabular-nums whitespace-nowrap"
+                    title={`Deployed build: ${__APP_VERSION__} (${__APP_BUILD_DATE__})`}
+                  >
+                    {__APP_VERSION__} · {__APP_BUILD_DATE__}
+                  </span>
                 </div>
               </div>
             </button>
