@@ -3,18 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NI Numeracy Support Hub — CCEA Maths Intervention &amp; PTM Tracker</title>
+    <title>St Kieran&apos;s Primary School — NI Numeracy Support Hub</title>
     <meta
       name="description"
-      content="Northern Ireland primary school maths support hub aligned with the CCEA Curriculum, PTM-style adaptive check-ins, interactive classroom manipulatives, and Gemini-powered dynamic lesson planning."
+      content="St Kieran's Primary School maths support hub aligned with the CCEA Northern Ireland Curriculum, PTM-style adaptive check-ins, interactive classroom manipulatives, and Gemini-powered dynamic lesson planning."
     />
-    <meta property="og:title" content="NI Numeracy Support Hub" />
+    <meta property="og:title" content="St Kieran's Primary School — NI Numeracy Support Hub" />
     <meta
       property="og:description"
       content="CCEA Northern Ireland Curriculum numeracy support planner, PTM-style adaptive check-ins, interactive projector manipulatives, and printable term reports."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" href="/assets/aistudio/2109639E282670AA6E8B32F1F3B77509_644dfe86.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -119,9 +120,40 @@
       // =========================================================================
       const STORAGE_KEY = "ni_numeracy_hub_v1";
       const GEMINI_KEY_STORAGE = "ni_numeracy_hub_gemini_key";
+      const SCHOOL_LOGO_URL = "/assets/aistudio/2109639E282670AA6E8B32F1F3B77509_644dfe86.png";
 
       const YEAR_GROUPS = ["P2", "P3", "P4", "P5", "P6", "P7"];
       const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+      const CCEA_PRIORITY_STRANDS = ["Number", "Measures", "Shape & Space", "Handling Data", "Fluency", "Reasoning"];
+      const GL_PTM_WINDOWS = ["Autumn 2026", "Summer 2026", "Spring 2026", "Autumn 2025", "Summer 2025"];
+
+      function getSasBand(sas) {
+        if (sas === null || sas === undefined || Number.isNaN(Number(sas))) {
+          return { label: "Not logged", bar: "#94A3B8", bg: "bg-slate-50", text: "text-slate-600", border: "border-slate-200" };
+        }
+        const n = Number(sas);
+        if (n >= 112) return { label: "Above Average", bar: "#059669", bg: "bg-emerald-50", text: "text-emerald-800", border: "border-emerald-200" };
+        if (n >= 100) return { label: "At / Above Expected (100+)", bar: "#0F766E", bg: "bg-teal-50", text: "text-teal-800", border: "border-teal-200" };
+        if (n >= 89) return { label: "Below 100 (Low Average)", bar: "#D97706", bg: "bg-amber-50", text: "text-amber-800", border: "border-amber-200" };
+        return { label: "Priority Support (<89)", bar: "#DC2626", bg: "bg-red-50", text: "text-red-800", border: "border-red-200" };
+      }
+
+      function getStanineBand(stanine) {
+        const s = Number(stanine);
+        if (s >= 7) return "Above Average";
+        if (s >= 4) return "Average";
+        if (s >= 1) return "Below Average";
+        return "";
+      }
+
+      function getAssessmentAccuracyPct(rec) {
+        if (!rec) return null;
+        if (typeof rec.correctCount === "number" && typeof rec.totalQuestions === "number" && rec.totalQuestions > 0) {
+          return Math.round((rec.correctCount / rec.totalQuestions) * 100);
+        }
+        const vals = Object.values(rec.strandScores || {});
+        return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+      }
 
       const YEAR_GROUP_META = {
         P2: { label: "Primary 2", ptmLevel: "PTM 6", startDifficulty: 1, keyStage: "Foundation Stage" },
@@ -291,7 +323,7 @@
       // =========================================================================
       const EMPTY_HUB_STATE = {
         version: 1,
-        schoolName: "Ballymena Primary School",
+        schoolName: "St Kieran's Primary School",
         termLabel: "Autumn Term 2026",
         teacherName: "Ms. Gallagher",
         principalSummary: "",
@@ -303,7 +335,7 @@
       function createDemoHubState() {
         return {
           version: 1,
-          schoolName: "St. Brigid's Primary School",
+          schoolName: "St Kieran's Primary School",
           termLabel: "Autumn Term 2026",
           teacherName: "Mrs. McAllister (Numeracy Support)",
           principalSummary:
@@ -316,10 +348,94 @@
               timeSlot: "09:15 – 09:40",
               currentFocus: "Bridging through 10 & UK Coins up to £1",
               pupils: [
-                { id: "pup-p3-1", name: "Caoimhe M.", yearGroup: "P3", profileNote: "Confident counting on with ten-frames. Practise quick recall of pairs that make 10 at home using 1p and 2p coins." },
-                { id: "pup-p3-2", name: "Callum R.", yearGroup: "P3", profileNote: "Making steady progress with 1:1 counting. Needs gentle reminders to check digit direction for 3 and 5 on mini whiteboards." },
-                { id: "pup-p3-3", name: "Niamh K.", yearGroup: "P3", profileNote: "Very articulate explaining strategies aloud. Ready to extend coin totals past 50p up to £1." },
-                { id: "pup-p3-4", name: "Ethan B.", yearGroup: "P3", profileNote: "Benefiting greatly from double ten-frames when adding across 10 (e.g., 8 + 5). Keep concrete counters nearby." },
+                {
+                  id: "pup-p3-1",
+                  name: "Caoimhe M.",
+                  yearGroup: "P3",
+                  profileNote: "Confident counting on with ten-frames. Practise quick recall of pairs that make 10 at home using 1p and 2p coins.",
+                  glPtmBaseline: {
+                    window: "Autumn 2026",
+                    sas: 88,
+                    stanine: 3,
+                    weakStrands: ["Number", "Reasoning"],
+                    notes: "Accurate on 1-to-1 counting and shape recognition; slowed down on bridging through 10 and worded UK coin items.",
+                    updatedAt: "2026-09-18",
+                  },
+                  currentSnapshot: {
+                    narrative: "Caoimhe entered P3 support with a GL Assessment PTM SAS of 88 (Stanine 3, Autumn 2026), showing gaps in Number bonds and worded reasoning. Across her three 12-question adaptive check-ins, her accuracy has climbed steadily from 50% to 75%, with Number now reaching 80% Secure. In recent small-group sessions she consistently scores 3/3 for Effort and confidently models bonds on ten-frames.",
+                    currentStrength: "Rapidly building recall of pairs to 10 using ten-frames and explaining her steps aloud.",
+                    keyStickingPoint: "Still hesitates when applying number bonds inside worded Handling Data and Measures questions (67–70%).",
+                    nextSessionFocus: "Bridge 8 + 5 and 9 + 6 on double ten-frames, then transfer totals into 10p and 2p UK coin combinations.",
+                    updatedAt: "2026-11-24T15:15:00.000Z",
+                    updatedByAI: false,
+                  },
+                },
+                {
+                  id: "pup-p3-2",
+                  name: "Callum R.",
+                  yearGroup: "P3",
+                  profileNote: "Making steady progress with 1:1 counting. Needs gentle reminders to check digit direction for 3 and 5 on mini whiteboards.",
+                  glPtmBaseline: {
+                    window: "Autumn 2026",
+                    sas: 82,
+                    stanine: 2,
+                    weakStrands: ["Number", "Fluency", "Handling Data"],
+                    notes: "Priority numeracy support following Autumn GL PTM. Relies on counting all from 1 rather than counting on from the larger number.",
+                    updatedAt: "2026-09-18",
+                  },
+                  currentSnapshot: {
+                    narrative: "Callum's Autumn 2026 GL Assessment PTM baseline is SAS 82 (Stanine 2), flagging priority gaps in Number Fluency and Handling Data. His 12-question check-in accuracy improved from 42% in September to 58% in November, showing encouraging early progress. Teacher logs show strong effort (2–3/3) when counters are available, though he still reverses 3 and 5 occasionally on whiteboards.",
+                    currentStrength: "Stays perseverant throughout sessions and accurately counts out totals when using physical counters.",
+                    keyStickingPoint: "Bridging through 10 without reverting to counting all from 1, plus occasional digit reversals (3 and 5).",
+                    nextSessionFocus: "Keep double ten-frames on his desk for 8 + 5 and prompt him to fill the first ten before counting on.",
+                    updatedAt: "2026-11-24T15:15:00.000Z",
+                    updatedByAI: false,
+                  },
+                },
+                {
+                  id: "pup-p3-3",
+                  name: "Niamh K.",
+                  yearGroup: "P3",
+                  profileNote: "Very articulate explaining strategies aloud. Ready to extend coin totals past 50p up to £1.",
+                  glPtmBaseline: {
+                    window: "Autumn 2026",
+                    sas: 94,
+                    stanine: 4,
+                    weakStrands: ["Measures", "Reasoning"],
+                    notes: "Solid low-average Autumn PTM profile; minor dips on time intervals and two-step UK money questions.",
+                    updatedAt: "2026-09-18",
+                  },
+                  currentSnapshot: {
+                    narrative: "Niamh started with a GL Assessment PTM SAS of 94 (Stanine 4, Autumn 2026) and has responded exceptionally well to daily intervention. Her 12-question check-in accuracy rose from 58% to 83%, placing all four CCEA strands in the Secure band (75%+). Classroom logs consistently record 3/3 Effort and 3/3 Understanding with articulate verbal explanations.",
+                    currentStrength: "Clear verbal reasoning and secure mental recall across Number (85%) and Fluency (86%).",
+                    keyStickingPoint: "Needs stretched reasoning tasks with UK coin combinations beyond 50p up to £1 to maintain challenge.",
+                    nextSessionFocus: "Extend bridging totals into equivalent UK 10p, 5p, and 2p coin challenges during the hands-on activity.",
+                    updatedAt: "2026-11-24T15:15:00.000Z",
+                    updatedByAI: false,
+                  },
+                },
+                {
+                  id: "pup-p3-4",
+                  name: "Ethan B.",
+                  yearGroup: "P3",
+                  profileNote: "Benefiting greatly from double ten-frames when adding across 10 (e.g., 8 + 5). Keep concrete counters nearby.",
+                  glPtmBaseline: {
+                    window: "Autumn 2026",
+                    sas: 84,
+                    stanine: 2,
+                    weakStrands: ["Number", "Reasoning"],
+                    notes: "Autumn PTM shows strong visual Shape & Space intuition but difficulty partitioning numbers to cross 10.",
+                    updatedAt: "2026-09-18",
+                  },
+                  currentSnapshot: {
+                    narrative: "Ethan's Autumn 2026 GL Assessment PTM baseline is SAS 84 (Stanine 2), highlighting Number partitioning and Reasoning as priority needs. His 12-question check-ins progressed from 42% to 58%, with Measures and Shape & Space moving into Developing, though Number remains a priority gap at 48%. Teacher logs show he succeeds quickly when sliding physical counters on double ten-frames.",
+                    currentStrength: "Accurate visual spotting on ten-frames and developing confidence with Shape & Space (70%).",
+                    keyStickingPoint: "Partitioning the second addend mentally (splitting 5 into 2 and 3) when crossing 10 without counters.",
+                    nextSessionFocus: "Scaffold 8 + 5 and 8 + 6 with red/yellow counters on double ten-frames before recording the split on his whiteboard.",
+                    updatedAt: "2026-11-24T15:15:00.000Z",
+                    updatedByAI: false,
+                  },
+                },
               ],
               nextLesson: {
                 title: "Bridging Through 10 with Double Ten-Frames",
@@ -344,10 +460,94 @@
               timeSlot: "10:45 – 11:15",
               currentFocus: "3-Digit Place Value, Exchanging Tens & Quarter-Hour Time",
               pupils: [
-                { id: "pup-p4-1", name: "Aoife D.", yearGroup: "P4", profileNote: "Accurately builds 3-digit numbers with Base-10 blocks. Next step is applying exchange in written subtraction." },
-                { id: "pup-p4-2", name: "Ollie T.", yearGroup: "P4", profileNote: "Strong shape and data intuition. Still consolidating exchanging 1 ten for 10 ones during subtraction." },
-                { id: "pup-p4-3", name: "Saoirse W.", yearGroup: "P4", profileNote: "Consistently high focus and clear working. Ready to tackle quarter-to and 5-minute analogue clock intervals." },
-                { id: "pup-p4-4", name: "Rory G.", yearGroup: "P4", profileNote: "Missed two sessions in October but catching up rapidly. Responds well to partner explanation." },
+                {
+                  id: "pup-p4-1",
+                  name: "Aoife D.",
+                  yearGroup: "P4",
+                  profileNote: "Accurately builds 3-digit numbers with Base-10 blocks. Next step is applying exchange in written subtraction.",
+                  glPtmBaseline: {
+                    window: "Autumn 2026",
+                    sas: 91,
+                    stanine: 4,
+                    weakStrands: ["Measures", "Reasoning"],
+                    notes: "Sound 3-digit recognition on Autumn GL PTM; dropped marks on quarter-hour clock reading and worded subtraction.",
+                    updatedAt: "2026-09-19",
+                  },
+                  currentSnapshot: {
+                    narrative: "Aoife's Autumn 2026 GL Assessment PTM SAS is 91 (Stanine 4), with Measures and Reasoning identified as key development areas. Her 12-question check-ins climbed steadily from 58% to 75%, bringing Number (82%) and Fluency (83%) into Secure. Classroom logs confirm she builds 3-digit numbers accurately with Base-10 blocks and maintains high focus.",
+                    currentStrength: "Builds 3-digit numbers cleanly with Dienes blocks and recalls number facts accurately (83% Fluency).",
+                    keyStickingPoint: "Applying exchanging 1 ten for 10 ones smoothly in written subtraction and reading quarter-to times (68% Measures).",
+                    nextSessionFocus: "Challenge Aoife to predict whether a subtraction needs an exchange before modelling 143 − 28 on her mat.",
+                    updatedAt: "2026-11-23T14:35:00.000Z",
+                    updatedByAI: false,
+                  },
+                },
+                {
+                  id: "pup-p4-2",
+                  name: "Ollie T.",
+                  yearGroup: "P4",
+                  profileNote: "Strong shape and data intuition. Still consolidating exchanging 1 ten for 10 ones during subtraction.",
+                  glPtmBaseline: {
+                    window: "Autumn 2026",
+                    sas: 86,
+                    stanine: 3,
+                    weakStrands: ["Number", "Fluency"],
+                    notes: "Strong Shape & Space and Handling Data on GL PTM, but inverted smaller-from-larger digits in 2-digit subtraction.",
+                    updatedAt: "2026-09-19",
+                  },
+                  currentSnapshot: {
+                    narrative: "Ollie entered P4 intervention with a GL Assessment PTM SAS of 86 (Stanine 3, Autumn 2026), displaying a marked split between strong Shape/Data and weaker Number Fluency. His 12-question check-in accuracy improved from 50% to 67%, with Shape & Space at 82% Secure while Number sits at 58% Developing. Teacher logs note he occasionally subtracts the smaller ones digit from the larger without exchanging.",
+                    currentStrength: "High visual reasoning in Shape & Space (82%) and Handling Data (78%).",
+                    keyStickingPoint: "Forgetting to exchange 1 ten-rod for 10 unit cubes when the bottom ones digit is larger than the top.",
+                    nextSessionFocus: "Model the physical 'Bank the Ten' swap aloud with Base-10 blocks on 52 − 17 before recording on his whiteboard.",
+                    updatedAt: "2026-11-23T14:35:00.000Z",
+                    updatedByAI: false,
+                  },
+                },
+                {
+                  id: "pup-p4-3",
+                  name: "Saoirse W.",
+                  yearGroup: "P4",
+                  profileNote: "Consistently high focus and clear working. Ready to tackle quarter-to and 5-minute analogue clock intervals.",
+                  glPtmBaseline: {
+                    window: "Autumn 2026",
+                    sas: 95,
+                    stanine: 4,
+                    weakStrands: ["Measures"],
+                    notes: "Just below national 100 in Autumn PTM due to time and metric length items; very methodical written layouts.",
+                    updatedAt: "2026-09-19",
+                  },
+                  currentSnapshot: {
+                    narrative: "Saoirse began with an Autumn 2026 GL Assessment PTM SAS of 95 (Stanine 4) and is now performing above expected pace in small-group checks. Her 12-question check-in accuracy rose from 67% to 83%, securing all four CCEA strands (Number 88%, Measures 76%). Teacher logs show consistent 3/3 Effort and tidy H|T|O jottings.",
+                    currentStrength: "Methodical written H|T|O working and strong accuracy across both Fluency (88%) and Reasoning (78%).",
+                    keyStickingPoint: "Maintaining speed and confidence on quarter-to and 5-minute analogue clock reasoning.",
+                    nextSessionFocus: "Use her to model when an exchange is NOT required and stretch her with 3-digit exchange checks.",
+                    updatedAt: "2026-11-23T14:35:00.000Z",
+                    updatedByAI: false,
+                  },
+                },
+                {
+                  id: "pup-p4-4",
+                  name: "Rory G.",
+                  yearGroup: "P4",
+                  profileNote: "Missed two sessions in October but catching up rapidly. Responds well to partner explanation.",
+                  glPtmBaseline: {
+                    window: "Autumn 2026",
+                    sas: 83,
+                    stanine: 2,
+                    weakStrands: ["Number", "Measures", "Fluency"],
+                    notes: "Autumn GL PTM indicated fragile place value across tens/hundreds and limited confidence with metric length.",
+                    updatedAt: "2026-09-19",
+                  },
+                  currentSnapshot: {
+                    narrative: "Rory's Autumn 2026 GL Assessment PTM baseline is SAS 83 (Stanine 2), flagging Number place value and Measures as priority areas. Despite two absences earlier in the term, his 12-question check-in accuracy improved from 42% to 58%, lifting Number to 62% Developing while Measures remains a priority gap at 48%. Teacher logs show he thrives during paired partner explanations.",
+                    currentStrength: "Engages positively in paired talk and shows growing confidence building 3-digit numbers with Dienes.",
+                    keyStickingPoint: "Measures remains below 50% (48%) and he needs guided rehearsal before independent subtraction exchanges.",
+                    nextSessionFocus: "Pair Rory with Aoife to narrate each Base-10 exchange step aloud before the Show-Me whiteboard check.",
+                    updatedAt: "2026-11-23T14:35:00.000Z",
+                    updatedByAI: false,
+                  },
+                },
               ],
               nextLesson: {
                 title: "Exchanging 1 Ten for 10 Ones on Place Value Mats",
@@ -372,10 +572,94 @@
               timeSlot: "13:30 – 14:00",
               currentFocus: "Metric Measures (g/kg, ml/l), Mental ×/÷ & Interpreting Bar Charts",
               pupils: [
-                { id: "pup-p5-1", name: "Grace H.", yearGroup: "P5", profileNote: "Excellent recall of 2, 5, and 10 times tables. Focus on reading unmarked divisions on metric measuring jugs." },
-                { id: "pup-p5-2", name: "Jude P.", yearGroup: "P5", profileNote: "Confident contributor in reasoning talks. Needs practice converting between metres and centimetres accurately." },
-                { id: "pup-p5-3", name: "Fionn C.", yearGroup: "P5", profileNote: "Strong arithmetic fluency; working on slowing down to read two-step Measures word problems carefully." },
-                { id: "pup-p5-4", name: "Erin L.", yearGroup: "P5", profileNote: "Steady improvement in Handling Data bar chart differences. Continue modelling part-whole diagrams for word problems." },
+                {
+                  id: "pup-p5-1",
+                  name: "Grace H.",
+                  yearGroup: "P5",
+                  profileNote: "Excellent recall of 2, 5, and 10 times tables. Focus on reading unmarked divisions on metric measuring jugs.",
+                  glPtmBaseline: {
+                    window: "Autumn 2026",
+                    sas: 92,
+                    stanine: 4,
+                    weakStrands: ["Measures", "Reasoning"],
+                    notes: "Strong arithmetic fluency on Autumn GL PTM; lost marks interpreting scale intervals on ml/l and g/kg diagrams.",
+                    updatedAt: "2026-09-21",
+                  },
+                  currentSnapshot: {
+                    narrative: "Grace recorded a GL Assessment PTM SAS of 92 (Stanine 4, Autumn 2026), with strong arithmetic fluency but gaps in metric scale reasoning. Her 12-question check-in accuracy rose from 58% to 75%, lifting Measures from 46% Priority Gap to 68% Developing. Teacher logs highlight consistent 3/3 Understanding when she sketches part-whole models first.",
+                    currentStrength: "Fast, accurate recall of 2, 5, and 10 multiplication facts and strong Number Fluency (85%).",
+                    keyStickingPoint: "Reading unmarked scale intervals on ml/l jugs and selecting the right operation in two-step Measures tasks.",
+                    nextSessionFocus: "Use the projector Part-Whole model on 1 litre squash-jug difference problems and check scale labels together.",
+                    updatedAt: "2026-11-22T15:05:00.000Z",
+                    updatedByAI: false,
+                  },
+                },
+                {
+                  id: "pup-p5-2",
+                  name: "Jude P.",
+                  yearGroup: "P5",
+                  profileNote: "Confident contributor in reasoning talks. Needs practice converting between metres and centimetres accurately.",
+                  glPtmBaseline: {
+                    window: "Autumn 2026",
+                    sas: 89,
+                    stanine: 3,
+                    weakStrands: ["Measures", "Fluency"],
+                    notes: "Good conceptual reasoning on GL PTM but confused 100 cm = 1 m and 1000 ml = 1 l equivalences.",
+                    updatedAt: "2026-09-21",
+                  },
+                  currentSnapshot: {
+                    narrative: "Jude entered P5 support on an Autumn 2026 GL Assessment PTM SAS of 89 (Stanine 3), with metric unit conversions identified as his main barrier. His 12-question check-ins jumped from 58% to 75%, securing Number (78%), Shape & Space (78%), and Handling Data (76%). Classroom logs praise his thoughtful contributions during reasoning discussions.",
+                    currentStrength: "Confident verbal contributor with balanced Fluency (76%) and Reasoning (74%).",
+                    keyStickingPoint: "Converting accurately between metres/centimetres and litres/millilitres (Measures at 62% Developing).",
+                    nextSessionFocus: "Kick off with the 5-minute rapid-fire metric conversion retrieval warm-up (1.5 m = 150 cm, 1 l = 1000 ml).",
+                    updatedAt: "2026-11-22T15:05:00.000Z",
+                    updatedByAI: false,
+                  },
+                },
+                {
+                  id: "pup-p5-3",
+                  name: "Fionn C.",
+                  yearGroup: "P5",
+                  profileNote: "Strong arithmetic fluency; working on slowing down to read two-step Measures word problems carefully.",
+                  glPtmBaseline: {
+                    window: "Autumn 2026",
+                    sas: 93,
+                    stanine: 4,
+                    weakStrands: ["Reasoning", "Measures"],
+                    notes: "High fluency on Autumn GL PTM but rushed multi-step word problems, occasionally stopping after step one.",
+                    updatedAt: "2026-09-21",
+                  },
+                  currentSnapshot: {
+                    narrative: "Fionn's Autumn 2026 GL Assessment PTM SAS is 93 (Stanine 4), showing crisp arithmetic fluency alongside impulsive errors on multi-step worded items. His 12-question check-ins progressed from 67% to 75%, raising Reasoning from 48% to 66% Developing while Fluency stands at 86% Secure. Teacher logs confirm he answers accurately whenever he underlines units first.",
+                    currentStrength: "High calculation speed and accuracy in Number (86%) and Fluency (86%).",
+                    keyStickingPoint: "Rushing past unit mismatches (ml vs l, £ vs p) or stopping after the first step of a two-step problem.",
+                    nextSessionFocus: "Prompt Fionn to underline the metric units before drawing his cherry diagram for each school-fair challenge.",
+                    updatedAt: "2026-11-22T15:05:00.000Z",
+                    updatedByAI: false,
+                  },
+                },
+                {
+                  id: "pup-p5-4",
+                  name: "Erin L.",
+                  yearGroup: "P5",
+                  profileNote: "Steady improvement in Handling Data bar chart differences. Continue modelling part-whole diagrams for word problems.",
+                  glPtmBaseline: {
+                    window: "Autumn 2026",
+                    sas: 86,
+                    stanine: 3,
+                    weakStrands: ["Handling Data", "Reasoning"],
+                    notes: "Autumn GL PTM highlighted difficulty comparing two bars ('how many more') and structuring multi-step problems.",
+                    updatedAt: "2026-09-21",
+                  },
+                  currentSnapshot: {
+                    narrative: "Erin started P5 support with a GL Assessment PTM SAS of 86 (Stanine 3, Autumn 2026), with Handling Data comparisons and Reasoning as key priorities. Her 12-question check-in accuracy improved from 50% to 67%, notably lifting Handling Data from 46% Priority Gap up to 70% Developing. Teacher logs note growing independence when she represents problems as part-whole cherry diagrams.",
+                    currentStrength: "Strong upward jump in Handling Data (+24%) and steady engagement across all logged sessions.",
+                    keyStickingPoint: "Structuring multi-step difference questions independently without an initial visual diagram.",
+                    nextSessionFocus: "Invite Erin to lead the first cherry diagram on the projector board to cement her confidence on part-whole models.",
+                    updatedAt: "2026-11-22T15:05:00.000Z",
+                    updatedByAI: false,
+                  },
+                },
               ],
               nextLesson: {
                 title: "Part-Whole Reasoning with Metric Measures & Change",
@@ -673,6 +957,114 @@
         };
       }
 
+      function buildFallbackPupilSnapshot(analytics) {
+        const { pupil, group, baseline, latest, attendanceRate, avgEffort, avgUnderstanding, topStrengths, priorityGapStrand, savedNotes } = analytics;
+        const gl = pupil.glPtmBaseline || null;
+        const yearMeta = YEAR_GROUP_META[pupil.yearGroup] || { label: pupil.yearGroup, ptmLevel: "PTM" };
+        const latestPct = getAssessmentAccuracyPct(latest);
+        const basePct = getAssessmentAccuracyPct(baseline);
+
+        const parts = [];
+        if (gl && gl.sas) {
+          parts.push(
+            `${pupil.name} (${yearMeta.label}) has a logged GL Assessment PTM baseline of SAS ${gl.sas} (Stanine ${gl.stanine || "—"}, ${gl.window || "Baseline"})${gl.weakStrands && gl.weakStrands.length ? `, highlighting ${gl.weakStrands.join(" & ")} as priority CCEA areas` : ""}.`
+          );
+        } else {
+          parts.push(`${pupil.name} (${yearMeta.label}, ${group.name}) does not yet have a formal GL Assessment PTM baseline logged.`);
+        }
+        if (latestPct !== null) {
+          if (basePct !== null && baseline && latest && baseline.id !== latest.id) {
+            parts.push(`Across 12-question adaptive check-ins, accuracy has moved from ${basePct}% to ${latestPct}%.`);
+          } else {
+            parts.push(`In the latest 12-question adaptive check-in, ${pupil.name} achieved ${latestPct}% accuracy.`);
+          }
+        }
+        if (analytics.sessionsTotal > 0) {
+          parts.push(
+            `Attendance stands at ${attendanceRate}% across ${analytics.sessionsTotal} logged sessions, with mean classroom Effort ${avgEffort ?? "—"}/3 and Understanding ${avgUnderstanding ?? "—"}/3.`
+          );
+        }
+        if (savedNotes.length > 0) {
+          parts.push(`Latest teacher note: "${savedNotes[savedNotes.length - 1].note}"`);
+        }
+
+        const currentStrength = topStrengths.length > 0
+          ? `Consistently demonstrates: ${topStrengths.slice(0, 2).join(" and ")}.`
+          : latest && latest.strandScores
+            ? (() => {
+                const top = Object.entries(latest.strandScores).sort((a, b) => b[1] - a[1])[0];
+                return `Strongest check-in strand is currently ${top[0]} (${top[1]}%).`;
+              })()
+            : `Positive engagement in small-group ${group.name} numeracy sessions.`;
+
+        const keyStickingPoint = priorityGapStrand
+          ? `${priorityGapStrand.strand} (${priorityGapStrand.score}% — ${getRagStatus(priorityGapStrand.score)})${gl && gl.notes ? `; GL PTM note: ${gl.notes}` : "."}`
+          : gl && gl.weakStrands && gl.weakStrands.length
+            ? `Priority weak CCEA strands from GL PTM: ${gl.weakStrands.join(", ")}.`
+            : "Log a GL PTM baseline or complete a 12-question check-in to pinpoint priority gaps.";
+
+        const nextSessionFocus = group.nextLesson
+          ? `${group.nextLesson.title} using ${TOOL_LABELS[group.nextLesson.recommendedTool] || "concrete manipulatives"}.`
+          : `Consolidate ${group.currentFocus || "core number fluency"} with concrete manipulatives.`;
+
+        return {
+          narrative: parts.join(" "),
+          currentStrength,
+          keyStickingPoint,
+          nextSessionFocus,
+          updatedAt: null,
+          updatedByAI: false,
+        };
+      }
+
+      async function callGeminiStructuredJsonBrowser({ apiKey, systemInstruction, userPrompt, jsonSchema }) {
+        const key = (apiKey || "").trim();
+        if (!key) {
+          throw new Error("No Gemini API key set. Click 'Set Gemini Key' in the top bar to add your key.");
+        }
+        let rawText = "";
+        try {
+          const mod = await import("https://esm.sh/@google/genai");
+          const ai = new mod.GoogleGenAI({ apiKey: key });
+          const response = await ai.models.generateContent({
+            model: "gemini-3.5-flash-lite",
+            contents: userPrompt,
+            config: {
+              systemInstruction,
+              responseMimeType: "application/json",
+              responseSchema: jsonSchema,
+            },
+          });
+          rawText = (response.text || "").trim();
+        } catch (sdkErr) {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(key)}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: systemInstruction }] },
+                contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+                generationConfig: {
+                  responseMimeType: "application/json",
+                  responseSchema: jsonSchema,
+                },
+              }),
+            }
+          );
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const msg = (data && data.error && data.error.message) || (sdkErr && sdkErr.message) || `HTTP ${res.status}`;
+            throw new Error(`Gemini API error: ${msg}`);
+          }
+          rawText = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+        }
+        if (!rawText) {
+          throw new Error("Gemini returned an empty response. Please check your API key and try again.");
+        }
+        return JSON.parse(rawText);
+      }
+
       async function requestAIPlanUpdateBrowser({
         apiKey,
         group,
@@ -681,11 +1073,6 @@
         latestAssessment,
         triggerSource,
       }) {
-        const key = (apiKey || "").trim();
-        if (!key) {
-          throw new Error("No Gemini API key set. Click 'Set Gemini Key' in the top bar to add your key.");
-        }
-
         const pupilsSummary = group.pupils.map((p) => {
           const history = getPupilAssessments(p.id, assessments);
           const latest = history[history.length - 1] || null;
@@ -693,9 +1080,25 @@
             name: p.name,
             yearGroup: p.yearGroup,
             ptmEquivalent: YEAR_GROUP_META[p.yearGroup].ptmLevel,
-            latestScaledScore: latest ? latest.scaledScore : null,
-            latestStrandScores: latest ? latest.strandScores : null,
-            latestProcessScores: latest ? latest.processScores : null,
+            glAssessmentPtmBaseline: p.glPtmBaseline
+              ? {
+                  window: p.glPtmBaseline.window,
+                  standardAgeScoreSAS: p.glPtmBaseline.sas,
+                  stanine: p.glPtmBaseline.stanine,
+                  priorityWeakCCEAstrands: p.glPtmBaseline.weakStrands || [],
+                  diagnosticNotes: p.glPtmBaseline.notes || "",
+                }
+              : null,
+            latest12QCheckIn: latest
+              ? {
+                  date: latest.date,
+                  type: latest.type,
+                  accuracyPercent: getAssessmentAccuracyPct(latest),
+                  strandScores: latest.strandScores,
+                  processScores: latest.processScores,
+                }
+              : null,
+            currentSnapshotFocus: p.currentSnapshot ? p.currentSnapshot.nextSessionFocus : null,
           };
         });
 
@@ -723,15 +1126,18 @@
               type: latestAssessment.type,
               date: latestAssessment.date,
               ptmEquivalent: latestAssessment.ptmEquivalent,
-              scaledScore: latestAssessment.scaledScore,
+              accuracyPercent: getAssessmentAccuracyPct(latestAssessment),
               strandScores: latestAssessment.strandScores,
               processScores: latestAssessment.processScores,
             }
           : null;
 
-        const systemInstruction = `You are a Northern Ireland primary school numeracy support specialist aligned with the CCEA Northern Ireland Curriculum (Mathematics & Numeracy, Primary 2 to Primary 7) and GL Assessment Progress Test in Maths (PTM 6 to PTM 11).
+        const systemInstruction = `You are a Northern Ireland primary school numeracy support specialist at St Kieran's Primary School aligned with the CCEA Northern Ireland Curriculum (Mathematics & Numeracy, Primary 2 to Primary 7) and GL Assessment Progress Test in Maths (PTM 6 to PTM 11).
 
-Generate the group's NEXT scheduled 20-30 minute small-group maths support lesson plan based on the teacher's latest Post-Lesson Log and/or a pupil's PTM-style Adaptive Check-in results.
+Generate the group's NEXT scheduled 20-30 minute small-group maths support lesson plan by triangulating ALL THREE evidence sources:
+1. Real GL Assessment PTM Baseline data (Standard Age Score relative to national mean SAS 100, Stanine 1-9, priority weak CCEA strands, and diagnostic notes).
+2. 12-question adaptive check-in accuracy percentages and strand/process scores.
+3. The teacher's latest Post-Lesson Log (attendance, Effort/Understanding 1-3, process chips, and custom teacher notes).
 
 Rules:
 - Use authentic UK / Northern Ireland primary terminology throughout: Primary 2-7 (P2-P7), pounds and pence (£ / p), metric units (cm, m, g, kg, ml, l), and British English spelling (modelling, practise, centimetre, litre, colour).
@@ -739,7 +1145,7 @@ Rules:
 - Choose status: "Repeat with Scaffolding", "Consolidate", or "Advance".
 - Build a practical 3-part lesson: 5-min Warm-up, 15-min Hands-on Activity (physical whiteboards, counters, Base-10, 100-squares), and 5-min Whiteboard Show-Me Check.
 - Select recommendedTool from: "hundred-square", "ten-frames", "base-10", "part-whole-number-line".
-- Write a clear focusReminder banner summarising specific pupil gaps (first name/initial only) and teacher notes.`;
+- Write a clear focusReminder banner summarising specific pupil gaps (first name/initial only, referencing GL PTM SAS/weak strands and teacher notes where helpful).`;
 
         const userPrompt = `Generate the updated next session plan for this Northern Ireland maths support group.
 
@@ -749,13 +1155,13 @@ Weekly Schedule: ${group.schedule} per week
 Current Numeracy Focus: ${group.currentFocus || "Core Number & Place Value"}
 Previous Session Title: ${group.nextLesson ? group.nextLesson.title : "None"}
 
-Pupils & Latest PTM-Style Strand Profile:
+Pupils, Formal GL Assessment PTM Baselines & Latest 12-Question Check-in Profiles:
 ${JSON.stringify(pupilsSummary, null, 2)}
 
 Latest Post-Lesson Teacher Log:
 ${JSON.stringify(recentLogSummary, null, 2)}
 
-Latest PTM Adaptive Assessment Context:
+Latest 12-Question Adaptive Check-in Context:
 ${JSON.stringify(assessmentSummary, null, 2)}`;
 
         const jsonSchema = {
@@ -788,52 +1194,13 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
           ],
         };
 
-        let rawText = "";
-        try {
-          const mod = await import("https://esm.sh/@google/genai");
-          const ai = new mod.GoogleGenAI({ apiKey: key });
-          const response = await ai.models.generateContent({
-            model: "gemini-2.5-flash",
-            contents: userPrompt,
-            config: {
-              systemInstruction,
-              responseMimeType: "application/json",
-              responseSchema: jsonSchema,
-            },
-          });
-          rawText = (response.text || "").trim();
-        } catch (sdkErr) {
-          // Fallback to direct Gemini REST endpoint (helpful when opened via file:// or restricted networks)
-          const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                systemInstruction: { parts: [{ text: systemInstruction }] },
-                contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-                generationConfig: {
-                  responseMimeType: "application/json",
-                  responseSchema: jsonSchema,
-                },
-              }),
-            }
-          );
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            const msg = (data && data.error && data.error.message) || (sdkErr && sdkErr.message) || `HTTP ${res.status}`;
-            throw new Error(`Gemini API error: ${msg}`);
-          }
-          rawText = (
-            data?.candidates?.[0]?.content?.parts?.[0]?.text || ""
-          ).trim();
-        }
+        const parsed = await callGeminiStructuredJsonBrowser({
+          apiKey,
+          systemInstruction,
+          userPrompt,
+          jsonSchema,
+        });
 
-        if (!rawText) {
-          throw new Error("Gemini returned an empty response. Please check your API key and try again.");
-        }
-
-        const parsed = JSON.parse(rawText);
         const allowedStatus = ["Consolidate", "Repeat with Scaffolding", "Advance"];
         const allowedTools = ["hundred-square", "ten-frames", "base-10", "part-whole-number-line"];
         const allowedStrands = ["Number", "Measures", "Shape & Space", "Handling Data"];
@@ -852,6 +1219,94 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
           resourcesNeeded: Array.isArray(parsed.resourcesNeeded)
             ? parsed.resourcesNeeded
             : ["Mini whiteboards", "Dry-wipe pens", "Counters"],
+          updatedAt: new Date().toISOString(),
+          updatedByAI: true,
+        };
+      }
+
+      async function requestPupilSnapshotBrowser({ apiKey, pupil, group, assessments, sessionLogs }) {
+        const analytics = computePupilAnalytics(pupil, group, assessments, sessionLogs);
+        const pupilCheckIns = getPupilAssessments(pupil.id, assessments).map((a) => ({
+          date: a.date,
+          type: a.type,
+          accuracyPercent: getAssessmentAccuracyPct(a),
+          correctCount: a.correctCount,
+          totalQuestions: a.totalQuestions,
+          strandScores: a.strandScores,
+          processScores: a.processScores,
+        }));
+
+        const recentSessionLogs = sessionLogs
+          .filter((l) => l.groupId === group.id)
+          .sort((a, b) => a.date.localeCompare(b.date))
+          .slice(-6)
+          .map((l) => {
+            const entry = l.pupilLogs.find((pl) => pl.pupilId === pupil.id);
+            if (!entry) return null;
+            return {
+              date: l.date,
+              lessonTitle: l.lessonTitle,
+              attendance: entry.attendance,
+              effort: entry.effort,
+              understanding: entry.understanding,
+              chips: entry.chips,
+              teacherNote: entry.note,
+            };
+          })
+          .filter(Boolean);
+
+        const systemInstruction = `You are a Northern Ireland primary school numeracy support specialist writing a fast, practical pre-lesson briefing card for a teacher at St Kieran's Primary School.
+
+Synthesise the pupil's formal GL Assessment PTM Baseline, their 12-question adaptive check-in trends, and their Post-Lesson Teacher Log observations into:
+1. "narrative": Exactly 3 to 4 crisp, plain-English sentences (British English spelling, UK/NI terminology: P2-P7, £/p, cm/m/g/kg/ml/l, CCEA strands) that let the teacher recall this child's exact profile in seconds before a lesson.
+2. "currentStrength": One concise, concrete bullet sentence highlighting what the pupil is doing well right now.
+3. "keyStickingPoint": One concise, concrete bullet sentence pinpointing the exact misconception, skill gap, or barrier holding them back.
+4. "nextSessionFocus": One concise, practical bullet sentence stating what manipulative, scaffold, or question focus to use with them in the very next 25-minute session.
+
+Use first name/initial only. Be specific to the numbers and observations provided; never invent scores not present in the input.`;
+
+        const userPrompt = `Create the Current Pupil Snapshot for ${pupil.name} (${YEAR_GROUP_META[pupil.yearGroup].label} · ${YEAR_GROUP_META[pupil.yearGroup].ptmLevel}).
+
+Group: ${group.name} (${SCHEDULE_LABELS[group.schedule]}, Focus: ${group.currentFocus})
+Upcoming Group Lesson: ${group.nextLesson ? `${group.nextLesson.title} (${TOOL_LABELS[group.nextLesson.recommendedTool]})` : "Not set"}
+Class Teacher / Parent Profile Note: ${pupil.profileNote || "None"}
+
+1. Real GL Assessment PTM Baseline:
+${JSON.stringify(pupil.glPtmBaseline || null, null, 2)}
+
+2. 12-Question Adaptive Check-in History (0-100% Accuracy & CCEA Strands):
+${JSON.stringify(pupilCheckIns, null, 2)}
+
+3. Attendance & Teacher Log Observations:
+Attendance Rate: ${analytics.attendanceRate}% (${analytics.sessionsAttended}/${analytics.sessionsTotal})
+Mean Effort: ${analytics.avgEffort ?? "N/A"}/3 · Mean Understanding: ${analytics.avgUnderstanding ?? "N/A"}/3
+Top Classroom Strengths: ${JSON.stringify(analytics.topStrengths)}
+Recent Logs:
+${JSON.stringify(recentSessionLogs, null, 2)}`;
+
+        const jsonSchema = {
+          type: "OBJECT",
+          properties: {
+            narrative: { type: "STRING" },
+            currentStrength: { type: "STRING" },
+            keyStickingPoint: { type: "STRING" },
+            nextSessionFocus: { type: "STRING" },
+          },
+          required: ["narrative", "currentStrength", "keyStickingPoint", "nextSessionFocus"],
+        };
+
+        const parsed = await callGeminiStructuredJsonBrowser({
+          apiKey,
+          systemInstruction,
+          userPrompt,
+          jsonSchema,
+        });
+
+        return {
+          narrative: parsed.narrative,
+          currentStrength: parsed.currentStrength,
+          keyStickingPoint: parsed.keyStickingPoint,
+          nextSessionFocus: parsed.nextSessionFocus,
           updatedAt: new Date().toISOString(),
           updatedByAI: true,
         };
@@ -1221,6 +1676,10 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
         onClearAiError,
         onRestoreDemoData,
         onOpenKeyModal,
+        onOpenProfileCard,
+        onRefreshSnapshot,
+        refreshingPupilId,
+        snapshotError,
       }) {
         const [editingGroup, setEditingGroup] = useState(null);
         const [isNewGroup, setIsNewGroup] = useState(false);
@@ -1233,8 +1692,18 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
         const [newPupilName, setNewPupilName] = useState("");
         const [newPupilYear, setNewPupilYear] = useState("P3");
         const [formError, setFormError] = useState(null);
+        const [snapshotPupilId, setSnapshotPupilId] = useState(null);
 
         const activeGroup = groups.find((g) => g.id === selectedGroupId) || groups[0] || null;
+        const activeSnapshotPupil = useMemo(() => {
+          if (!activeGroup || activeGroup.pupils.length === 0) return null;
+          return activeGroup.pupils.find((p) => p.id === snapshotPupilId) || activeGroup.pupils[0];
+        }, [activeGroup, snapshotPupilId]);
+
+        const activeSnapshotAnalytics = useMemo(() => {
+          if (!activeGroup || !activeSnapshotPupil) return null;
+          return computePupilAnalytics(activeSnapshotPupil, activeGroup, assessments, sessionLogs);
+        }, [activeGroup, activeSnapshotPupil, assessments, sessionLogs]);
 
         function openNewModal() {
           setIsNewGroup(true);
@@ -1429,25 +1898,44 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
                   <div className="pt-4 border-t border-slate-100">
                     <div className="flex items-center justify-between mb-3">
                       <span className="text-xs font-semibold text-slate-500">Group Roster ({activeGroup.pupils.length} pupils)</span>
-                      <span className="text-xs text-slate-400">Latest PTM</span>
+                      <span className="text-xs text-slate-400">GL SAS · Check-in</span>
                     </div>
                     <div className="divide-y divide-slate-100">
                       {activeGroup.pupils.map((pupil) => {
                         const history = getPupilAssessments(pupil.id, assessments);
                         const latest = history[history.length - 1];
+                        const latestPct = getAssessmentAccuracyPct(latest);
+                        const gl = pupil.glPtmBaseline;
+                        const isSnapActive = activeSnapshotPupil && activeSnapshotPupil.id === pupil.id;
                         return (
-                          <div key={pupil.id} className="py-2.5 flex items-center justify-between gap-2 text-sm">
-                            <div>
-                              <div className="font-semibold text-slate-900">{pupil.name}</div>
+                          <div key={pupil.id} className={`py-2.5 px-2 -mx-2 rounded-lg flex items-center justify-between gap-2 text-sm transition-colors ${isSnapActive ? "bg-teal-50/70" : "hover:bg-slate-50"}`}>
+                            <button
+                              type="button"
+                              onClick={() => setSnapshotPupilId(pupil.id)}
+                              className="text-left flex-1 min-w-0"
+                              title="View Current Pupil Snapshot"
+                            >
+                              <div className="font-semibold text-slate-900 truncate">{pupil.name}</div>
                               <div className="text-xs text-slate-500">{YEAR_GROUP_META[pupil.yearGroup].label} · {YEAR_GROUP_META[pupil.yearGroup].ptmLevel}</div>
-                            </div>
-                            <div className="text-right tabular-nums">
-                              {latest ? (
-                                <React.Fragment>
-                                  <div className="text-sm font-semibold text-slate-800">{latest.scaledScore}</div>
-                                  <div className="text-[11px] text-slate-500">{latest.type} · {formatShortDate(latest.date)}</div>
-                                </React.Fragment>
-                              ) : <span className="text-xs text-slate-400">No check-in</span>}
+                            </button>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <div className="text-right tabular-nums">
+                                <div className="text-xs font-mono font-bold text-slate-900">
+                                  {gl ? `SAS ${gl.sas}` : "No SAS"}
+                                  {gl && <span className="text-slate-500 font-normal"> · St.{gl.stanine}</span>}
+                                </div>
+                                <div className="text-[11px] text-slate-500">
+                                  {latestPct !== null ? `${latestPct}% check-in` : "No check-in"}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => onOpenProfileCard && onOpenProfileCard(activeGroup.id, pupil.id)}
+                                className="p-1.5 rounded-md border border-slate-200 bg-white text-slate-600 hover:text-teal-800 hover:border-teal-300"
+                                title={`Open ${pupil.name}'s full profile & GL PTM baseline`}
+                              >
+                                <Icon name="file-text" className="w-3.5 h-3.5" />
+                              </button>
                             </div>
                           </div>
                         );
@@ -1532,6 +2020,43 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
                     <div className="text-slate-500 tabular-nums">{sessionLogs.filter((l) => l.groupId === activeGroup.id).length} sessions logged this term</div>
                   </div>
                 </div>
+
+                {/* Pre-Lesson Quick Pupil Snapshots (Group View) */}
+                {activeSnapshotAnalytics && (
+                  <div className="lg:col-span-12 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-base font-bold text-slate-900">Quick Pre-Lesson Pupil Snapshots — {activeGroup.name}</h2>
+                        <p className="text-xs text-slate-500">Tap any pupil in this group to review their GL PTM baseline, check-in trend, and exact sticking point in seconds</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-lg">
+                        {activeGroup.pupils.map((p) => {
+                          const active = activeSnapshotPupil && activeSnapshotPupil.id === p.id;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => setSnapshotPupilId(p.id)}
+                              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
+                                active ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                              }`}
+                            >
+                              {p.name}{p.glPtmBaseline ? ` · SAS ${p.glPtmBaseline.sas}` : ""}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <CurrentPupilSnapshotCard
+                      analytics={activeSnapshotAnalytics}
+                      onRefreshSnapshot={onRefreshSnapshot}
+                      isRefreshing={refreshingPupilId === activeSnapshotPupil.id}
+                      refreshError={snapshotError && snapshotError.pupilId === activeSnapshotPupil.id ? snapshotError.message : null}
+                      onOpenKeyModal={onOpenKeyModal}
+                      onOpenProfile={onOpenProfileCard}
+                    />
+                  </div>
+                )}
               </div>
             )}
 
@@ -1930,11 +2455,361 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
       }
 
       // =========================================================================
+      // REUSABLE: GL ASSESSMENT PTM BASELINE SECTION (VIEW + INLINE EDITOR)
+      // =========================================================================
+      function GLPtmBaselineSection({ pupil, groupId, onSaveGlPtmBaseline, compact = false }) {
+        const baseline = pupil.glPtmBaseline || null;
+        const [isEditing, setIsEditing] = useState(false);
+        const [winVal, setWinVal] = useState((baseline && baseline.window) || "Autumn 2026");
+        const [customWin, setCustomWin] = useState("");
+        const [sasVal, setSasVal] = useState(baseline && baseline.sas !== null && baseline.sas !== undefined ? String(baseline.sas) : "");
+        const [stanineVal, setStanineVal] = useState((baseline && baseline.stanine) || 3);
+        const [weakStrands, setWeakStrands] = useState((baseline && baseline.weakStrands) || []);
+        const [notesVal, setNotesVal] = useState((baseline && baseline.notes) || "");
+        const [err, setErr] = useState(null);
+
+        useEffect(() => {
+          const b = pupil.glPtmBaseline || null;
+          setIsEditing(false);
+          setErr(null);
+          if (b && b.window && GL_PTM_WINDOWS.includes(b.window)) {
+            setWinVal(b.window);
+            setCustomWin("");
+          } else if (b && b.window) {
+            setWinVal("__custom__");
+            setCustomWin(b.window);
+          } else {
+            setWinVal("Autumn 2026");
+            setCustomWin("");
+          }
+          setSasVal(b && b.sas !== null && b.sas !== undefined ? String(b.sas) : "");
+          setStanineVal((b && b.stanine) || 3);
+          setWeakStrands((b && b.weakStrands) || []);
+          setNotesVal((b && b.notes) || "");
+        }, [pupil.id, pupil.glPtmBaseline]);
+
+        function toggleWeakStrand(strand) {
+          setWeakStrands((prev) => (prev.includes(strand) ? prev.filter((s) => s !== strand) : [...prev, strand]));
+        }
+
+        function handleSave(e) {
+          e.preventDefault();
+          const numSas = Number(sasVal);
+          if (!sasVal.trim() || Number.isNaN(numSas) || numSas < 65 || numSas > 145) {
+            setErr("Enter a valid GL Assessment Standard Age Score (SAS) between 65 and 145.");
+            return;
+          }
+          const finalWindow = winVal === "__custom__" ? customWin.trim() || "Autumn 2026" : winVal;
+          onSaveGlPtmBaseline(groupId, pupil.id, {
+            window: finalWindow,
+            sas: Math.round(numSas),
+            stanine: Number(stanineVal) || 3,
+            weakStrands,
+            notes: notesVal.trim(),
+            updatedAt: new Date().toISOString().slice(0, 10),
+          });
+          setErr(null);
+          setIsEditing(false);
+        }
+
+        const sasBand = baseline ? getSasBand(baseline.sas) : null;
+        const delta100 = baseline && typeof baseline.sas === "number" ? baseline.sas - 100 : null;
+
+        return (
+          <section className={`border border-slate-200 rounded-xl bg-white ${compact ? "p-4 space-y-3" : "p-5 space-y-4"}`}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">GL Assessment PTM Baseline</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Formal school PTM result · Standard Age Score (national mean 100) &amp; Stanine (1–9)
+                </p>
+              </div>
+              {onSaveGlPtmBaseline && (
+                <button
+                  type="button"
+                  onClick={() => setIsEditing((v) => !v)}
+                  className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  <Icon name={isEditing ? "x" : "edit"} className="w-3.5 h-3.5 text-teal-700" />
+                  {isEditing ? "Cancel" : baseline ? "Edit GL PTM" : "Log GL PTM Baseline"}
+                </button>
+              )}
+            </div>
+
+            {isEditing ? (
+              <form onSubmit={handleSave} className="no-print space-y-4 pt-3 border-t border-slate-100">
+                {err && <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs font-medium text-red-800">{err}</div>}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Assessment Window</label>
+                    <select
+                      value={winVal}
+                      onChange={(e) => setWinVal(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
+                    >
+                      {GL_PTM_WINDOWS.map((w) => <option key={w} value={w}>{w}</option>)}
+                      <option value="__custom__">Custom window...</option>
+                    </select>
+                    {winVal === "__custom__" && (
+                      <input
+                        type="text"
+                        value={customWin}
+                        onChange={(e) => setCustomWin(e.target.value)}
+                        placeholder="e.g., Summer 2027"
+                        className="mt-2 w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
+                      />
+                    )}
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Standard Age Score (SAS)</label>
+                    <input
+                      type="number"
+                      min="65"
+                      max="145"
+                      value={sasVal}
+                      onChange={(e) => setSasVal(e.target.value)}
+                      placeholder="e.g., 88 (Mean = 100)"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Stanine (1–9)</label>
+                    <div className="grid grid-cols-9 gap-1">
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => setStanineVal(st)}
+                          className={`py-2 rounded-md border text-xs font-mono font-bold tabular-nums transition-colors ${
+                            Number(stanineVal) === st
+                              ? "bg-teal-700 text-white border-teal-700"
+                              : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                          }`}
+                        >
+                          {st}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Priority Weak CCEA Strands / Processes</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CCEA_PRIORITY_STRANDS.map((strand) => {
+                      const active = weakStrands.includes(strand);
+                      return (
+                        <button
+                          key={strand}
+                          type="button"
+                          onClick={() => toggleWeakStrand(strand)}
+                          className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+                            active
+                              ? "bg-amber-50 text-amber-900 border-amber-400"
+                              : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50"
+                          }`}
+                        >
+                          {active ? "✓ " : ""}{strand}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">GL PTM Diagnostic Notes</label>
+                  <textarea
+                    rows={2}
+                    value={notesVal}
+                    onChange={(e) => setNotesVal(e.target.value)}
+                    placeholder="e.g., Below national average in worded UK money problems and metric scale reading; solid shape intuition..."
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  {baseline ? (
+                    <button
+                      type="button"
+                      onClick={() => { onSaveGlPtmBaseline(groupId, pupil.id, null); setIsEditing(false); }}
+                      className="text-xs font-semibold text-red-700 hover:underline"
+                    >
+                      Clear Baseline
+                    </button>
+                  ) : <span />}
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => setIsEditing(false)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                    <button type="submit" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 whitespace-nowrap">
+                      <Icon name="check" className="w-3.5 h-3.5" /> Save GL PTM Baseline
+                    </button>
+                  </div>
+                </div>
+              </form>
+            ) : baseline ? (
+              <div className="space-y-3 pt-3 border-t border-slate-100">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                    <div className="text-[11px] font-semibold text-slate-500">Assessment Window</div>
+                    <div className="text-sm font-bold text-slate-900 mt-0.5">{baseline.window}</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">{YEAR_GROUP_META[pupil.yearGroup].ptmLevel} · GL Assessment</div>
+                  </div>
+                  <div className={`p-3 rounded-lg border ${sasBand.bg} ${sasBand.border}`}>
+                    <div className="text-[11px] font-semibold text-slate-600">Standard Age Score (SAS)</div>
+                    <div className="flex items-baseline gap-2 mt-0.5">
+                      <span className="font-mono text-2xl font-bold text-slate-950 tabular-nums">{baseline.sas}</span>
+                      <span className={`font-mono text-xs font-semibold tabular-nums ${sasBand.text}`}>
+                        ({delta100 >= 0 ? `+${delta100}` : delta100} vs 100)
+                      </span>
+                    </div>
+                    <div className={`text-[11px] font-semibold ${sasBand.text}`}>{sasBand.label}</div>
+                  </div>
+                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                    <div className="text-[11px] font-semibold text-slate-500">Stanine (1–9)</div>
+                    <div className="flex items-baseline gap-2 mt-0.5">
+                      <span className="font-mono text-2xl font-bold text-slate-950 tabular-nums">{baseline.stanine}</span>
+                      <span className="text-xs font-semibold text-slate-600">/ 9 · {getStanineBand(baseline.stanine)}</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">National average: Stanine 4–6</div>
+                  </div>
+                </div>
+                <div className="text-xs text-slate-700 space-y-1.5">
+                  <div>
+                    <span className="font-semibold text-slate-900">Priority weak CCEA strands: </span>
+                    <span>{baseline.weakStrands && baseline.weakStrands.length > 0 ? baseline.weakStrands.join(" · ") : "None flagged"}</span>
+                  </div>
+                  {baseline.notes && (
+                    <p className="text-slate-700 leading-relaxed">
+                      <span className="font-semibold text-slate-900">Diagnostic notes: </span>
+                      {baseline.notes}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+                <span>No formal GL Assessment PTM Baseline logged for {pupil.name} yet.</span>
+                {onSaveGlPtmBaseline && (
+                  <button type="button" onClick={() => setIsEditing(true)} className="no-print font-semibold text-teal-700 hover:text-teal-900">
+                    + Log SAS &amp; Stanine now
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+        );
+      }
+
+      // =========================================================================
+      // REUSABLE: CURRENT PUPIL SNAPSHOT CARD (NARRATIVE + 3 QUICK BULLETS + AI)
+      // =========================================================================
+      function CurrentPupilSnapshotCard({
+        analytics,
+        onRefreshSnapshot,
+        isRefreshing,
+        refreshError,
+        onOpenKeyModal,
+        onOpenProfile,
+        compact = false,
+      }) {
+        const { pupil, group } = analytics;
+        const snapshot = pupil.currentSnapshot || buildFallbackPupilSnapshot(analytics);
+
+        return (
+          <section className={`border border-slate-200 rounded-xl bg-white ${compact ? "p-4 space-y-3.5" : "p-5 space-y-4"}`}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-0.5">
+                  <span className="font-semibold text-teal-800">Current Pupil Snapshot</span>
+                  <span>·</span>
+                  <span>{pupil.name} ({YEAR_GROUP_META[pupil.yearGroup].label})</span>
+                  <span>·</span>
+                  <span>
+                    {snapshot.updatedByAI && snapshot.updatedAt
+                      ? `Updated by Gemini · ${formatShortDate(snapshot.updatedAt.slice(0, 10))}`
+                      : snapshot.updatedAt
+                        ? `Synthesised · ${formatShortDate(snapshot.updatedAt.slice(0, 10))}`
+                        : "Live synthesis from profile data"}
+                  </span>
+                </div>
+                <h3 className="text-base font-bold text-slate-900">Pre-Lesson Briefing — {pupil.name}</h3>
+              </div>
+              <div className="no-print flex flex-wrap items-center gap-2 shrink-0">
+                {onOpenProfile && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenProfile(group.id, pupil.id)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                  >
+                    <Icon name="file-text" className="w-3.5 h-3.5 text-teal-700" /> Full Profile &amp; GL PTM
+                  </button>
+                )}
+                {onRefreshSnapshot && (
+                  <button
+                    type="button"
+                    disabled={isRefreshing}
+                    onClick={() => onRefreshSnapshot(group.id, pupil.id)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 disabled:opacity-60 whitespace-nowrap"
+                  >
+                    <Icon name={isRefreshing ? "loader" : "refresh"} className="w-3.5 h-3.5" />
+                    {isRefreshing ? "Refreshing..." : "Refresh Snapshot"}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {refreshError && (
+              <div className="no-print p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-900 flex flex-wrap items-center justify-between gap-2">
+                <span>{refreshError}</span>
+                {refreshError.toLowerCase().includes("key") && onOpenKeyModal && (
+                  <button type="button" onClick={onOpenKeyModal} className="px-2.5 py-1 rounded-md bg-red-700 text-white font-semibold hover:bg-red-800 whitespace-nowrap">
+                    Set Gemini Key
+                  </button>
+                )}
+              </div>
+            )}
+
+            <p className="text-sm text-slate-800 leading-relaxed">{snapshot.narrative}</p>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+              <div className="p-3.5 rounded-lg bg-emerald-50/60 border border-emerald-200 space-y-1">
+                <div className="text-xs font-bold text-emerald-900">Current Strength</div>
+                <p className="text-xs text-slate-800 leading-relaxed">{snapshot.currentStrength}</p>
+              </div>
+              <div className="p-3.5 rounded-lg bg-amber-50/70 border border-amber-200 space-y-1">
+                <div className="text-xs font-bold text-amber-900">Key Sticking Point</div>
+                <p className="text-xs text-slate-800 leading-relaxed">{snapshot.keyStickingPoint}</p>
+              </div>
+              <div className="p-3.5 rounded-lg bg-teal-50/70 border border-teal-200 space-y-1">
+                <div className="text-xs font-bold text-teal-900">Next Session Focus</div>
+                <p className="text-xs text-slate-800 leading-relaxed">{snapshot.nextSessionFocus}</p>
+              </div>
+            </div>
+          </section>
+        );
+      }
+
+      // =========================================================================
       // PRINTABLE SINGLE-PAGE A4 PUPIL PROFILE CARD
       // =========================================================================
-      function PupilProfileCard({ analytics, schoolName, termLabel, teacherName, onUpdateProfileNote, onClose }) {
-        const { pupil, group, baseline, latest, scoreGain } = analytics;
+      function PupilProfileCard({
+        analytics,
+        schoolName,
+        termLabel,
+        teacherName,
+        onUpdateProfileNote,
+        onSaveGlPtmBaseline,
+        onRefreshSnapshot,
+        refreshingPupilId,
+        snapshotError,
+        onOpenKeyModal,
+        onClose,
+      }) {
+        const { pupil, group, baseline, latest } = analytics;
         const yearMeta = YEAR_GROUP_META[pupil.yearGroup];
+        const basePct = getAssessmentAccuracyPct(baseline);
+        const latestPct = getAssessmentAccuracyPct(latest);
+        const pctGain = basePct !== null && latestPct !== null && baseline && latest && baseline.id !== latest.id ? latestPct - basePct : null;
+        const gl = pupil.glPtmBaseline || null;
 
         function triggerSinglePagePrint() {
           document.body.classList.add("printing-pupil-card");
@@ -1955,11 +2830,11 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
 
         return (
           <div className="pupil-card-print-overlay fixed inset-0 z-50 bg-slate-900/55 overflow-y-auto p-4 sm:p-8 flex justify-center items-start">
-            <div className="bg-white border border-slate-300 rounded-xl w-full max-w-[820px] shadow-xl print-flat print:border-0 print:rounded-none">
+            <div className="bg-white border border-slate-300 rounded-xl w-full max-w-[840px] shadow-xl print-flat print:border-0 print:rounded-none">
               <div className="no-print px-6 py-3.5 bg-slate-50 border-b border-slate-200 rounded-t-xl flex items-center justify-between gap-3">
                 <div>
-                  <span className="text-sm font-bold text-slate-900">A4 Pupil Numeracy Profile Card — {pupil.name}</span>
-                  <span className="text-xs text-slate-500 ml-2">Single-page A4 print / PDF</span>
+                  <span className="text-sm font-bold text-slate-900">Pupil Profile &amp; A4 Card — {pupil.name}</span>
+                  <span className="text-xs text-slate-500 ml-2">GL PTM Baseline · Snapshot · Single-page A4 print</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={triggerSinglePagePrint} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 whitespace-nowrap">
@@ -1968,12 +2843,19 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
                   <button type="button" onClick={onClose} className="p-2 rounded-lg text-slate-500 hover:bg-slate-200"><Icon name="x" className="w-5 h-5" /></button>
                 </div>
               </div>
-              <div className="p-7 sm:p-9 space-y-6 text-slate-900">
+              <div className="p-6 sm:p-8 space-y-5 text-slate-900">
                 <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b-2 border-slate-900">
-                  <div>
-                    <div className="text-xs font-semibold text-teal-800">{schoolName} · {termLabel}</div>
-                    <h2 className="font-display text-3xl font-extrabold text-slate-950 mt-0.5">{pupil.name}</h2>
-                    <p className="text-sm text-slate-600 mt-1">{yearMeta.label} ({yearMeta.ptmLevel} · {yearMeta.keyStage}) · Group: <span className="font-semibold text-slate-800">{group.name}</span> ({SCHEDULE_LABELS[group.schedule]})</p>
+                  <div className="flex items-center gap-4">
+                    <img
+                      src={SCHOOL_LOGO_URL}
+                      alt={`${schoolName} crest`}
+                      className="w-16 h-16 rounded-full object-contain shrink-0"
+                    />
+                    <div>
+                      <div className="text-xs font-semibold text-teal-800">{schoolName} · {termLabel}</div>
+                      <h2 className="font-display text-3xl font-extrabold text-slate-950 mt-0.5">{pupil.name}</h2>
+                      <p className="text-sm text-slate-600 mt-1">{yearMeta.label} ({yearMeta.ptmLevel} · {yearMeta.keyStage}) · Group: <span className="font-semibold text-slate-800">{group.name}</span> ({SCHEDULE_LABELS[group.schedule]})</p>
+                    </div>
                   </div>
                   <div className="text-right text-xs text-slate-600 space-y-0.5">
                     <div className="font-bold text-slate-900 text-sm">Numeracy Support Profile</div>
@@ -1981,32 +2863,54 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
                     <div>Printed: {formatUKDate(new Date().toISOString().slice(0, 10))}</div>
                   </div>
                 </div>
+
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
+                    <div className="text-[11px] font-semibold text-slate-500">GL PTM SAS</div>
+                    <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{gl ? gl.sas : "—"}</div>
+                    <div className="text-[11px] text-slate-500 tabular-nums">{gl ? `Stanine ${gl.stanine} · ${gl.window}` : "Not logged"}</div>
+                  </div>
+                  <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
+                    <div className="text-[11px] font-semibold text-slate-500">12-Q Check-in Trend</div>
+                    <div className="font-mono text-2xl font-bold text-teal-800 tabular-nums mt-0.5">
+                      {latestPct !== null ? `${latestPct}%` : "—"}
+                    </div>
+                    <div className="text-[11px] text-slate-500 tabular-nums">
+                      {pctGain !== null ? `${basePct}% → ${latestPct}% (${pctGain >= 0 ? "+" : ""}${pctGain}%)` : latest ? formatUKDate(latest.date) : "No check-in"}
+                    </div>
+                  </div>
                   <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
                     <div className="text-[11px] font-semibold text-slate-500">Attendance Rate</div>
                     <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{analytics.attendanceRate}%</div>
                     <div className="text-[11px] text-slate-500 tabular-nums">{analytics.sessionsAttended}/{analytics.sessionsTotal} sessions</div>
                   </div>
                   <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
-                    <div className="text-[11px] font-semibold text-slate-500">Baseline {yearMeta.ptmLevel}</div>
-                    <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{baseline ? baseline.scaledScore : "—"}</div>
-                    <div className="text-[11px] text-slate-500">{baseline ? formatUKDate(baseline.date) : "Not recorded"}</div>
-                  </div>
-                  <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
-                    <div className="text-[11px] font-semibold text-slate-500">Latest {yearMeta.ptmLevel}</div>
-                    <div className="font-mono text-2xl font-bold text-teal-800 tabular-nums mt-0.5">{latest ? latest.scaledScore : "—"}</div>
-                    <div className="text-[11px] text-slate-500">{latest ? formatUKDate(latest.date) : "Not recorded"}</div>
-                  </div>
-                  <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50">
-                    <div className="text-[11px] font-semibold text-slate-500">Scaled Score Progress</div>
-                    <div className={`font-mono text-2xl font-bold tabular-nums mt-0.5 ${scoreGain !== null && scoreGain >= 0 ? "text-emerald-700" : "text-slate-900"}`}>
-                      {scoreGain !== null ? `${scoreGain >= 0 ? "+" : ""}${scoreGain} pts` : "Baseline only"}
-                    </div>
-                    <div className="text-[11px] text-slate-500 tabular-nums">Effort {analytics.avgEffort ?? "—"}/3 · Und. {analytics.avgUnderstanding ?? "—"}/3</div>
+                    <div className="text-[11px] font-semibold text-slate-500">Classroom Ratings</div>
+                    <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{analytics.avgUnderstanding ?? "—"}/3</div>
+                    <div className="text-[11px] text-slate-500 tabular-nums">Understanding · Effort {analytics.avgEffort ?? "—"}/3</div>
                   </div>
                 </div>
+
+                {/* Current Pupil Snapshot Card */}
+                <CurrentPupilSnapshotCard
+                  analytics={analytics}
+                  onRefreshSnapshot={onRefreshSnapshot}
+                  isRefreshing={refreshingPupilId === pupil.id}
+                  refreshError={snapshotError && snapshotError.pupilId === pupil.id ? snapshotError.message : null}
+                  onOpenKeyModal={onOpenKeyModal}
+                  compact={true}
+                />
+
+                {/* GL Assessment PTM Baseline Section */}
+                <GLPtmBaselineSection
+                  pupil={pupil}
+                  groupId={group.id}
+                  onSaveGlPtmBaseline={onSaveGlPtmBaseline}
+                  compact={true}
+                />
+
                 <div className="space-y-2.5">
-                  <h3 className="text-sm font-bold text-slate-900">CCEA Northern Ireland Curriculum Strand &amp; Process Status</h3>
+                  <h3 className="text-sm font-bold text-slate-900">CCEA Northern Ireland Curriculum Strand &amp; Process Status (12-Q Check-ins)</h3>
                   {latest ? (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                       {[
@@ -2027,8 +2931,9 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
                         );
                       })}
                     </div>
-                  ) : <p className="text-xs text-slate-500 italic">Complete a Baseline PTM Check-in to display strand mastery status.</p>}
+                  ) : <p className="text-xs text-slate-500 italic">Complete a Baseline 12-question check-in to display strand mastery status.</p>}
                 </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="p-4 rounded-lg border border-slate-200 bg-white space-y-2">
                     <h3 className="text-xs font-bold text-slate-700">Top 3 Classroom Strengths</h3>
@@ -2043,9 +2948,10 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
                     <p className="text-sm text-slate-800 leading-relaxed">{primaryNextStep}</p>
                   </div>
                 </div>
+
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-slate-700">Notes for Class Teacher / Parents &amp; Guardians (Editable)</label>
-                  <textarea rows={3} value={pupil.profileNote} onChange={(e) => onUpdateProfileNote(group.id, pupil.id, e.target.value)} placeholder="Add suggestions for class teacher or home numeracy practice..." className="w-full p-3 rounded-lg border border-slate-300 text-sm text-slate-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-teal-600" />
+                  <textarea rows={2} value={pupil.profileNote} onChange={(e) => onUpdateProfileNote(group.id, pupil.id, e.target.value)} placeholder="Add suggestions for class teacher or home numeracy practice..." className="w-full p-3 rounded-lg border border-slate-300 text-sm text-slate-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-teal-600" />
                 </div>
               </div>
             </div>
@@ -2056,7 +2962,17 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
       // =========================================================================
       // TAB 3: PUPIL PROGRESS & NUMERACY GAP CHARTS (RECHARTS)
       // =========================================================================
-      function ProgressTab({ groups, assessments, sessionLogs, onOpenProfileCard }) {
+      function ProgressTab({
+        groups,
+        assessments,
+        sessionLogs,
+        onOpenProfileCard,
+        onSaveGlPtmBaseline,
+        onRefreshSnapshot,
+        refreshingPupilId,
+        snapshotError,
+        onOpenKeyModal,
+      }) {
         const [selectedGroupId, setSelectedGroupId] = useState((groups[0] && groups[0].id) || "");
         const activeGroup = groups.find((g) => g.id === selectedGroupId) || groups[0] || null;
         const [selectedPupilId, setSelectedPupilId] = useState("group");
@@ -2076,23 +2992,86 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
           return computePupilAnalytics(activePupil, activeGroup, assessments, sessionLogs);
         }, [activePupil, activeGroup, assessments, sessionLogs]);
 
-        const ptmLineData = useMemo(() => {
+        // Dedicated GL Assessment PTM SAS Benchmark Comparison Data (separate from 0-100% check-in trend)
+        const glSasBarData = useMemo(() => {
+          if (!activeGroup) return [];
+          const withGl = activeGroup.pupils.filter((p) => p.glPtmBaseline && typeof p.glPtmBaseline.sas === "number");
+          const groupMeanSas = withGl.length
+            ? Math.round(withGl.reduce((s, p) => s + Number(p.glPtmBaseline.sas), 0) / withGl.length)
+            : null;
+
+          if (activePupil) {
+            const rows = [];
+            if (activePupil.glPtmBaseline && typeof activePupil.glPtmBaseline.sas === "number") {
+              const b = activePupil.glPtmBaseline;
+              rows.push({
+                label: `${activePupil.name} (${b.window})`,
+                sas: Number(b.sas),
+                stanine: b.stanine,
+                window: b.window,
+                colour: getSasBand(b.sas).bar,
+              });
+            }
+            if (groupMeanSas !== null) {
+              rows.push({
+                label: `${activeGroup.name} Mean`,
+                sas: groupMeanSas,
+                stanine: null,
+                window: "Group Baseline Mean",
+                colour: "#475569",
+              });
+            }
+            if (rows.length > 0) {
+              rows.push({
+                label: "National Average",
+                sas: 100,
+                stanine: 5,
+                window: "GL PTM Standardised Mean",
+                colour: "#0F766E",
+              });
+            }
+            return rows;
+          }
+
+          return withGl.map((p) => ({
+            label: p.name,
+            sas: Number(p.glPtmBaseline.sas),
+            stanine: p.glPtmBaseline.stanine,
+            window: p.glPtmBaseline.window,
+            colour: getSasBand(p.glPtmBaseline.sas).bar,
+          }));
+        }, [activeGroup, activePupil]);
+
+        const groupMeanSas = useMemo(() => {
+          if (!activeGroup) return null;
+          const vals = activeGroup.pupils
+            .map((p) => p.glPtmBaseline && p.glPtmBaseline.sas)
+            .filter((v) => typeof v === "number" && !Number.isNaN(v));
+          return vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
+        }, [activeGroup]);
+
+        // Separate 0-100% 12-Question Adaptive Check-In Accuracy Trend Line
+        const checkInTrendData = useMemo(() => {
           if (!activeGroup) return [];
           if (activePupil) {
             return getPupilAssessments(activePupil.id, assessments).map((rec) => ({
               label: `${rec.type} (${formatShortDate(rec.date)})`,
-              scaledScore: rec.scaledScore,
+              accuracy: getAssessmentAccuracyPct(rec),
+              correctCount: rec.correctCount,
+              totalQuestions: rec.totalQuestions,
             }));
           }
-          const baseScores = [];
-          const latestScores = [];
+          const basePcts = [];
+          const latestPcts = [];
           for (const a of groupPupilAnalytics) {
-            if (a.baseline) baseScores.push(a.baseline.scaledScore);
-            if (a.latest) latestScores.push(a.latest.scaledScore);
+            const bp = getAssessmentAccuracyPct(a.baseline);
+            const lp = getAssessmentAccuracyPct(a.latest);
+            if (bp !== null) basePcts.push(bp);
+            if (lp !== null) latestPcts.push(lp);
           }
           const pts = [];
-          if (baseScores.length > 0) pts.push({ label: "Group Baseline", scaledScore: Math.round(baseScores.reduce((s, v) => s + v, 0) / baseScores.length) });
-          if (latestScores.length > 0) pts.push({ label: "Latest Check-In", scaledScore: Math.round(latestScores.reduce((s, v) => s + v, 0) / latestScores.length) });
+          if (basePcts.length > 0) pts.push({ label: "Group Baseline", accuracy: Math.round(basePcts.reduce((s, v) => s + v, 0) / basePcts.length) });
+          if (latestPcts.length > 0) pts.push({ label: "Latest Check-In", accuracy: Math.round(latestPcts.reduce((s, v) => s + v, 0) / latestPcts.length) });
           return pts;
         }, [activeGroup, activePupil, assessments, groupPupilAnalytics]);
 
@@ -2153,7 +3132,7 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
           <div className="space-y-8">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
               <div>
-                <p className="text-xs font-medium text-teal-700 mb-1">NI Curriculum Strand Mastery · PTM Scaled Trajectory &amp; Classroom Engagement</p>
+                <p className="text-xs font-medium text-teal-700 mb-1">GL Assessment PTM SAS Benchmark · 12-Question Check-in Trends &amp; CCEA Strand Mastery</p>
                 <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Pupil Progress &amp; Numeracy Gap Charts</h1>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -2181,32 +3160,183 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
               )}
             </div>
 
+            {/* Individual Pupil Profile Panel: Current Pupil Snapshot + GL Assessment PTM Baseline */}
+            {activePupilAnalytics && (
+              <div className="space-y-4">
+                <CurrentPupilSnapshotCard
+                  analytics={activePupilAnalytics}
+                  onRefreshSnapshot={onRefreshSnapshot}
+                  isRefreshing={refreshingPupilId === activePupil.id}
+                  refreshError={snapshotError && snapshotError.pupilId === activePupil.id ? snapshotError.message : null}
+                  onOpenKeyModal={onOpenKeyModal}
+                />
+                <GLPtmBaselineSection
+                  pupil={activePupil}
+                  groupId={activeGroup.id}
+                  onSaveGlPtmBaseline={onSaveGlPtmBaseline}
+                />
+              </div>
+            )}
+
+            {/* Top Chart Row: Dedicated GL Assessment PTM SAS Benchmark vs Separate 0-100% Check-in Trend */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">1. PTM-Style Progress Over Time</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">{activePupil ? `${activePupil.name} (${YEAR_GROUP_META[activePupil.yearGroup].ptmLevel})` : `${activeGroup.name} Mean Scaled Score`} · Dashed line = 100 Age-Expected</p>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">1. GL Assessment PTM SAS Benchmark</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {activePupil
+                        ? `${activePupil.name} vs Group Mean & National Average (SAS 100)`
+                        : `${activeGroup.name} logged Standard Age Scores · Dashed line = SAS 100`}
+                    </p>
+                  </div>
+                  <div className="text-right tabular-nums shrink-0">
+                    <div className="font-mono text-lg font-bold text-slate-900">
+                      {activePupil
+                        ? (activePupil.glPtmBaseline ? `SAS ${activePupil.glPtmBaseline.sas}` : "—")
+                        : (groupMeanSas !== null ? `SAS ${groupMeanSas}` : "—")}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {activePupil
+                        ? (activePupil.glPtmBaseline ? `Stanine ${activePupil.glPtmBaseline.stanine}` : "Not logged")
+                        : "Group Mean"}
+                    </div>
+                  </div>
                 </div>
                 <div className="h-64 w-full">
-                  {ptmLineData.length > 0 ? (
+                  {glSasBarData.length > 0 ? (
                     <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={ptmLineData} margin={{ top: 12, right: 16, left: -12, bottom: 4 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                        <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#475569" }} />
-                        <YAxis domain={[70, 125]} tick={{ fontSize: 11, fill: "#475569" }} />
-                        <Tooltip />
-                        <ReferenceLine y={100} stroke="#0F766E" strokeDasharray="5 5" label={{ value: "100 Expected", position: "insideTopRight", fontSize: 11, fill: "#0F766E" }} />
-                        <Line type="monotone" dataKey="scaledScore" name="PTM Scaled Score" stroke="#0F766E" strokeWidth={3} dot={{ r: 5, fill: "#0F766E" }} />
-                      </LineChart>
+                      <BarChart data={glSasBarData} margin={{ top: 14, right: 18, left: -12, bottom: 4 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                        <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#334155", fontWeight: 600 }} />
+                        <YAxis domain={[65, 130]} ticks={[70, 85, 100, 115, 130]} tick={{ fontSize: 11, fill: "#475569" }} />
+                        <Tooltip
+                          formatter={(value, _n, item) => {
+                            const p = item && item.payload;
+                            const stText = p && p.stanine ? ` · Stanine ${p.stanine}` : "";
+                            const winText = p && p.window ? ` (${p.window})` : "";
+                            return [`SAS ${value}${stText}${winText}`, "GL PTM Benchmark"];
+                          }}
+                        />
+                        <ReferenceLine
+                          y={100}
+                          stroke="#0F766E"
+                          strokeWidth={2}
+                          strokeDasharray="5 5"
+                          label={{ value: "SAS 100 National Mean", position: "insideTopRight", fontSize: 11, fill: "#0F766E", fontWeight: 600 }}
+                        />
+                        <Bar dataKey="sas" name="GL PTM SAS" radius={[6, 6, 0, 0]} maxBarSize={52}>
+                          {glSasBarData.map((entry) => <Cell key={entry.label} fill={entry.colour} />)}
+                        </Bar>
+                      </BarChart>
                     </ResponsiveContainer>
-                  ) : <div className="h-full flex items-center justify-center text-sm text-slate-500">No PTM-style assessments yet.</div>}
+                  ) : (
+                    <div className="h-full flex flex-col items-center justify-center text-center gap-2 text-sm text-slate-500 px-4">
+                      <span>No formal GL Assessment PTM baselines logged yet.</span>
+                      <span className="text-xs text-slate-400">Select a pupil above to log their SAS (65–145), Stanine (1–9), and weak CCEA strands.</span>
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-4 text-[11px] font-semibold text-slate-600 pt-1">
+                  <span className="text-teal-800">■ SAS 100+ Expected/Above</span>
+                  <span className="text-amber-800">■ SAS 89–99 Low Average</span>
+                  <span className="text-red-800">■ SAS &lt;89 Priority Support</span>
                 </div>
               </div>
 
               <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">2. 12-Question Check-In Trend (0–100%)</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {activePupil
+                        ? `${activePupil.name} adaptive check-in accuracy · Separate from GL SAS scale`
+                        : `${activeGroup.name} mean check-in accuracy · Dashed line = 75% Secure`}
+                    </p>
+                  </div>
+                  <div className="text-right tabular-nums shrink-0">
+                    <div className="font-mono text-lg font-bold text-teal-800">
+                      {checkInTrendData.length > 0 ? `${checkInTrendData[checkInTrendData.length - 1].accuracy}%` : "—"}
+                    </div>
+                    <div className="text-[11px] text-slate-500">Latest Check-In</div>
+                  </div>
+                </div>
+                <div className="h-64 w-full">
+                  {checkInTrendData.length > 0 ? (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={checkInTrendData} margin={{ top: 14, right: 18, left: -12, bottom: 4 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                        <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#475569" }} />
+                        <YAxis domain={[0, 100]} unit="%" ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 11, fill: "#475569" }} />
+                        <Tooltip
+                          formatter={(value, _n, item) => {
+                            const p = item && item.payload;
+                            const frac = p && typeof p.correctCount === "number" ? ` (${p.correctCount}/${p.totalQuestions})` : "";
+                            return [`${value}%${frac}`, "Check-In Accuracy"];
+                          }}
+                        />
+                        <ReferenceLine y={75} stroke="#059669" strokeDasharray="5 5" label={{ value: "75% Secure", position: "insideTopRight", fontSize: 11, fill: "#059669" }} />
+                        <Line type="monotone" dataKey="accuracy" name="Check-In Accuracy (%)" stroke="#2563EB" strokeWidth={3} dot={{ r: 5, fill: "#2563EB" }} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  ) : <div className="h-full flex items-center justify-center text-sm text-slate-500">No 12-question adaptive check-ins recorded yet.</div>}
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Chart Row: CCEA Strand Mastery + Classroom Effort & Understanding */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">3. NI Curriculum Strand Mastery &amp; Process Gap Chart</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">Latest performance across all 4 NI Strands plus Fluency vs. Reasoning</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+                    <span className="text-emerald-800">● Secure (75%+)</span>
+                    <span className="text-amber-800">● Developing (50–74%)</span>
+                    <span className="text-red-800">■ Priority (&lt;50%)</span>
+                  </div>
+                </div>
+                <div className="h-64 w-full">
+                  {strandBarData.length > 0 ? (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={strandBarData} margin={{ top: 10, right: 16, left: -12, bottom: 4 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                        <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#334155", fontWeight: 600 }} />
+                        <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: "#475569" }} />
+                        <Tooltip formatter={(value, _n, item) => [`${value}% (${(item && item.payload && item.payload.rag) || ""})`, "Mastery"]} />
+                        <ReferenceLine y={75} stroke="#059669" strokeDasharray="4 4" />
+                        <ReferenceLine y={50} stroke="#DC2626" strokeDasharray="4 4" />
+                        <Bar dataKey="score" radius={[6, 6, 0, 0]} maxBarSize={48}>
+                          {strandBarData.map((entry) => <Cell key={entry.name} fill={entry.colour} />)}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  ) : <div className="h-full flex items-center justify-center text-sm text-slate-500">Complete a check-in to see strand mastery.</div>}
+                </div>
+                {strandBarData.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+                    {strandBarData.map((item) => {
+                      const c = getRagColour(item.rag);
+                      return (
+                        <div key={item.name} className={`p-2.5 rounded-lg border ${c.bg} ${c.border}`}>
+                          <div className="text-xs font-bold text-slate-900">{item.name}</div>
+                          <div className="flex items-baseline justify-between mt-0.5">
+                            <span className={`text-[11px] font-semibold ${c.text}`}>{item.rag}</span>
+                            <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">{item.score}%</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h2 className="text-base font-bold text-slate-900">3. Classroom Effort &amp; Understanding Trend (1–3)</h2>
+                    <h2 className="text-base font-bold text-slate-900">4. Classroom Effort &amp; Understanding (1–3)</h2>
                     <p className="text-xs text-slate-500 mt-0.5">Post-lesson ratings alongside attendance rate</p>
                   </div>
                   <div className="text-right tabular-nums"><div className="font-mono text-lg font-bold text-slate-900">{displayAttendance}%</div><div className="text-[11px] text-slate-500">Attendance</div></div>
@@ -2229,87 +3359,57 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">2. NI Curriculum Strand Mastery &amp; Process Gap Chart</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">Latest performance across all 4 NI Strands plus Fluency vs. Reasoning</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
-                  <span className="text-emerald-800">● Secure (75%+)</span>
-                  <span className="text-amber-800">● Developing (50–74%)</span>
-                  <span className="text-red-800">■ Priority Gap (&lt;50%)</span>
-                </div>
-              </div>
-              <div className="h-72 w-full">
-                {strandBarData.length > 0 ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={strandBarData} margin={{ top: 10, right: 20, left: -12, bottom: 8 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                      <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#334155", fontWeight: 600 }} />
-                      <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: "#475569" }} />
-                      <Tooltip formatter={(value, _n, item) => [`${value}% (${(item && item.payload && item.payload.rag) || ""})`, "Mastery"]} />
-                      <ReferenceLine y={75} stroke="#059669" strokeDasharray="4 4" />
-                      <ReferenceLine y={50} stroke="#DC2626" strokeDasharray="4 4" />
-                      <Bar dataKey="score" radius={[6, 6, 0, 0]} maxBarSize={54}>
-                        {strandBarData.map((entry) => <Cell key={entry.name} fill={entry.colour} />)}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                ) : <div className="h-full flex items-center justify-center text-sm text-slate-500">Complete a check-in to see strand mastery.</div>}
-              </div>
-              {strandBarData.length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-2">
-                  {strandBarData.map((item) => {
-                    const c = getRagColour(item.rag);
-                    return (
-                      <div key={item.name} className={`p-3 rounded-lg border ${c.bg} ${c.border}`}>
-                        <div className="text-xs font-bold text-slate-900">{item.name}</div>
-                        <div className="flex items-baseline justify-between mt-1">
-                          <span className={`text-[11px] font-semibold ${c.text}`}>{item.rag}</span>
-                          <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">{item.score}%</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
             <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-slate-900">Pupil Profile Directory — {activeGroup.name}</h2>
-                <span className="text-xs text-slate-500">Print single-page A4 Profile Cards for class teachers or parents</span>
+                <span className="text-xs text-slate-500">Click any pupil to edit GL PTM Baseline, refresh snapshot, or print an A4 Profile Card</span>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse min-w-[760px]">
+                <table className="w-full text-left border-collapse min-w-[820px]">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                       <th className="py-3 px-5">Pupil</th>
+                      <th className="py-3 px-4">GL Assessment PTM</th>
+                      <th className="py-3 px-4 text-right">12-Q Check-In</th>
                       <th className="py-3 px-4 text-right">Attendance</th>
-                      <th className="py-3 px-4 text-right">Baseline PTM</th>
-                      <th className="py-3 px-4 text-right">Latest PTM</th>
-                      <th className="py-3 px-4 text-right">Gain</th>
                       <th className="py-3 px-4">Priority Focus Strand</th>
-                      <th className="py-3 px-5 text-right">A4 Profile Card</th>
+                      <th className="py-3 px-5 text-right">Profile &amp; A4 Card</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 text-sm">
                     {groupPupilAnalytics.map((a) => {
                       const gapRag = a.priorityGapStrand ? getRagStatus(a.priorityGapStrand.score) : null;
                       const gapCol = gapRag ? getRagColour(gapRag) : null;
+                      const gl = a.pupil.glPtmBaseline;
+                      const basePct = getAssessmentAccuracyPct(a.baseline);
+                      const latestPct = getAssessmentAccuracyPct(a.latest);
                       return (
                         <tr key={a.pupil.id} className="hover:bg-slate-50/70">
                           <td className="py-3.5 px-5">
                             <button type="button" onClick={() => setSelectedPupilId(a.pupil.id)} className="font-bold text-slate-900 hover:text-teal-700 text-left">{a.pupil.name}</button>
                             <div className="text-xs text-slate-500">{YEAR_GROUP_META[a.pupil.yearGroup].label} · {YEAR_GROUP_META[a.pupil.yearGroup].ptmLevel}</div>
                           </td>
-                          <td className="py-3.5 px-4 text-right font-mono tabular-nums">{a.attendanceRate}%</td>
-                          <td className="py-3.5 px-4 text-right font-mono tabular-nums">{a.baseline ? a.baseline.scaledScore : "—"}</td>
-                          <td className="py-3.5 px-4 text-right font-mono font-bold tabular-nums text-teal-800">{a.latest ? a.latest.scaledScore : "—"}</td>
-                          <td className="py-3.5 px-4 text-right font-mono font-bold tabular-nums">
-                            {a.scoreGain !== null ? <span className={a.scoreGain >= 0 ? "text-emerald-700" : "text-red-700"}>{a.scoreGain >= 0 ? `+${a.scoreGain}` : a.scoreGain}</span> : <span className="text-slate-400">—</span>}
+                          <td className="py-3.5 px-4 tabular-nums">
+                            {gl ? (
+                              <div>
+                                <div className="font-mono font-bold text-slate-900 text-xs">SAS {gl.sas} · Stanine {gl.stanine}</div>
+                                <div className="text-[11px] text-slate-500">{gl.window}</div>
+                              </div>
+                            ) : (
+                              <button type="button" onClick={() => setSelectedPupilId(a.pupil.id)} className="text-xs font-semibold text-teal-700 hover:underline">+ Log GL PTM</button>
+                            )}
                           </td>
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs">
+                            {latestPct !== null ? (
+                              <div>
+                                <span className="font-bold text-teal-800">{latestPct}%</span>
+                                {basePct !== null && a.baseline && a.latest && a.baseline.id !== a.latest.id && (
+                                  <div className="text-[11px] text-slate-500">from {basePct}%</div>
+                                )}
+                              </div>
+                            ) : <span className="text-slate-400">—</span>}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums">{a.attendanceRate}%</td>
                           <td className="py-3.5 px-4 text-xs">
                             {a.priorityGapStrand && gapCol ? (
                               <span className={`inline-flex items-center px-2.5 py-1 rounded-md border font-semibold ${gapCol.bg} ${gapCol.text} ${gapCol.border}`}>{a.priorityGapStrand.strand} ({a.priorityGapStrand.score}% · {gapRag})</span>
@@ -2317,7 +3417,7 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
                           </td>
                           <td className="py-3.5 px-5 text-right">
                             <button type="button" onClick={() => onOpenProfileCard(activeGroup.id, a.pupil.id)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap">
-                              <Icon name="printer" className="w-3.5 h-3.5 text-teal-700" /> Print Pupil Profile Card
+                              <Icon name="printer" className="w-3.5 h-3.5 text-teal-700" /> Profile &amp; A4 Card
                             </button>
                           </td>
                         </tr>
@@ -2856,6 +3956,11 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
             <div className="bg-white border-2 border-slate-200 rounded-2xl p-4 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-3">
+                  <img
+                    src={SCHOOL_LOGO_URL}
+                    alt="St Kieran's Primary School crest"
+                    className="w-11 h-11 rounded-full object-contain shrink-0"
+                  />
                   {groups.length > 0 && (
                     <select value={(activeGroup && activeGroup.id) || ""} onChange={(e) => { onSelectGroup(e.target.value); const g = groups.find((x) => x.id === e.target.value); if (g) onSelectTool(g.nextLesson.recommendedTool); }} className="px-4 py-2.5 rounded-xl border-2 border-slate-300 bg-[#FFFDF7] font-display font-bold text-base text-slate-900">
                       {groups.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.timeSlot})</option>)}
@@ -3133,7 +4238,7 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-slate-200 rounded-xl p-5">
-                <p className="text-xs text-slate-600 max-w-lg leading-relaxed">Saving records all attendance, ratings, chips, and notes locally and calls Gemini 2.5 Flash to update the group&apos;s next scheduled lesson.</p>
+                <p className="text-xs text-slate-600 max-w-lg leading-relaxed">Saving records all attendance, ratings, chips, and notes locally and calls Gemini 3.5 Flash Lite (with each pupil&apos;s GL PTM baseline and check-in profile) to update the group&apos;s next scheduled lesson.</p>
                 <button type="submit" disabled={submitting} className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] rounded-lg bg-teal-700 text-white font-bold text-sm hover:bg-teal-800 disabled:opacity-60 whitespace-nowrap shrink-0">
                   <Icon name={submitting ? "loader" : "sparkles"} className="w-4 h-4" />
                   {submitting ? "Updating Next Lesson with Gemini..." : "Save Log & Update Next Lesson with AI"}
@@ -3182,15 +4287,25 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
         const totalPupils = state.groups.reduce((s, g) => s + g.pupils.length, 0);
         const totalSessions = state.sessionLogs.length;
         const allAnalytics = state.groups.flatMap((g) => g.pupils.map((p) => computePupilAnalytics(p, g, state.assessments, state.sessionLogs)));
-        const gains = allAnalytics.map((a) => a.scoreGain).filter((v) => v !== null);
-        const meanGain = gains.length > 0 ? Number((gains.reduce((s, v) => s + v, 0) / gains.length).toFixed(1)) : null;
+        const glSasValues = allAnalytics
+          .map((a) => a.pupil.glPtmBaseline && a.pupil.glPtmBaseline.sas)
+          .filter((v) => typeof v === "number" && !Number.isNaN(v));
+        const meanGlSas = glSasValues.length > 0 ? Math.round(glSasValues.reduce((s, v) => s + v, 0) / glSasValues.length) : null;
+        const pctGains = allAnalytics
+          .map((a) => {
+            const bp = getAssessmentAccuracyPct(a.baseline);
+            const lp = getAssessmentAccuracyPct(a.latest);
+            return bp !== null && lp !== null && a.baseline && a.latest && a.baseline.id !== a.latest.id ? lp - bp : null;
+          })
+          .filter((v) => v !== null);
+        const meanPctGain = pctGains.length > 0 ? Math.round(pctGains.reduce((s, v) => s + v, 0) / pctGains.length) : null;
         const meanAttendance = allAnalytics.length > 0 ? Math.round(allAnalytics.reduce((s, a) => s + a.attendanceRate, 0) / allAnalytics.length) : 100;
 
         return (
           <div className="space-y-8">
             <div className="no-print flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
-                <p className="text-xs font-medium text-teal-700 mb-1">A4 Print-Optimised Impact Summary · CCEA NI Curriculum</p>
+                <p className="text-xs font-medium text-teal-700 mb-1">A4 Print-Optimised Impact Summary · GL Assessment PTM &amp; CCEA NI Curriculum</p>
                 <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Printable End-of-Term Principal Report</h1>
               </div>
               <button type="button" onClick={() => { document.body.classList.remove("printing-pupil-card"); window.print(); }} className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-teal-700 text-white font-bold text-sm hover:bg-teal-800 whitespace-nowrap shrink-0">
@@ -3201,26 +4316,41 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
             <article className="bg-white border border-slate-200 rounded-xl p-6 sm:p-10 space-y-8 print-flat print:border-0 print:p-0">
               <header className="pb-6 border-b-2 border-slate-900 space-y-4">
                 <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-                  <div className="space-y-2 flex-1">
-                    <div className="text-xs font-bold text-teal-800">Northern Ireland Primary Numeracy Support — Termly Impact Report</div>
-                    <input type="text" value={state.schoolName} onChange={(e) => onUpdateReportMeta({ schoolName: e.target.value })} className="block w-full font-display text-3xl font-extrabold text-slate-950 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-teal-600 focus:outline-none py-0.5 print:border-0" />
-                    <div className="flex flex-wrap gap-3 text-sm text-slate-600">
-                      <label className="inline-flex items-center gap-1.5"><span className="font-semibold text-slate-800">Term:</span><input type="text" value={state.termLabel} onChange={(e) => onUpdateReportMeta({ termLabel: e.target.value })} className="bg-transparent border-b border-slate-200 focus:border-teal-600 focus:outline-none px-1 print:border-0" /></label>
-                      <span>·</span>
-                      <label className="inline-flex items-center gap-1.5"><span className="font-semibold text-slate-800">Lead Teacher:</span><input type="text" value={state.teacherName} onChange={(e) => onUpdateReportMeta({ teacherName: e.target.value })} className="bg-transparent border-b border-slate-200 focus:border-teal-600 focus:outline-none px-1 print:border-0" /></label>
+                  <div className="flex items-start gap-4 flex-1">
+                    <img
+                      src={SCHOOL_LOGO_URL}
+                      alt={`${state.schoolName} crest`}
+                      className="w-20 h-20 rounded-full object-contain shrink-0"
+                    />
+                    <div className="space-y-2 flex-1 min-w-0">
+                      <div className="text-xs font-bold text-teal-800">Northern Ireland Primary Numeracy Support — Termly Impact Report</div>
+                      <input type="text" value={state.schoolName} onChange={(e) => onUpdateReportMeta({ schoolName: e.target.value })} className="block w-full font-display text-3xl font-extrabold text-slate-950 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-teal-600 focus:outline-none py-0.5 print:border-0" />
+                      <div className="flex flex-wrap gap-3 text-sm text-slate-600">
+                        <label className="inline-flex items-center gap-1.5"><span className="font-semibold text-slate-800">Term:</span><input type="text" value={state.termLabel} onChange={(e) => onUpdateReportMeta({ termLabel: e.target.value })} className="bg-transparent border-b border-slate-200 focus:border-teal-600 focus:outline-none px-1 print:border-0" /></label>
+                        <span>·</span>
+                        <label className="inline-flex items-center gap-1.5"><span className="font-semibold text-slate-800">Lead Teacher:</span><input type="text" value={state.teacherName} onChange={(e) => onUpdateReportMeta({ teacherName: e.target.value })} className="bg-transparent border-b border-slate-200 focus:border-teal-600 focus:outline-none px-1 print:border-0" /></label>
+                      </div>
                     </div>
                   </div>
                   <div className="text-left md:text-right text-xs text-slate-600 shrink-0 tabular-nums">
                     <div className="font-bold text-slate-900 text-sm">Report Date</div>
                     <div>{formatUKDate(new Date().toISOString().slice(0, 10))}</div>
-                    <div className="mt-1">Aligned to CCEA NI Curriculum &amp; PTM 6–11</div>
+                    <div className="mt-1">Aligned to CCEA NI Curriculum &amp; GL PTM 6–11</div>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2">
                   <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200"><div className="text-xs font-semibold text-slate-500">Groups / Pupils</div><div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{state.groups.length} / {totalPupils}</div></div>
+                  <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+                    <div className="text-xs font-semibold text-slate-500">Mean GL PTM SAS</div>
+                    <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{meanGlSas !== null ? meanGlSas : "—"}</div>
+                    <div className="text-[11px] text-slate-500 tabular-nums">{meanGlSas !== null ? `${meanGlSas - 100 >= 0 ? "+" : ""}${meanGlSas - 100} vs SAS 100` : "Not logged"}</div>
+                  </div>
                   <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200"><div className="text-xs font-semibold text-slate-500">Sessions Logged</div><div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{totalSessions}</div></div>
                   <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200"><div className="text-xs font-semibold text-slate-500">Mean Attendance</div><div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{meanAttendance}%</div></div>
-                  <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200"><div className="text-xs font-semibold text-slate-500">Mean PTM Gain</div><div className="font-mono text-2xl font-bold text-emerald-700 tabular-nums mt-0.5">{meanGain !== null ? `${meanGain >= 0 ? "+" : ""}${meanGain} pts` : "—"}</div></div>
+                  <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+                    <div className="text-xs font-semibold text-slate-500">Check-In Accuracy Gain</div>
+                    <div className="font-mono text-2xl font-bold text-emerald-700 tabular-nums mt-0.5">{meanPctGain !== null ? `${meanPctGain >= 0 ? "+" : ""}${meanPctGain}%` : "—"}</div>
+                  </div>
                 </div>
               </header>
 
@@ -3234,15 +4364,23 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
                   const groupSessions = state.sessionLogs.filter((l) => l.groupId === group.id).length;
                   const pupilsAnalytics = group.pupils.map((p) => computePupilAnalytics(p, group, state.assessments, state.sessionLogs));
                   const groupAttendance = pupilsAnalytics.length ? Math.round(pupilsAnalytics.reduce((s, a) => s + a.attendanceRate, 0) / pupilsAnalytics.length) : 100;
+                  const grpSas = group.pupils.map((p) => p.glPtmBaseline && p.glPtmBaseline.sas).filter((v) => typeof v === "number");
+                  const grpMeanSas = grpSas.length ? Math.round(grpSas.reduce((s, v) => s + v, 0) / grpSas.length) : null;
                   return (
                     <section key={group.id} className="space-y-4 pt-6 border-t border-slate-200">
                       <div>
                         <h2 className="text-xl font-bold text-slate-950">{group.name}</h2>
-                        <p className="text-xs text-slate-600 mt-0.5">Schedule: {SCHEDULE_LABELS[group.schedule]} ({group.timeSlot}) · {groupSessions} sessions held · Mean attendance {groupAttendance}% · Focus: {group.currentFocus}</p>
+                        <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                          Schedule: {SCHEDULE_LABELS[group.schedule]} ({group.timeSlot}) · {groupSessions} sessions held · Mean attendance {groupAttendance}%{grpMeanSas !== null ? ` · Mean GL PTM SAS ${grpMeanSas}` : ""} · Focus: {group.currentFocus}
+                        </p>
                       </div>
                       <div className="space-y-4">
                         {pupilsAnalytics.map((a) => {
                           const ym = YEAR_GROUP_META[a.pupil.yearGroup];
+                          const gl = a.pupil.glPtmBaseline || null;
+                          const basePct = getAssessmentAccuracyPct(a.baseline);
+                          const latestPct = getAssessmentAccuracyPct(a.latest);
+                          const pctDelta = basePct !== null && latestPct !== null && a.baseline && a.latest && a.baseline.id !== a.latest.id ? latestPct - basePct : null;
                           const secured = [], gaps = [];
                           if (a.latest) {
                             Object.entries(a.latest.strandScores).forEach(([strand, score]) => {
@@ -3258,16 +4396,51 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
                                   <span className="font-display text-lg font-bold text-slate-950">{a.pupil.name}</span>
                                   <span className="text-xs text-slate-500 ml-2.5">{ym.label} · {ym.ptmLevel} · Attendance <strong className="text-slate-800 tabular-nums">{a.attendanceRate}%</strong> ({a.sessionsAttended}/{a.sessionsTotal})</span>
                                 </div>
-                                <div className="flex items-center gap-3">
+                                <div className="flex flex-wrap items-center gap-3">
                                   <div className="text-xs font-mono tabular-nums text-slate-700">
-                                    Baseline: <strong>{a.baseline ? a.baseline.scaledScore : "—"}</strong> → Latest: <strong className="text-teal-800">{a.latest ? a.latest.scaledScore : "—"}</strong>
-                                    {a.scoreGain !== null && <span className={`ml-1.5 font-bold ${a.scoreGain >= 0 ? "text-emerald-700" : "text-red-700"}`}>({a.scoreGain >= 0 ? `+${a.scoreGain}` : a.scoreGain} pts)</span>}
+                                    12-Q Check-ins: <strong>{basePct !== null ? `${basePct}%` : "—"}</strong> → <strong className="text-teal-800">{latestPct !== null ? `${latestPct}%` : "—"}</strong>
+                                    {pctDelta !== null && <span className={`ml-1.5 font-bold ${pctDelta >= 0 ? "text-emerald-700" : "text-red-700"}`}>({pctDelta >= 0 ? `+${pctDelta}%` : `${pctDelta}%`})</span>}
                                   </div>
                                   <button type="button" onClick={() => onOpenProfileCard(group.id, a.pupil.id)} className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap">
-                                    <Icon name="printer" className="w-3.5 h-3.5 text-teal-700" /> Print Pupil Profile Card
+                                    <Icon name="printer" className="w-3.5 h-3.5 text-teal-700" /> Profile &amp; A4 Card
                                   </button>
                                 </div>
                               </div>
+
+                              {/* Formal GL Assessment PTM Baseline Band */}
+                              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                {gl ? (
+                                  <React.Fragment>
+                                    <div className="space-y-0.5">
+                                      <div className="font-bold text-slate-900">
+                                        GL Assessment PTM Baseline ({gl.window}) ·{" "}
+                                        <span className="font-mono tabular-nums text-teal-800">SAS {gl.sas}</span>{" "}
+                                        <span className="font-mono tabular-nums text-slate-600">({gl.sas - 100 >= 0 ? `+${gl.sas - 100}` : gl.sas - 100} vs SAS 100)</span> ·{" "}
+                                        <span className="font-mono tabular-nums">Stanine {gl.stanine}/9</span>
+                                      </div>
+                                      <div className="text-slate-700">
+                                        {gl.weakStrands && gl.weakStrands.length > 0 && (
+                                          <span><strong className="text-slate-800">Priority weak strands:</strong> {gl.weakStrands.join(", ")}. </span>
+                                        )}
+                                        {gl.notes && <span>{gl.notes}</span>}
+                                      </div>
+                                    </div>
+                                  </React.Fragment>
+                                ) : (
+                                  <span className="text-slate-500">GL Assessment PTM Baseline: Not yet logged for {a.pupil.name}.</span>
+                                )}
+                              </div>
+
+                              {a.pupil.currentSnapshot && (
+                                <div className="text-xs text-slate-700 leading-relaxed">
+                                  <span className="font-bold text-slate-900">Current Snapshot: </span>
+                                  {a.pupil.currentSnapshot.narrative}
+                                  <span className="block mt-1 text-teal-900">
+                                    <strong>Next Session Focus:</strong> {a.pupil.currentSnapshot.nextSessionFocus}
+                                  </span>
+                                </div>
+                              )}
+
                               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                                 <div className="space-y-1.5">
                                   <div className="font-bold text-slate-700">NI Curriculum Strands</div>
@@ -3334,7 +4507,32 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
           const raw = window.localStorage.getItem(STORAGE_KEY);
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.groups)) return parsed;
+            if (parsed && Array.isArray(parsed.groups)) {
+              if (
+                !parsed.schoolName ||
+                parsed.schoolName === "St. Brigid's Primary School" ||
+                parsed.schoolName === "Ballymena Primary School"
+              ) {
+                parsed.schoolName = "St Kieran's Primary School";
+              }
+              // Hydrate demo GL PTM Baselines & Snapshots onto unmodified demo pupil IDs without overwriting user edits
+              const demoDefaults = createDemoHubState();
+              const demoPupilMap = {};
+              demoDefaults.groups.forEach((g) => g.pupils.forEach((p) => { demoPupilMap[p.id] = p; }));
+              parsed.groups = parsed.groups.map((g) => ({
+                ...g,
+                pupils: (g.pupils || []).map((p) => {
+                  const seed = demoPupilMap[p.id];
+                  if (!seed) return p;
+                  return {
+                    ...p,
+                    glPtmBaseline: p.glPtmBaseline !== undefined ? p.glPtmBaseline : seed.glPtmBaseline,
+                    currentSnapshot: p.currentSnapshot !== undefined ? p.currentSnapshot : seed.currentSnapshot,
+                  };
+                }),
+              }));
+              return parsed;
+            }
           }
         } catch {}
         return createDemoHubState();
@@ -3352,6 +4550,8 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
         const [projectorTool, setProjectorTool] = useState(() => (loadInitialState().groups[0] && loadInitialState().groups[0].nextLesson.recommendedTool) || "ten-frames");
         const [aiUpdatingGroupId, setAiUpdatingGroupId] = useState(null);
         const [aiError, setAiError] = useState(null);
+        const [refreshingPupilId, setRefreshingPupilId] = useState(null);
+        const [snapshotError, setSnapshotError] = useState(null);
         const [toast, setToast] = useState(null);
         const [showClearConfirm, setShowClearConfirm] = useState(false);
         const [profileCardTarget, setProfileCardTarget] = useState(null);
@@ -3436,7 +4636,7 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
             });
             setHubState((prev) => ({ ...prev, groups: prev.groups.map((g) => (g.id === groupId ? { ...g, nextLesson: updatedPlan } : g)) }));
             setProjectorTool(updatedPlan.recommendedTool);
-            showToast("ok", `Gemini 2.5 Flash updated the next lesson for ${group.name}.`);
+            showToast("ok", `Gemini 3.5 Flash Lite updated the next lesson for ${group.name}.`);
           } catch (err) {
             setAiError((err && err.message) || "Failed to update lesson with Gemini.");
           } finally {
@@ -3499,6 +4699,59 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
           }
         }
 
+        function handleSaveGlPtmBaseline(groupId, pupilId, baselineData) {
+          setHubState((prev) => ({
+            ...prev,
+            groups: prev.groups.map((g) =>
+              g.id !== groupId
+                ? g
+                : {
+                    ...g,
+                    pupils: g.pupils.map((p) => (p.id === pupilId ? { ...p, glPtmBaseline: baselineData } : p)),
+                  }
+            ),
+          }));
+          showToast(
+            "ok",
+            baselineData
+              ? `Saved GL Assessment PTM Baseline (SAS ${baselineData.sas}, Stanine ${baselineData.stanine}).`
+              : "Cleared GL Assessment PTM Baseline."
+          );
+        }
+
+        async function handleRefreshPupilSnapshot(groupId, pupilId) {
+          const group = hubState.groups.find((g) => g.id === groupId);
+          const pupil = group && group.pupils.find((p) => p.id === pupilId);
+          if (!group || !pupil) return;
+          setRefreshingPupilId(pupilId);
+          setSnapshotError(null);
+          try {
+            const snapshot = await requestPupilSnapshotBrowser({
+              apiKey: geminiKey,
+              pupil,
+              group,
+              assessments: hubState.assessments,
+              sessionLogs: hubState.sessionLogs,
+            });
+            setHubState((prev) => ({
+              ...prev,
+              groups: prev.groups.map((g) =>
+                g.id !== groupId
+                  ? g
+                  : {
+                      ...g,
+                      pupils: g.pupils.map((p) => (p.id === pupilId ? { ...p, currentSnapshot: snapshot } : p)),
+                    }
+              ),
+            }));
+            showToast("ok", `Gemini 3.5 Flash Lite refreshed the Current Pupil Snapshot for ${pupil.name}.`);
+          } catch (err) {
+            setSnapshotError({ pupilId, message: (err && err.message) || "Failed to refresh pupil snapshot with Gemini." });
+          } finally {
+            setRefreshingPupilId(null);
+          }
+        }
+
         const profileCardAnalytics = useMemo(() => {
           if (!profileCardTarget) return null;
           const grp = hubState.groups.find((g) => g.id === profileCardTarget.groupId);
@@ -3513,8 +4766,20 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
               {/* Top Utility Bar */}
               <header className="no-print bg-white border-b border-slate-200">
                 <div className="max-w-[1380px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-                  <button type="button" onClick={() => setActiveTab("planner")} className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-slate-950 whitespace-nowrap shrink-0">
-                    NI Numeracy Hub
+                  <button type="button" onClick={() => setActiveTab("planner")} className="flex items-center gap-3 text-left whitespace-nowrap shrink-0">
+                    <img
+                      src={SCHOOL_LOGO_URL}
+                      alt={`${hubState.schoolName || "St Kieran's Primary School"} crest`}
+                      className="w-11 h-11 rounded-full object-contain shrink-0"
+                    />
+                    <span>
+                      <span className="block font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-950 leading-tight">
+                        {hubState.schoolName || "St Kieran's Primary School"}
+                      </span>
+                      <span className="block text-[11px] font-semibold text-teal-800 tracking-wide">
+                        NI Numeracy Support Hub
+                      </span>
+                    </span>
                   </button>
 
                   <div className="flex items-center gap-2 overflow-x-auto">
@@ -3595,6 +4860,10 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
                     onClearAiError={() => setAiError(null)}
                     onRestoreDemoData={() => { const d = createDemoHubState(); setHubState(d); setSelectedGroupId(d.groups[0].id); showToast("ok", "Sample NI groups restored."); }}
                     onOpenKeyModal={openKeyModal}
+                    onOpenProfileCard={(groupId, pupilId) => setProfileCardTarget({ groupId, pupilId })}
+                    onRefreshSnapshot={handleRefreshPupilSnapshot}
+                    refreshingPupilId={refreshingPupilId}
+                    snapshotError={snapshotError}
                   />
                 )}
                 {activeTab === "assessment" && (
@@ -3612,6 +4881,11 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
                     assessments={hubState.assessments}
                     sessionLogs={hubState.sessionLogs}
                     onOpenProfileCard={(groupId, pupilId) => setProfileCardTarget({ groupId, pupilId })}
+                    onSaveGlPtmBaseline={handleSaveGlPtmBaseline}
+                    onRefreshSnapshot={handleRefreshPupilSnapshot}
+                    refreshingPupilId={refreshingPupilId}
+                    snapshotError={snapshotError}
+                    onOpenKeyModal={openKeyModal}
                   />
                 )}
                 {activeTab === "projector" && (
@@ -3660,7 +4934,7 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
                     <button type="button" onClick={() => setShowKeyModal(false)} className="p-1 text-slate-500 hover:bg-slate-100 rounded-lg"><Icon name="x" className="w-5 h-5" /></button>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Your key is saved only in this browser&apos;s <code className="font-mono bg-slate-100 px-1 rounded">localStorage</code> and used to call <code className="font-mono bg-slate-100 px-1 rounded">gemini-2.5-flash</code> directly when updating lesson plans. Do not share a computer profile where your personal key is saved, or clear the key when finished.
+                    Your key is saved only in this browser&apos;s <code className="font-mono bg-slate-100 px-1 rounded">localStorage</code> and used to call <code className="font-mono bg-slate-100 px-1 rounded">gemini-3.5-flash-lite</code> directly when updating lesson plans. Do not share a computer profile where your personal key is saved, or clear the key when finished.
                   </p>
                   <form onSubmit={handleSaveGeminiKey} className="space-y-4">
                     <div>
@@ -3712,6 +4986,11 @@ ${JSON.stringify(assessmentSummary, null, 2)}`;
                 termLabel={hubState.termLabel}
                 teacherName={hubState.teacherName}
                 onUpdateProfileNote={(gid, pid, note) => setHubState((prev) => ({ ...prev, groups: prev.groups.map((g) => (g.id !== gid ? g : { ...g, pupils: g.pupils.map((p) => (p.id === pid ? { ...p, profileNote: note } : p)) })) }))}
+                onSaveGlPtmBaseline={handleSaveGlPtmBaseline}
+                onRefreshSnapshot={handleRefreshPupilSnapshot}
+                refreshingPupilId={refreshingPupilId}
+                snapshotError={snapshotError}
+                onOpenKeyModal={openKeyModal}
                 onClose={() => setProfileCardTarget(null)}
               />
             )}

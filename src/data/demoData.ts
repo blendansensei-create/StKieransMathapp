@@ -2,7 +2,7 @@ import { HubState } from "../types";
 
 export const EMPTY_HUB_STATE: HubState = {
   version: 1,
-  schoolName: "Ballymena Primary School",
+  schoolName: "St Kieran's Primary School",
   termLabel: "Autumn Term 2026",
   teacherName: "Ms. Gallagher",
   principalSummary: "",
@@ -14,7 +14,7 @@ export const EMPTY_HUB_STATE: HubState = {
 export function createDemoHubState(): HubState {
   return {
     version: 1,
-    schoolName: "St. Brigid's Primary School",
+    schoolName: "St Kieran's Primary School",
     termLabel: "Autumn Term 2026",
     teacherName: "Mrs. McAllister (Numeracy Support)",
     principalSummary:
