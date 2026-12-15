@@ -30,6 +30,7 @@ import {
   GLPtmBaseline,
   HubState,
   LessonPlan,
+  LessonVisualConfig,
   ManipulativeTool,
   PTMAssessmentRecord,
   ProjectedQuestionSet,
@@ -110,12 +111,24 @@ function migrateHubState(parsed: HubState): HubState {
       weeklyLessons = { ...fallback, ...existingWeekly };
     }
 
-    // Gently hydrate missing spiral question banks on scheduled days without overwriting saved ones
+    // Gently hydrate missing spiral question banks & v1.5 demo visual configs without overwriting AI/user edits
     const hydratedWeekly: Partial<Record<Weekday, LessonPlan>> = { ...weeklyLessons };
     schedDays.forEach((day, idx) => {
-      const lesson = hydratedWeekly[day];
-      if (lesson && !lesson.questionBank) {
-        hydratedWeekly[day] = {
+      let lesson = hydratedWeekly[day];
+      if (!lesson) return;
+
+      const demoDayLesson = demoGroup?.weeklyLessons?.[day];
+      if (!lesson.updatedByAI && !lesson.visualConfig && demoDayLesson?.visualConfig) {
+        lesson = {
+          ...lesson,
+          recommendedTool: demoDayLesson.recommendedTool,
+          visualSummary: demoDayLesson.visualSummary,
+          visualConfig: demoDayLesson.visualConfig,
+        };
+      }
+
+      if (!lesson.questionBank) {
+        lesson = {
           ...lesson,
           questionBank: buildStarterQuestionBank(
             {
@@ -129,6 +142,8 @@ function migrateHubState(parsed: HubState): HubState {
           ),
         };
       }
+
+      hydratedWeekly[day] = lesson;
     });
 
     const firstLesson = hydratedWeekly[schedDays[0]] ?? group.nextLesson;
@@ -191,6 +206,14 @@ export default function App() {
     if (!firstGroup) return "ten-frames";
     const day = getDefaultScheduledDay(firstGroup.schedule);
     return getLessonForDay(firstGroup, day).recommendedTool;
+  });
+  const [projectorVisualConfig, setProjectorVisualConfig] = useState<
+    LessonVisualConfig | undefined
+  >(() => {
+    const firstGroup = loadInitialState().groups[0];
+    if (!firstGroup) return undefined;
+    const day = getDefaultScheduledDay(firstGroup.schedule);
+    return getLessonForDay(firstGroup, day).visualConfig;
   });
   const [projectedQuestions, setProjectedQuestions] =
     useState<ProjectedQuestionSet | null>(null);
@@ -393,8 +416,10 @@ export default function App() {
         setSelectedGroupId(firstGroup?.id ?? null);
         if (firstGroup) {
           const day = getDefaultScheduledDay(firstGroup.schedule);
+          const l = getLessonForDay(firstGroup, day);
           setSelectedDay(day);
-          setProjectorTool(getLessonForDay(firstGroup, day).recommendedTool);
+          setProjectorTool(l.recommendedTool);
+          setProjectorVisualConfig(l.visualConfig);
         }
         showToast(
           "ok",
@@ -415,6 +440,7 @@ export default function App() {
     setHubState(EMPTY_HUB_STATE);
     setSelectedGroupId(null);
     setProjectedQuestions(null);
+    setProjectorVisualConfig(undefined);
     setShowClearConfirm(false);
     showToast("ok", "Demo data cleared. You now have a clean workspace.");
   }
@@ -426,8 +452,10 @@ export default function App() {
     setSelectedGroupId(first?.id ?? null);
     if (first) {
       const day = getDefaultScheduledDay(first.schedule);
+      const l = getLessonForDay(first, day);
       setSelectedDay(day);
-      setProjectorTool(getLessonForDay(first, day).recommendedTool);
+      setProjectorTool(l.recommendedTool);
+      setProjectorVisualConfig(l.visualConfig);
     }
     showToast("ok", "St Kieran's Primary School sample P3, P4 & P5 groups loaded.");
   }
@@ -555,6 +583,7 @@ export default function App() {
       setSelectedDay(firstDay);
       if (withSpiralBanks[firstDay]) {
         setProjectorTool(withSpiralBanks[firstDay]!.recommendedTool);
+        setProjectorVisualConfig(withSpiralBanks[firstDay]!.visualConfig);
       }
       showToast(
         "ok",
@@ -639,7 +668,9 @@ export default function App() {
     setSelectedGroupId(group.id);
     const firstDay = SCHEDULE_DAYS[group.schedule][0];
     setSelectedDay(firstDay);
-    setProjectorTool(getLessonForDay(group, firstDay).recommendedTool);
+    const firstLesson = getLessonForDay(group, firstDay);
+    setProjectorTool(firstLesson.recommendedTool);
+    setProjectorVisualConfig(firstLesson.visualConfig);
 
     if (isNew) {
       if (geminiKey.trim()) {
@@ -715,6 +746,7 @@ export default function App() {
       setSelectedDay(nextFocusDay);
       if (withSpiralBanks[nextFocusDay]) {
         setProjectorTool(withSpiralBanks[nextFocusDay]!.recommendedTool);
+        setProjectorVisualConfig(withSpiralBanks[nextFocusDay]!.visualConfig);
       }
       return { aiUpdated: true, updatedDays: targetDays };
     } catch (err) {
@@ -774,6 +806,7 @@ export default function App() {
       setSelectedDay(nextFocusDay);
       if (withSpiralBanks[nextFocusDay]) {
         setProjectorTool(withSpiralBanks[nextFocusDay]!.recommendedTool);
+        setProjectorVisualConfig(withSpiralBanks[nextFocusDay]!.visualConfig);
       }
       return { aiUpdated: true, updatedDays: targetDays };
     } catch (err) {
@@ -881,7 +914,9 @@ export default function App() {
     setSelectedGroupId(payload.groupId);
     setSelectedDay(payload.day);
     if (grp) {
-      setProjectorTool(getLessonForDay(grp, payload.day).recommendedTool);
+      const l = getLessonForDay(grp, payload.day);
+      setProjectorTool(l.recommendedTool);
+      setProjectorVisualConfig(l.visualConfig);
     }
     setProjectedQuestions(payload);
     setActiveTab("projector");
@@ -1131,10 +1166,11 @@ export default function App() {
               onSelectDay={setSelectedDay}
               onSaveGroup={handleSaveGroup}
               onDeleteGroup={handleDeleteGroup}
-              onLaunchProjector={(groupId, day, tool) => {
+              onLaunchProjector={(groupId, day, tool, visualConfig) => {
                 setSelectedGroupId(groupId);
                 setSelectedDay(day);
                 setProjectorTool(tool);
+                setProjectorVisualConfig(visualConfig);
                 setActiveTab("projector");
               }}
               onProjectQuestions={handleProjectQuestions}
@@ -1190,10 +1226,14 @@ export default function App() {
               selectedGroupId={selectedGroupId}
               selectedDay={selectedDay}
               activeTool={projectorTool}
+              activeVisualConfig={projectorVisualConfig}
               projectedQuestions={projectedQuestions}
               onSelectGroup={setSelectedGroupId}
               onSelectDay={setSelectedDay}
-              onSelectTool={setProjectorTool}
+              onSelectTool={(tool, cfg) => {
+                setProjectorTool(tool);
+                setProjectorVisualConfig(cfg);
+              }}
               onUpdateProjectedQuestions={setProjectedQuestions}
             />
           )}

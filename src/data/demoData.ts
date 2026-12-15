@@ -22,6 +22,11 @@ export function createDemoHubState(): HubState {
       "CCEA KS1 Number: Recall number bonds to 10 and partition single-digit numbers to bridge through 10.",
     targetStrand: "Number" as const,
     recommendedTool: "ten-frames" as const,
+    visualSummary: "Double Ten-Frames · 8 + 5 bridging through 10",
+    visualConfig: {
+      caption: "Model 8 + 5 by sliding 2 yellow counters into the top frame to complete 10 first.",
+      tenFrames: { frameCount: 2 as const, redCount: 8, yellowCount: 5 },
+    },
     focusReminder:
       "Keep red/yellow double ten-frames in front of Callum R. (digit check for 3 & 5) and Ethan B. Push Niamh K. and Caoimhe M. to explain the partition aloud.",
     warmUp:
@@ -75,6 +80,20 @@ export function createDemoHubState(): HubState {
       "CCEA KS1 Number: Add within 20 by bridging through 10 using concrete frames and structured number lines.",
     targetStrand: "Number" as const,
     recommendedTool: "part-whole-number-line" as const,
+    visualSummary: "0–20 Number Line & Cherry · Two-hop bridge 8 + 5",
+    visualConfig: {
+      caption: "Show 8 + 5 as two hops: +2 to land on 10, then +3 to reach 13.",
+      partWhole: {
+        viewMode: "cherry" as const,
+        whole: 13,
+        partA: 8,
+        partB: 5,
+        startVal: 8,
+        jump1: 2,
+        jump2: 3,
+        maxRange: 20 as const,
+      },
+    },
     focusReminder:
       "Pair Callum R. with Caoimhe M. and Ethan B. with Niamh K. so every jump to 10 is narrated aloud before recording.",
     warmUp:
@@ -127,7 +146,18 @@ export function createDemoHubState(): HubState {
     niObjective:
       "CCEA KS1 Number & Measures: Recognise and combine UK coins (1p, 2p, 5p, 10p, 20p) to pay exact amounts up to £1.",
     targetStrand: "Measures" as const,
-    recommendedTool: "hundred-square" as const,
+    recommendedTool: "uk-money" as const,
+    visualSummary: "UK Coins (£/p) · St Kieran's Tuck Shop 65p & £1 change",
+    visualConfig: {
+      caption: "Use UK coins to build 65p using the fewest coins and calculate change from £1.00.",
+      ukMoney: {
+        coins: [20, 20, 10, 10, 5],
+        targetPence: 65,
+        paidPence: 100,
+        hideTotal: false,
+        shopItemLabel: "Tuck Shop Snack",
+      },
+    },
     focusReminder:
       "Place physical UK coins on the 100-square for Callum R. and Ethan B. so coin values map directly to tens and ones.",
     warmUp:
@@ -181,6 +211,11 @@ export function createDemoHubState(): HubState {
       "CCEA KS1 Number: Subtract within 20 by partitioning to reach 10 first and checking with addition.",
     targetStrand: "Number" as const,
     recommendedTool: "ten-frames" as const,
+    visualSummary: "Double Ten-Frames · Subtracting back from 13 to 10",
+    visualConfig: {
+      caption: "Start with 13 counters: remove 3 extras first to land cleanly on 10, then remove 2 more.",
+      tenFrames: { frameCount: 2 as const, redCount: 10, yellowCount: 3 },
+    },
     focusReminder:
       "Ensure Ethan B. and Callum R. remove the 'extras past 10' first before dipping into the full ten-frame.",
     warmUp:
@@ -234,6 +269,20 @@ export function createDemoHubState(): HubState {
       "CCEA KS1 Processes in Mathematics: Choose and explain an appropriate mental or concrete strategy for simple addition/subtraction money stories.",
     targetStrand: "Number" as const,
     recommendedTool: "part-whole-number-line" as const,
+    visualSummary: "Bar Model & Number Line · 15p − 7p market story",
+    visualConfig: {
+      caption: "Model 15p − 7p on the Bar Model and hop back −5 to 10, then −2 to 8p.",
+      partWhole: {
+        viewMode: "bar-model" as const,
+        whole: 15,
+        partA: 7,
+        partB: 8,
+        startVal: 15,
+        jump1: -5,
+        jump2: -2,
+        maxRange: 20 as const,
+      },
+    },
     focusReminder:
       "Celebrate weekly wins; observe whether Ethan B. and Callum R. independently choose a ten-frame or number line without prompt.",
     warmUp:
@@ -287,6 +336,11 @@ export function createDemoHubState(): HubState {
       "CCEA KS1 Number: Understand place value in 3-digit numbers and exchange 1 ten for 10 ones in subtraction.",
     targetStrand: "Number" as const,
     recommendedTool: "base-10" as const,
+    visualSummary: "Base-10 Mat · Build 143 & exchange 1 ten → 10 ones",
+    visualConfig: {
+      caption: "Exchange 1 ten-rod into 10 unit cubes before subtracting 28 from 143.",
+      base10: { hundreds: 1, tens: 4, ones: 3 },
+    },
     focusReminder:
       "Model the exchange aloud for Ollie T. and Rory G. before independent whiteboards. Challenge Saoirse W. and Aoife D. to predict when an exchange is NOT needed.",
     warmUp:
@@ -340,6 +394,11 @@ export function createDemoHubState(): HubState {
       "CCEA KS1 Number: Read, write and partition 3-digit numbers including zero as a placeholder; add/subtract 10 and 100 mentally.",
     targetStrand: "Number" as const,
     recommendedTool: "base-10" as const,
+    visualSummary: "Base-10 Mat · 206 zero placeholder & +10 jumps",
+    visualConfig: {
+      caption: "2 hundreds, 0 tens, 6 ones = 206. Discuss why the zero holds the empty tens place.",
+      base10: { hundreds: 2, tens: 0, ones: 6 },
+    },
     focusReminder:
       "Highlight empty tens columns explicitly for Ollie T. and Rory G. using physical Base-10 flats and unit cubes.",
     warmUp:
@@ -392,7 +451,19 @@ export function createDemoHubState(): HubState {
     niObjective:
       "CCEA KS1 Measures: Read analogue and digital clocks to quarter-past, quarter-to, and 5-minute intervals; calculate simple durations.",
     targetStrand: "Measures" as const,
-    recommendedTool: "part-whole-number-line" as const,
+    recommendedTool: "clock" as const,
+    visualSummary: "Analogue & Digital Clock · 10:45 (+15 min break)",
+    visualConfig: {
+      caption: "Set the clock to quarter to 11 (10:45) and step forward 15 minutes to find when break ends.",
+      clock: {
+        hours: 10,
+        minutes: 45,
+        stepMode: 5 as const,
+        showDigital: true,
+        showPastTo: true,
+        elapsedPrompt: "Break starts at 10:45 and lasts 15 minutes. What time does it end?",
+      },
+    },
     focusReminder:
       "Use geared teaching clocks alongside a 0–60 minute number line on the projector so pupils see 15 minutes as one quarter-turn.",
     warmUp:
@@ -446,6 +517,11 @@ export function createDemoHubState(): HubState {
       "CCEA KS1 Processes: Select a concrete or visual representation to solve one- and two-step Number and Measures problems.",
     targetStrand: "Number" as const,
     recommendedTool: "base-10" as const,
+    visualSummary: "Base-10 Mat · 74 − 29 subtraction exchange",
+    visualConfig: {
+      caption: "Build 74 on the mat, exchange 1 ten for 10 ones, and subtract 29.",
+      base10: { hundreds: 0, tens: 7, ones: 4 },
+    },
     focusReminder:
       "Check if Ollie T. and Rory G. self-check exchanges independently; let Aoife D. and Saoirse W. model a 'spot the mistake' problem.",
     warmUp:
@@ -498,7 +574,18 @@ export function createDemoHubState(): HubState {
     niObjective:
       "CCEA KS2 Measures & Processes: Convert between standard metric units (cm/m, g/kg, ml/l) and solve two-step problems using part-whole representations.",
     targetStrand: "Measures" as const,
-    recommendedTool: "part-whole-number-line" as const,
+    recommendedTool: "jug-scales" as const,
+    visualSummary: "Measuring Jug (1 l) · 650 ml squash & complement to 1 l",
+    visualConfig: {
+      caption: "A 1-litre jug holds 650 ml of orange squash. Read the unmarked 50 ml marks and find how much more fills 1 litre.",
+      jugScales: {
+        mode: "jug" as const,
+        capacityMax: 1000 as const,
+        value: 650,
+        step: 50,
+        hideReading: false,
+      },
+    },
     focusReminder:
       "Build a quick 3-minute retrieval warm-up for the 3x/week schedule. Remind Fionn C. to underline units (ml vs l) and let Erin L. lead the first cherry diagram.",
     warmUp:
@@ -551,7 +638,18 @@ export function createDemoHubState(): HubState {
     niObjective:
       "CCEA KS2 Measures & Number: Read scales with unmarked divisions (g, ml, cm) and calculate change from £5 and £10.",
     targetStrand: "Measures" as const,
-    recommendedTool: "part-whole-number-line" as const,
+    recommendedTool: "jug-scales" as const,
+    visualSummary: "Weighing Scales (1 kg) · Unmarked 50 g mystery reading",
+    visualConfig: {
+      caption: "Count the intervals between labelled marks on the 1 kg kitchen scale to uncover the mystery mass in grams.",
+      jugScales: {
+        mode: "scales" as const,
+        capacityMax: 1000 as const,
+        value: 750,
+        step: 50,
+        hideReading: true,
+      },
+    },
     focusReminder:
       "Model 'count the gaps, divide the interval' explicitly for Grace H. and Erin L. before independent scale reading.",
     warmUp:
@@ -604,7 +702,26 @@ export function createDemoHubState(): HubState {
     niObjective:
       "CCEA KS2 Handling Data & Processes: Interpret bar charts with scaled axes (2, 5, 10) to calculate totals and 'how many more/fewer' differences.",
     targetStrand: "Handling Data" as const,
-    recommendedTool: "hundred-square" as const,
+    recommendedTool: "data-visualizer" as const,
+    visualSummary: "Scaled Bar Chart (step 10) · St Kieran's Eco-Club Recycling kg",
+    visualConfig: {
+      caption: "Drag the horizontal ruler guide line across the bars (y-axis in 10s) to compare P3, P4, P5, and P6 recycling totals.",
+      dataVisualizer: {
+        chartType: "bar" as const,
+        title: "St Kieran's Eco-Club Recycling (kg)",
+        yAxisLabel: "Mass (kg)",
+        axisStep: 10 as const,
+        guideValue: 48,
+        pictogramKey: 10 as const,
+        pictogramSymbol: "leaf" as const,
+        categories: [
+          { label: "P3", value: 35, color: "#0D9488" },
+          { label: "P4", value: 48, color: "#2563EB" },
+          { label: "P5", value: 65, color: "#D97706" },
+          { label: "P6", value: 55, color: "#7C3AED" },
+        ],
+      },
+    },
     focusReminder:
       "Connect scaled bar-chart axes back to Wednesday's unmarked scale strategy; ask Jude P. and Grace H. to justify difference calculations.",
     warmUp:

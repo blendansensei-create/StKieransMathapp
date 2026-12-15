@@ -75,6 +75,16 @@ const VALID_TOOLS: ManipulativeTool[] = [
   "ten-frames",
   "base-10",
   "part-whole-number-line",
+  "fraction-visual",
+  "ruler",
+  "jug-scales",
+  "clock",
+  "uk-money",
+  "shape-explorer",
+  "symmetry-grid",
+  "angle-comparer",
+  "coord-compass",
+  "data-visualizer",
 ];
 
 function sanitizeStatus(value: unknown): LessonStatus {
@@ -87,10 +97,117 @@ function sanitizeStrand(value: unknown): NIStrand {
   return VALID_STRANDS.includes(value as NIStrand) ? (value as NIStrand) : "Number";
 }
 
-function sanitizeTool(value: unknown): ManipulativeTool {
-  return VALID_TOOLS.includes(value as ManipulativeTool)
-    ? (value as ManipulativeTool)
-    : "ten-frames";
+/**
+ * Ensures the chosen manipulative ALWAYS belongs to a valid tool AND never defaults
+ * non-Number strands to a 100-Square Grid!
+ */
+function sanitizeToolForStrand(
+  value: unknown,
+  strand: NIStrand,
+  lessonHint: string
+): ManipulativeTool {
+  const hint = lessonHint.toLowerCase();
+  if (VALID_TOOLS.includes(value as ManipulativeTool)) {
+    const candidate = value as ManipulativeTool;
+    // Block 100-square from ever being assigned to non-Number strands
+    if (strand !== "Number" && candidate === "hundred-square") {
+      // Fall through to strand-matched selection below
+    } else {
+      return candidate;
+    }
+  }
+
+  if (strand === "Handling Data") return "data-visualizer";
+  if (strand === "Measures") {
+    if (hint.includes("clock") || hint.includes("time") || hint.includes("quarter") || hint.includes("minute")) {
+      return "clock";
+    }
+    if (hint.includes("coin") || hint.includes("money") || hint.includes("£") || hint.includes("pence") || hint.includes("change")) {
+      return "uk-money";
+    }
+    if (hint.includes("ruler") || hint.includes("cm") || hint.includes("mm") || hint.includes("length") || hint.includes("perimeter")) {
+      return "ruler";
+    }
+    return "jug-scales";
+  }
+  if (strand === "Shape & Space") {
+    if (hint.includes("symmetr") || hint.includes("mirror") || hint.includes("reflect")) {
+      return "symmetry-grid";
+    }
+    if (hint.includes("angle") || hint.includes("acute") || hint.includes("obtuse") || hint.includes("right angle")) {
+      return "angle-comparer";
+    }
+    if (hint.includes("coord") || hint.includes("compass") || hint.includes("turn") || hint.includes("clockwise")) {
+      return "coord-compass";
+    }
+    return "shape-explorer";
+  }
+  if (hint.includes("fraction") || hint.includes("half") || hint.includes("quarter") || hint.includes("third")) {
+    return "fraction-visual";
+  }
+  if (hint.includes("base-10") || hint.includes("place value") || hint.includes("exchange") || hint.includes("3-digit")) {
+    return "base-10";
+  }
+  if (hint.includes("bar model") || hint.includes("number line") || hint.includes("part-whole")) {
+    return "part-whole-number-line";
+  }
+  return "ten-frames";
+}
+
+function parseVisualConfigJson(
+  rawJson: unknown,
+  tool: ManipulativeTool,
+  summary: string
+): import("../types").LessonVisualConfig | undefined {
+  if (typeof rawJson !== "string" || !rawJson.trim()) return undefined;
+  try {
+    const cleaned = rawJson
+      .trim()
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/```$/i, "")
+      .trim();
+    const parsed = JSON.parse(cleaned) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object") return undefined;
+
+    const cfg: import("../types").LessonVisualConfig = {
+      caption: typeof parsed.caption === "string" ? parsed.caption : summary,
+    };
+
+    // Accept either nested section keys (e.g. parsed.dataVisualizer) OR flat keys matching the tool
+    const sectionMap: Record<ManipulativeTool, keyof import("../types").LessonVisualConfig> = {
+      "hundred-square": "hundredSquare",
+      "ten-frames": "tenFrames",
+      "base-10": "base10",
+      "part-whole-number-line": "partWhole",
+      "fraction-visual": "fractions",
+      ruler: "ruler",
+      "jug-scales": "jugScales",
+      clock: "clock",
+      "uk-money": "ukMoney",
+      "shape-explorer": "shapeExplorer",
+      "symmetry-grid": "symmetry",
+      "angle-comparer": "angleComparer",
+      "coord-compass": "coordCompass",
+      "data-visualizer": "dataVisualizer",
+    };
+
+    const key = sectionMap[tool];
+    const nested = parsed[key];
+    if (nested && typeof nested === "object") {
+      (cfg as Record<string, unknown>)[key] = nested;
+    } else {
+      // Flat payload from Gemini: wrap into the matching tool section
+      const rest = { ...parsed };
+      delete rest.caption;
+      if (Object.keys(rest).length > 0) {
+        (cfg as Record<string, unknown>)[key] = rest;
+      }
+    }
+    return cfg;
+  } catch {
+    return undefined;
+  }
 }
 
 function buildPupilDossier(
@@ -189,7 +306,6 @@ export async function requestWeeklyLessonsAI({
     buildPupilDossier(p, group, assessments, sessionLogs)
   );
 
-  // Include any already-planned earlier days in the week so remaining days progress seamlessly
   const earlierDaysContext = allScheduledDays
     .filter((d) => !daysToGenerate.includes(d))
     .map((d) => {
@@ -249,15 +365,36 @@ Requested days to generate (in exact chronological order): ${daysToGenerate
 
 CRITICAL REQUIREMENTS:
 1. DISTINCT WEEKLY PROGRESSION (NO REPEATED STATIC PLANS):
-   - Every requested day MUST have a unique title, distinct progression step, and purposeful sequence building across the week (e.g., Concrete Anchor -> Visual Bridging -> Guided Representation -> Applied £/p or Metric Reasoning -> Cumulative Check), respecting the group's ${SCHEDULE_LABELS[group.schedule]} rhythm (${allScheduledDays.join(", ")}).
-   - If triggered by a Teacher Log or PTM Check-in, explicitly adapt these upcoming days to what just happened in the classroom (e.g., scaffold pupils who scored 1/3 Understanding or reversed digits; stretch pupils who scored 3/3).
+   - Every requested day MUST have a unique title, distinct progression step, and purposeful sequence building across the week, respecting the group's ${SCHEDULE_LABELS[group.schedule]} rhythm (${allScheduledDays.join(", ")}).
+   - If triggered by a Teacher Log or PTM Check-in, explicitly adapt these upcoming days to what just happened in the classroom.
 2. INDIVIDUAL PUPIL DIFFERENTIATION ON EVERY SINGLE DAY:
-   - Every pupil in this group (${pupilNamesExact.join(", ")}) MUST be explicitly named inside EACH day's lesson plan (woven into warmUp, handsOnActivity, showMeCheck, and focusReminder) AND included as an entry in that day's "pupilDifferentiation" array.
-   - Tailor each pupil's scaffold, targetNumbers, and manipulative directly to their GL Assessment PTM Baseline (SAS, Stanine, weak CCEA strands, diagnostic notes), their 12-question adaptive check-in error patterns, and their Teacher Log observations.
-3. LOCALISATION & CLASSROOM REALISM:
-   - Use British English spelling and Northern Ireland / UK units ONLY: Primary 2–7, £ and p (UK coins/notes), cm, m, g, kg, ml, l, analogue/digital clocks.
-   - 3-part structure: 5-min Warm-Up, 15-min Hands-On Practical Activity (using whiteboards, counters, ten-frames, Base-10 Dienes blocks, 100-squares, play UK coins), 5-min Whiteboard Show-Me Check.
-   - Choose recommendedTool strictly from: "hundred-square", "ten-frames", "base-10", "part-whole-number-line".
+   - Every pupil in this group (${pupilNamesExact.join(", ")}) MUST be explicitly named inside EACH day's lesson plan AND included in that day's "pupilDifferentiation" array.
+   - Tailor each pupil's scaffold, targetNumbers, and manipulative directly to their GL Assessment PTM Baseline, 12-question adaptive check-in error patterns, and Teacher Log observations.
+3. STRAND-MATCHED INTERACTIVE PROJECTOR VISUAL + PRE-LOADED DATA PAYLOAD (CRITICAL):
+   - NEVER assign "hundred-square" to a Measures, Shape & Space, or Handling Data lesson!
+   - Choose manipulativeType strictly from these 14 CCEA-aligned tools:
+     * Number: "hundred-square", "ten-frames", "base-10", "part-whole-number-line", "fraction-visual"
+     * Measures: "ruler", "jug-scales", "clock", "uk-money"
+     * Shape & Space: "shape-explorer", "symmetry-grid", "angle-comparer", "coord-compass"
+     * Handling Data: "data-visualizer"
+   - Provide a concise "visualSummary" describing the pre-loaded board diagram (e.g., "Scaled Bar Chart (step 10) · Eco-Club Recycling kg", "Measuring Jug · 650 ml mystery reading", "UK Coins · Pay 65p & change from £1", "3D Shape Explorer · Cube & Net").
+   - Provide "visualConfigJson": a compact valid JSON string matching the exact chosen manipulativeType so the Classroom Projector pre-loads this lesson's exact numbers/shapes/chart data:
+     * ten-frames: {"caption":"...","frameCount":2,"redCount":8,"yellowCount":5}
+     * hundred-square: {"caption":"...","highlighted":[14,24,34],"skipStep":10,"hiddenMystery":[25,35]}
+     * base-10: {"caption":"...","hundreds":1,"tens":4,"ones":3}
+     * part-whole-number-line: {"caption":"...","viewMode":"bar-model","whole":13,"partA":8,"partB":5,"startVal":8,"jump1":2,"jump2":3,"maxRange":20}
+     * fraction-visual: {"caption":"...","mode":"both","numeratorA":3,"denominatorA":4,"numeratorB":6,"denominatorB":8,"compareMode":true}
+     * ruler: {"caption":"...","objectType":"pencil","lengthCm":14.5,"startOffsetCm":0,"hideReading":false}
+     * jug-scales: {"caption":"...","mode":"jug","capacityMax":1000,"value":650,"step":50,"hideReading":true} (or mode "scales" for g/kg)
+     * clock: {"caption":"...","hours":10,"minutes":45,"stepMode":5,"showDigital":true,"showPastTo":true,"elapsedPrompt":"Break lasts 15 mins — when does it end?"}
+     * uk-money: {"caption":"...","coins":[20,20,10,10,5],"targetPence":65,"paidPence":100,"shopItemLabel":"Tuck Shop Snack"}
+     * shape-explorer: {"caption":"...","dimension":"3D","shapeId":"cube","showLabels":true,"showRightAngles":true,"showNet":false} (2D ids: square,rectangle,equilateral-triangle,right-triangle,pentagon,hexagon,octagon,circle; 3D ids: cube,cuboid,square-pyramid,triangular-prism,cylinder,cone,sphere)
+     * symmetry-grid: {"caption":"...","gridSize":8,"axis":"vertical","challengeMode":true}
+     * angle-comparer: {"caption":"...","angleDeg":125,"showRightAngleTester":true,"hideReading":true}
+     * coord-compass: {"caption":"...","mode":"coordinates","gridMax":6,"points":[{"x":1,"y":1,"label":"A"},{"x":5,"y":1,"label":"B"},{"x":5,"y":4,"label":"C"}],"connectPolygon":true} (or mode "compass", startFacing "N", targetInstruction "Turn 1/4 clockwise")
+     * data-visualizer: {"caption":"...","chartType":"bar","title":"St Kieran's Eco-Club Recycling","yAxisLabel":"kg","axisStep":10,"guideValue":50,"categories":[{"label":"P3","value":35},{"label":"P4","value":48},{"label":"P5","value":65},{"label":"P6","value":55}]} (chartType can be "bar","pictogram","venn","carroll","tally")
+4. LOCALISATION & CLASSROOM REALISM:
+   - Use British English spelling and Northern Ireland / UK units ONLY: Primary 2–7, £ and p, cm, m, g, kg, ml, l, analogue/digital clocks.
    - Choose status strictly from: "Consolidate", "Repeat with Scaffolding", "Advance".
    - Choose targetStrand strictly from: "Number", "Measures", "Shape & Space", "Handling Data".
 
@@ -307,10 +444,20 @@ ${JSON.stringify(
                   type: Type.STRING,
                   description: "Number, Measures, Shape & Space, or Handling Data",
                 },
-                recommendedTool: {
+                manipulativeType: {
                   type: Type.STRING,
                   description:
-                    "hundred-square, ten-frames, base-10, or part-whole-number-line",
+                    "One of: hundred-square, ten-frames, base-10, part-whole-number-line, fraction-visual, ruler, jug-scales, clock, uk-money, shape-explorer, symmetry-grid, angle-comparer, coord-compass, data-visualizer",
+                },
+                visualSummary: {
+                  type: Type.STRING,
+                  description:
+                    "Concise 5-10 word preview label describing the pre-loaded classroom visual",
+                },
+                visualConfigJson: {
+                  type: Type.STRING,
+                  description:
+                    "Compact valid JSON string containing the exact pre-loaded parameters for manipulativeType",
                 },
                 focusReminder: { type: Type.STRING },
                 warmUp: { type: Type.STRING },
@@ -346,7 +493,9 @@ ${JSON.stringify(
                 "statusReason",
                 "niObjective",
                 "targetStrand",
-                "recommendedTool",
+                "manipulativeType",
+                "visualSummary",
+                "visualConfigJson",
                 "focusReminder",
                 "warmUp",
                 "handsOnActivity",
@@ -383,7 +532,6 @@ ${JSON.stringify(
   const result: Partial<Record<Weekday, LessonPlan>> = {};
 
   daysToGenerate.forEach((day, idx) => {
-    // Match by explicit day string first, falling back to positional index
     const matched =
       rawSessions.find(
         (s) =>
@@ -425,14 +573,31 @@ ${JSON.stringify(
       ? matched.resourcesNeeded
           .filter((r): r is string => typeof r === "string" && r.trim().length > 0)
           .slice(0, 6)
-      : ["Mini whiteboards & pens", "Counters / Base-10 blocks"];
+      : ["Mini whiteboards & pens", "Strand manipulative set"];
+
+    const cleanTitle =
+      typeof matched.title === "string" && matched.title.trim()
+        ? matched.title.trim()
+        : `${WEEKDAY_FULL_LABELS[day]}: ${group.currentFocus}`;
+    const cleanStrand = sanitizeStrand(matched.targetStrand);
+    const cleanTool = sanitizeToolForStrand(
+      matched.manipulativeType ?? matched.recommendedTool,
+      cleanStrand,
+      `${cleanTitle} ${String(matched.niObjective ?? "")}`
+    );
+    const cleanSummary =
+      typeof matched.visualSummary === "string" && matched.visualSummary.trim()
+        ? matched.visualSummary.trim()
+        : "";
+    const parsedVisualConfig = parseVisualConfigJson(
+      matched.visualConfigJson,
+      cleanTool,
+      cleanSummary || cleanTitle
+    );
 
     result[day] = {
       day,
-      title:
-        typeof matched.title === "string" && matched.title.trim()
-          ? matched.title.trim()
-          : `${WEEKDAY_FULL_LABELS[day]}: ${group.currentFocus}`,
+      title: cleanTitle,
       status: sanitizeStatus(matched.status),
       statusReason:
         typeof matched.statusReason === "string" && matched.statusReason.trim()
@@ -442,8 +607,10 @@ ${JSON.stringify(
         typeof matched.niObjective === "string" && matched.niObjective.trim()
           ? matched.niObjective.trim()
           : `CCEA NI Curriculum Mathematics & Numeracy: ${group.currentFocus}`,
-      targetStrand: sanitizeStrand(matched.targetStrand),
-      recommendedTool: sanitizeTool(matched.recommendedTool),
+      targetStrand: cleanStrand,
+      recommendedTool: cleanTool,
+      ...(cleanSummary ? { visualSummary: cleanSummary } : {}),
+      ...(parsedVisualConfig ? { visualConfig: parsedVisualConfig } : {}),
       focusReminder:
         typeof matched.focusReminder === "string" && matched.focusReminder.trim()
           ? matched.focusReminder.trim()

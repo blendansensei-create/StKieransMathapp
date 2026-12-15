@@ -1,5 +1,6 @@
 import {
   LessonPlan,
+  LessonVisualConfig,
   ManipulativeTool,
   NIStrand,
   POSITIVE_PROCESS_CHIPS,
@@ -12,6 +13,8 @@ import {
   SpiralQuestion,
   SpiralQuestionBank,
   SupportGroup,
+  TOOL_LABELS,
+  TOOL_STRAND_MAP,
   WEEKDAY_FULL_LABELS,
   Weekday,
   WeeklySchedule,
@@ -205,12 +208,117 @@ export function getRemainingScheduledDays(
   return remaining.length > 0 ? remaining : scheduled;
 }
 
+export function formatVisualPreviewLabel(
+  lesson: Pick<LessonPlan, "recommendedTool" | "visualSummary" | "visualConfig">
+): string {
+  if (lesson.visualSummary && lesson.visualSummary.trim()) {
+    return lesson.visualSummary.trim();
+  }
+  if (lesson.visualConfig?.caption && lesson.visualConfig.caption.trim()) {
+    return lesson.visualConfig.caption.trim();
+  }
+  const strand = TOOL_STRAND_MAP[lesson.recommendedTool];
+  const label = TOOL_LABELS[lesson.recommendedTool];
+  return `${strand} visual ready: ${label}`;
+}
+
+function inferStrandFromFocus(focus: string, fallbackStrand?: NIStrand): NIStrand {
+  if (fallbackStrand) return fallbackStrand;
+  const f = focus.toLowerCase();
+  if (/(bar chart|pictogram|venn|carroll|tally|frequency|graph|data|handling data)/.test(f)) {
+    return "Handling Data";
+  }
+  if (/(shape|2d|3d|symmetr|mirror|angle|acute|obtuse|coordinate|compass|net|polygon|prism|pyramid)/.test(f)) {
+    return "Shape & Space";
+  }
+  if (/(measure|ruler|cm|mm|metre|jug|ml|litre|scale|mass|weight|gram|kg|clock|time|money|coin|£|pence|perimeter|area)/.test(f)) {
+    return "Measures";
+  }
+  return "Number";
+}
+
+function getStarterToolsForStrand(
+  strand: NIStrand,
+  focus: string
+): Array<{ tool: ManipulativeTool; visualSummary: string; visualConfig?: LessonVisualConfig; manipulativeLabel: string }> {
+  const f = focus.toLowerCase();
+  if (strand === "Measures") {
+    if (/(time|clock|hour|minute)/.test(f)) {
+      return [
+        { tool: "clock", visualSummary: "Analogue & Digital Clock — o'clock & half past", visualConfig: { caption: "Practise reading o'clock and half past", clock: { hours: 3, minutes: 30, stepMode: 5, showDigital: true, showPastTo: true } }, manipulativeLabel: "Interactive Analogue & Digital Clock" },
+        { tool: "clock", visualSummary: "Analogue & Digital Clock — quarter past & quarter to", visualConfig: { caption: "Compare quarter past and quarter to", clock: { hours: 7, minutes: 45, stepMode: 5, showDigital: true, showPastTo: true } }, manipulativeLabel: "Interactive Analogue & Digital Clock" },
+        { tool: "clock", visualSummary: "Analogue & Digital Clock — 5-minute intervals", visualConfig: { caption: "Count in 5-minute jumps around the clock", clock: { hours: 10, minutes: 20, stepMode: 5, showDigital: false, showPastTo: true } }, manipulativeLabel: "Interactive Analogue & Digital Clock" },
+        { tool: "clock", visualSummary: "Analogue & Digital Clock — 1-minute precision & elapsed time", visualConfig: { caption: "Find the time 25 minutes later", clock: { hours: 2, minutes: 18, stepMode: 1, showDigital: false, elapsedPrompt: "What time will it be in 25 minutes?" } }, manipulativeLabel: "Interactive Analogue & Digital Clock" },
+      ];
+    }
+    if (/(money|coin|£|pence|change|shop)/.test(f)) {
+      return [
+        { tool: "uk-money", visualSummary: "UK Coins & Notes — making exact amounts", visualConfig: { caption: "Build 47p using the fewest UK coins", ukMoney: { targetPence: 47, coins: [20, 20, 5, 2], shopItemLabel: "Pencil case" } }, manipulativeLabel: "UK Coins & Notes tray (£/p)" },
+        { tool: "uk-money", visualSummary: "UK Coins & Notes — counting & comparing totals", visualConfig: { caption: "Count mixed silver and copper coins", ukMoney: { targetPence: 85, coins: [50, 20, 10, 5], hideTotal: true } }, manipulativeLabel: "UK Coins & Notes tray (£/p)" },
+        { tool: "uk-money", visualSummary: "UK Coins & Notes — finding change from £1 & £2", visualConfig: { caption: "Shop challenge: pay with £2 and check change", ukMoney: { targetPence: 135, paidPence: 200, coins: [100, 20, 10, 5], shopItemLabel: "Storybook" } }, manipulativeLabel: "UK Coins & Notes tray (£/p)" },
+        { tool: "uk-money", visualSummary: "UK Coins & Notes — multi-item shopping totals", visualConfig: { caption: "Pay for two items using notes and coins", ukMoney: { targetPence: 365, paidPence: 500, coins: [200, 100, 50, 10, 5], shopItemLabel: "Art set" } }, manipulativeLabel: "UK Coins & Notes tray (£/p)" },
+      ];
+    }
+    if (/(length|ruler|cm|mm|metre)/.test(f)) {
+      return [
+        { tool: "ruler", visualSummary: "Interactive 30 cm Ruler — measuring whole cm", visualConfig: { caption: "Align at 0 cm and read to the nearest cm", ruler: { objectType: "pencil", lengthCm: 14, startOffsetCm: 0 } }, manipulativeLabel: "30 cm Interactive Ruler" },
+        { tool: "ruler", visualSummary: "Interactive 30 cm Ruler — 0.5 cm half-centimetre steps", visualConfig: { caption: "Read half-centimetre ticks accurately", ruler: { objectType: "ribbon", lengthCm: 12.5, startOffsetCm: 0 } }, manipulativeLabel: "30 cm Interactive Ruler" },
+        { tool: "ruler", visualSummary: "Interactive 30 cm Ruler — broken ruler challenge", visualConfig: { caption: "Find the true length when starting at 4 cm", ruler: { objectType: "crayon", lengthCm: 9.5, startOffsetCm: 4, hideReading: true } }, manipulativeLabel: "30 cm Interactive Ruler" },
+        { tool: "ruler", visualSummary: "Interactive 30 cm Ruler — mm & cm comparison", visualConfig: { caption: "Read length in both cm and mm", ruler: { objectType: "bar", lengthCm: 7.4, startOffsetCm: 2, hideReading: true } }, manipulativeLabel: "30 cm Interactive Ruler" },
+      ];
+    }
+    return [
+      { tool: "ruler", visualSummary: "Interactive 30 cm Ruler — reading cm & 0.5 cm scales", visualConfig: { caption: "Measure objects accurately from 0 cm", ruler: { objectType: "pencil", lengthCm: 13.5, startOffsetCm: 0 } }, manipulativeLabel: "30 cm Interactive Ruler" },
+      { tool: "jug-scales", visualSummary: "Measuring Jug (1 l) — mystery capacity reading", visualConfig: { caption: "Work out each division on the 1 litre jug", jugScales: { mode: "jug", capacityMax: 1000, value: 650, hideReading: true } }, manipulativeLabel: "Interactive Measuring Jug (ml/l)" },
+      { tool: "jug-scales", visualSummary: "Weighing Scales (1 kg) — reading g & kg intervals", visualConfig: { caption: "Read the pointer between labelled 100 g marks", jugScales: { mode: "scales", capacityMax: 1000, value: 450, hideReading: true } }, manipulativeLabel: "Interactive Weighing Scales (g/kg)" },
+      { tool: "uk-money", visualSummary: "UK Coins & Notes — applied Measures & Money problems", visualConfig: { caption: "Calculate total cost and change in £ and p", ukMoney: { targetPence: 175, paidPence: 200, coins: [100, 50, 20, 5] } }, manipulativeLabel: "UK Coins & Notes (£/p)" },
+    ];
+  }
+
+  if (strand === "Shape & Space") {
+    return [
+      { tool: "shape-explorer", visualSummary: "2D & 3D Shape Explorer — properties, right angles & nets", visualConfig: { caption: "Inspect sides, vertices, and right angles on 2D shapes", shapeExplorer: { dimension: "2D", shapeId: "pentagon", showLabels: true, showRightAngles: true } }, manipulativeLabel: "2D & 3D Shape Explorer" },
+      { tool: "symmetry-grid", visualSummary: "Interactive Symmetry Mirror Grid — reflection challenge", visualConfig: { caption: "Reflect each coloured square across the vertical mirror line", symmetry: { gridSize: 8, axis: "vertical", challengeMode: true } }, manipulativeLabel: "Symmetry Mirror Grid" },
+      { tool: "angle-comparer", visualSummary: "Angle Comparer — acute, right & obtuse tester", visualConfig: { caption: "Use the 90° right-angle corner tester to classify angles", angleComparer: { angleDeg: 125, showRightAngleTester: true, hideReading: true } }, manipulativeLabel: "Interactive Angle Comparer" },
+      { tool: "coord-compass", visualSummary: "1st-Quadrant Coordinates & 8-Point Compass Turns", visualConfig: { caption: "Plot vertices and describe quarter/half turns", coordCompass: { mode: "coordinates", gridMax: 6, points: [{ x: 1, y: 1, label: "A" }, { x: 5, y: 1, label: "B" }, { x: 3, y: 5, label: "C" }], connectPolygon: true } }, manipulativeLabel: "Coordinate & Compass Grid" },
+    ];
+  }
+
+  if (strand === "Handling Data") {
+    return [
+      { tool: "data-visualizer", visualSummary: "Tally & Frequency Table — collecting & totalling class data", visualConfig: { caption: "Count in fives using tally gates and compare frequencies", dataVisualizer: { chartType: "tally", title: "Favourite Breaktime Fruit", categories: [{ label: "Apples", value: 14 }, { label: "Bananas", value: 9 }, { label: "Grapes", value: 16 }, { label: "Oranges", value: 7 }] } }, manipulativeLabel: "Tally & Frequency Visualizer" },
+      { tool: "data-visualizer", visualSummary: "Scaled Bar Chart (step 2) with draggable ruler guide", visualConfig: { caption: "Slide the horizontal ruler guide to read values between axis labels", dataVisualizer: { chartType: "bar", title: "How Primary 4 Travels to School", axisStep: 2, guideValue: 11, categories: [{ label: "Walk", value: 15 }, { label: "Car", value: 11 }, { label: "Bus", value: 8 }, { label: "Bike", value: 6 }] } }, manipulativeLabel: "Scaled Bar Chart Visualizer" },
+      { tool: "data-visualizer", visualSummary: "Pictogram (Key: 1 symbol = 2) with half-symbols", visualConfig: { caption: "Decode whole and half symbols using the key", dataVisualizer: { chartType: "pictogram", title: "Books Read This Week", pictogramKey: 2, pictogramSymbol: "book", categories: [{ label: "Mon", value: 9 }, { label: "Tue", value: 12 }, { label: "Wed", value: 7 }, { label: "Thu", value: 10 }] } }, manipulativeLabel: "Interactive Pictogram" },
+      { tool: "data-visualizer", visualSummary: "Venn & Carroll Sorting Diagram — sorting number rules", visualConfig: { caption: "Sort each number tile into the correct Venn region", dataVisualizer: { chartType: "venn", title: "Even Numbers & Multiples of 5", vennLeftLabel: "Even Numbers", vennRightLabel: "Multiples of 5" } }, manipulativeLabel: "Venn & Carroll Diagram" },
+    ];
+  }
+
+  // Number strand
+  if (/(fraction|half|quarter|third|fifth|eighth|equivalent|decimal)/.test(f)) {
+    return [
+      { tool: "fraction-visual", visualSummary: "Fraction Bars — comparing unit fractions", visualConfig: { caption: "Compare shaded fraction strips side by side", fractions: { mode: "bars", numeratorA: 1, denominatorA: 2, numeratorB: 2, denominatorB: 4, compareMode: true } }, manipulativeLabel: "Interactive Fraction Bars" },
+      { tool: "fraction-visual", visualSummary: "Fraction Circles — visualising non-unit fractions", visualConfig: { caption: "Explore quarters and eighths on fraction circles", fractions: { mode: "circles", numeratorA: 3, denominatorA: 4, numeratorB: 6, denominatorB: 8, compareMode: true } }, manipulativeLabel: "Interactive Fraction Circles" },
+      { tool: "part-whole-number-line", visualSummary: "Bar Model & Number Line — fractions of amounts", visualConfig: { caption: "Split the bar into equal parts to find a fraction of an amount", partWhole: { viewMode: "bar-model", whole: 24, partA: 18, partB: 6, startVal: 0, jump1: 12, jump2: 6, maxRange: 50 } }, manipulativeLabel: "Bar Model & Number Line" },
+      { tool: "fraction-visual", visualSummary: "Fraction Bars — equivalence & ordering challenge", visualConfig: { caption: "Decide which fraction is larger and explain why", fractions: { mode: "bars", numeratorA: 2, denominatorA: 3, numeratorB: 5, denominatorB: 8, compareMode: true } }, manipulativeLabel: "Interactive Fraction Bars" },
+    ];
+  }
+
+  return [
+    { tool: "ten-frames", visualSummary: "Double Ten-Frames — concrete number bonds & bridging 10", visualConfig: { caption: "Model bridging through 10 with red and yellow counters", tenFrames: { frameCount: 2, redCount: 8, yellowCount: 5 } }, manipulativeLabel: "Double Ten-Frames & counters" },
+    { tool: "base-10", visualSummary: "Base-10 H|T|O Mat — place value & regrouping", visualConfig: { caption: "Build and regroup Hundreds, Tens and Ones", base10: { hundreds: 1, tens: 4, ones: 6 } }, manipulativeLabel: "Base-10 Dienes blocks & H|T|O mat" },
+    { tool: "hundred-square", visualSummary: "Interactive 100-Square — +10/-10 jumps & patterns", visualConfig: { caption: "Highlight +10 / -10 vertical jumps on the 100-square", hundredSquare: { highlighted: [24, 34, 44, 54], skipStep: 10 } }, manipulativeLabel: "100-Square Grid & whiteboard" },
+    { tool: "part-whole-number-line", visualSummary: "Part-Whole Bar Model & Number Line — applied reasoning", visualConfig: { caption: "Use the bar model and number line jumps to justify your answer", partWhole: { viewMode: "bar-model", whole: 42, partA: 28, partB: 14, startVal: 28, jump1: 10, jump2: 4, maxRange: 50 } }, manipulativeLabel: "Part-Whole Bar Model & Number Line" },
+  ];
+}
+
 export function buildStarterWeeklyLessons(
   group: Pick<SupportGroup, "name" | "schedule" | "currentFocus" | "pupils">,
   baseLesson?: LessonPlan
 ): Partial<Record<Weekday, LessonPlan>> {
   const days = SCHEDULE_DAYS[group.schedule];
   const focus = group.currentFocus.trim() || "Core Number & Place Value";
+  const inferredStrand = inferStrandFromFocus(focus, baseLesson?.targetStrand);
+  const strandToolSequence = getStarterToolsForStrand(inferredStrand, focus);
   const pupilNames = group.pupils.map((p) => p.name);
   const namesList =
     pupilNames.length > 0 ? pupilNames.join(", ") : "all pupils in the group";
@@ -218,7 +326,6 @@ export function buildStarterWeeklyLessons(
   const stageTemplates: Array<{
     phase: string;
     status: LessonPlan["status"];
-    tool: ManipulativeTool;
     warmUpPrefix: string;
     handsOnPrefix: string;
     showMePrefix: string;
@@ -226,7 +333,6 @@ export function buildStarterWeeklyLessons(
     {
       phase: "Concrete Foundations",
       status: "Consolidate",
-      tool: "ten-frames",
       warmUpPrefix: "5-min Concrete Flash Retrieval",
       handsOnPrefix: "15-min Guided Concrete Modelling",
       showMePrefix: "5-min Guided Whiteboard Show-Me",
@@ -234,23 +340,20 @@ export function buildStarterWeeklyLessons(
     {
       phase: "Structured Practice & Visual Bridging",
       status: "Consolidate",
-      tool: "base-10",
       warmUpPrefix: "5-min Quick Partner Recall",
-      handsOnPrefix: "15-min Manipulative-to-Jotting Bridge",
+      handsOnPrefix: "15-min Visual-to-Jotting Bridge",
       showMePrefix: "5-min Step-by-Step Whiteboard Check",
     },
     {
       phase: "Independent Representation",
       status: "Consolidate",
-      tool: "hundred-square",
-      warmUpPrefix: "5-min Pattern & Jump Warm-Up",
+      warmUpPrefix: "5-min Pattern & Fluency Warm-Up",
       handsOnPrefix: "15-min Independent Practice with Check-Ins",
       showMePrefix: "5-min Spot-the-Mistake Whiteboard Check",
     },
     {
       phase: "Applied Reasoning & Word Problems",
       status: "Advance",
-      tool: "part-whole-number-line",
       warmUpPrefix: "5-min Rapid Mental Fluency",
       handsOnPrefix: "15-min Northern Ireland Real-World Reasoning",
       showMePrefix: "5-min Explain-Your-Working Show-Me",
@@ -258,7 +361,6 @@ export function buildStarterWeeklyLessons(
     {
       phase: "Weekly Review & Mastery Transfer",
       status: "Advance",
-      tool: "part-whole-number-line",
       warmUpPrefix: "5-min Cumulative Weekly Retrieval",
       handsOnPrefix: "15-min Mixed Challenge Carousel",
       showMePrefix: "5-min End-of-Week Mastery Check",
@@ -270,6 +372,7 @@ export function buildStarterWeeklyLessons(
 
   days.forEach((day, idx) => {
     const tpl = stageTemplates[Math.min(idx, stageTemplates.length - 1)];
+    const visualSpec = strandToolSequence[idx % strandToolSequence.length];
     const diff: PupilDifferentiationItem[] = group.pupils.map((p, pIdx) => {
       const weak = p.glPtmBaseline?.weakStrands[0] ?? focus;
       const sasInfo = p.glPtmBaseline ? `SAS ${p.glPtmBaseline.sas}` : YEAR_GROUP_META[p.yearGroup].ptmLevel;
@@ -281,18 +384,11 @@ export function buildStarterWeeklyLessons(
             : `Encourage verbal explanation before abstract jotting (${sasInfo}).`,
         targetNumbers:
           idx === 0
-            ? "Core anchor numbers within year-group band"
+            ? "Core anchor values within year-group band"
             : idx >= days.length - 1
             ? "Extended two-step challenge values (£/p or metric units)"
             : "Progressive bridging values with scaffolded prompts",
-        manipulative:
-          tpl.tool === "ten-frames"
-            ? "Double ten-frames & counters"
-            : tpl.tool === "base-10"
-            ? "Base-10 Dienes blocks & H|T|O mat"
-            : tpl.tool === "hundred-square"
-            ? "100-square grid & whiteboard"
-            : "Part-whole cherry model & number line",
+        manipulative: visualSpec.manipulativeLabel,
       };
     });
 
@@ -300,6 +396,8 @@ export function buildStarterWeeklyLessons(
       const hydratedBase: LessonPlan = {
         ...baseLesson,
         day,
+        visualSummary: baseLesson.visualSummary ?? visualSpec.visualSummary,
+        visualConfig: baseLesson.visualConfig ?? visualSpec.visualConfig,
         pupilDifferentiation:
           baseLesson.pupilDifferentiation && baseLesson.pupilDifferentiation.length > 0
             ? baseLesson.pupilDifferentiation
@@ -319,18 +417,20 @@ export function buildStarterWeeklyLessons(
       title: `${WEEKDAY_FULL_LABELS[day]}: ${focus.slice(0, 36)} — ${tpl.phase}`,
       status: tpl.status,
       statusReason: `Session ${idx + 1} of ${days.length} on the ${group.schedule}/week sequence, progressing from concrete modelling to independent application.`,
-      niObjective: `CCEA NI Curriculum Mathematics & Numeracy: Build progressive fluency and reasoning in ${focus}.`,
-      targetStrand: baseLesson?.targetStrand ?? "Number",
-      recommendedTool: tpl.tool,
-      focusReminder: `Session ${idx + 1} (${WEEKDAY_FULL_LABELS[day]}) for ${namesList}: tailor concrete prompts to each pupil's PTM baseline and whiteboard confidence.`,
-      warmUp: `${tpl.warmUpPrefix}: Rapid retrieval on ${focus} involving ${namesList} using mini whiteboards and concrete cues.`,
-      handsOnActivity: `${tpl.handsOnPrefix}: Structured small-group practice on ${focus} (${tpl.phase}) with individual target prompts for ${namesList}.`,
+      niObjective: `CCEA NI Curriculum Mathematics & Numeracy (${inferredStrand}): Build progressive fluency and reasoning in ${focus}.`,
+      targetStrand: inferredStrand,
+      recommendedTool: visualSpec.tool,
+      visualSummary: visualSpec.visualSummary,
+      visualConfig: visualSpec.visualConfig,
+      focusReminder: `Session ${idx + 1} (${WEEKDAY_FULL_LABELS[day]}) for ${namesList}: tailor prompts to each pupil's PTM baseline and whiteboard confidence.`,
+      warmUp: `${tpl.warmUpPrefix}: Rapid retrieval on ${focus} involving ${namesList} using mini whiteboards and the ${TOOL_LABELS[visualSpec.tool]}.`,
+      handsOnActivity: `${tpl.handsOnPrefix}: Structured small-group practice on ${focus} (${tpl.phase}) using ${visualSpec.manipulativeLabel} with individual prompts for ${namesList}.`,
       showMeCheck: `${tpl.showMePrefix}: Every pupil (${namesList}) holds up working on 3-2-1 to check readiness for the next session.`,
       pupilDifferentiation: diff,
       resourcesNeeded: [
         "Mini whiteboards & dry-wipe pens",
-        "Double-sided counters & ten-frames",
-        "Base-10 blocks",
+        visualSpec.manipulativeLabel,
+        "Interactive classroom projector visual",
       ],
       updatedAt: nowIso,
       updatedByAI: false,

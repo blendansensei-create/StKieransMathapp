@@ -1,38 +1,65 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  BarChart3,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   Eye,
   EyeOff,
-  Grid,
-  Layers,
+  Hash,
   Pause,
   PenTool,
   Play,
   RotateCcw,
+  Ruler,
+  Shapes,
+  Sparkles,
   SplitSquareHorizontal,
   Timer,
   X,
 } from "lucide-react";
 import {
+  CCEA_STRANDS,
+  LessonVisualConfig,
   ManipulativeTool,
+  NIStrand,
   ProjectedQuestionSet,
   SCHEDULE_DAYS,
   SupportGroup,
+  TOOLS_BY_STRAND,
   TOOL_LABELS,
+  TOOL_SHORT_LABELS,
+  TOOL_STRAND_MAP,
   WEEKDAY_FULL_LABELS,
   Weekday,
 } from "../types";
-import { getDefaultScheduledDay, getLessonForDay } from "../utils/analytics";
+import {
+  formatVisualPreviewLabel,
+  getDefaultScheduledDay,
+  getLessonForDay,
+} from "../utils/analytics";
 import SchoolBadge from "./SchoolBadge";
+import { InteractiveDataVisualizerTool } from "./projector/HandlingDataTools";
 import {
   Base10MatTool,
+  FractionVisualizerTool,
   HundredSquareTool,
   PartWholeNumberLineTool,
   TenFramesTool,
 } from "./projector/Manipulatives";
+import {
+  AnalogueDigitalClockTool,
+  InteractiveRulerTool,
+  JugAndScalesTool,
+  UkMoneyTool,
+} from "./projector/MeasuresTools";
+import {
+  AngleComparerTool,
+  CoordinateCompassTool,
+  ShapeExplorerTool,
+  SymmetryMirrorGridTool,
+} from "./projector/ShapeSpaceTools";
 import WhiteboardPad from "./projector/WhiteboardPad";
 
 interface ProjectorTabProps {
@@ -40,10 +67,11 @@ interface ProjectorTabProps {
   selectedGroupId: string | null;
   selectedDay: Weekday;
   activeTool: ManipulativeTool;
+  activeVisualConfig?: LessonVisualConfig;
   projectedQuestions: ProjectedQuestionSet | null;
   onSelectGroup: (groupId: string) => void;
   onSelectDay: (day: Weekday) => void;
-  onSelectTool: (tool: ManipulativeTool) => void;
+  onSelectTool: (tool: ManipulativeTool, config?: LessonVisualConfig) => void;
   onUpdateProjectedQuestions: (next: ProjectedQuestionSet | null) => void;
 }
 
@@ -61,6 +89,13 @@ const TIMER_STAGES: TimerStage[] = [
 
 type WhiteboardMode = "off" | "split" | "full";
 
+const STRAND_ICONS: Record<NIStrand, React.ComponentType<{ className?: string }>> = {
+  Number: Hash,
+  Measures: Ruler,
+  "Shape & Space": Shapes,
+  "Handling Data": BarChart3,
+};
+
 function formatMMSS(totalSeconds: number) {
   const m = Math.floor(totalSeconds / 60);
   const s = totalSeconds % 60;
@@ -72,6 +107,7 @@ export default function ProjectorTab({
   selectedGroupId,
   selectedDay,
   activeTool,
+  activeVisualConfig,
   projectedQuestions,
   onSelectGroup,
   onSelectDay,
@@ -92,8 +128,9 @@ export default function ProjectorTab({
   useEffect(() => {
     if (activeGroup && !SCHEDULE_DAYS[activeGroup.schedule].includes(selectedDay)) {
       const nextDay = getDefaultScheduledDay(activeGroup.schedule);
+      const nextLesson = getLessonForDay(activeGroup, nextDay);
       onSelectDay(nextDay);
-      onSelectTool(getLessonForDay(activeGroup, nextDay).recommendedTool);
+      onSelectTool(nextLesson.recommendedTool, nextLesson.visualConfig);
     }
   }, [activeGroup?.id, activeGroup?.schedule]);
 
@@ -101,6 +138,17 @@ export default function ProjectorTab({
     if (!activeGroup) return null;
     return getLessonForDay(activeGroup, effectiveDay);
   }, [activeGroup, effectiveDay]);
+
+  const activeStrand: NIStrand = TOOL_STRAND_MAP[activeTool] ?? "Number";
+
+  // Resolve visual config: explicit prop if matching active tool, or activeDayLesson.visualConfig if on lesson's tool
+  const resolvedVisualConfig: LessonVisualConfig | undefined = useMemo(() => {
+    if (activeVisualConfig) return activeVisualConfig;
+    if (activeDayLesson && activeDayLesson.recommendedTool === activeTool) {
+      return activeDayLesson.visualConfig;
+    }
+    return undefined;
+  }, [activeVisualConfig, activeDayLesson, activeTool]);
 
   const [whiteboardMode, setWhiteboardMode] = useState<WhiteboardMode>("off");
   const [showLessonDrawer, setShowLessonDrawer] = useState<boolean>(false);
@@ -147,16 +195,32 @@ export default function ProjectorTab({
       const nextDay = nextDays.includes(effectiveDay)
         ? effectiveDay
         : getDefaultScheduledDay(nextGroup.schedule);
+      const nextLesson = getLessonForDay(nextGroup, nextDay);
       onSelectDay(nextDay);
-      onSelectTool(getLessonForDay(nextGroup, nextDay).recommendedTool);
+      onSelectTool(nextLesson.recommendedTool, nextLesson.visualConfig);
     }
   }
 
   function handleDaySwitch(day: Weekday) {
     onSelectDay(day);
     if (activeGroup) {
-      onSelectTool(getLessonForDay(activeGroup, day).recommendedTool);
+      const lesson = getLessonForDay(activeGroup, day);
+      onSelectTool(lesson.recommendedTool, lesson.visualConfig);
     }
+  }
+
+  function handleStrandSelect(strand: NIStrand) {
+    if (whiteboardMode === "full") setWhiteboardMode("off");
+    // If clicking the current lesson's strand, jump straight to that lesson's pre-loaded tool & config
+    if (
+      activeDayLesson &&
+      TOOL_STRAND_MAP[activeDayLesson.recommendedTool] === strand
+    ) {
+      onSelectTool(activeDayLesson.recommendedTool, activeDayLesson.visualConfig);
+      return;
+    }
+    const firstInStrand = TOOLS_BY_STRAND[strand][0];
+    onSelectTool(firstInStrand, undefined);
   }
 
   function stepProjectedQuestion(delta: number) {
@@ -177,6 +241,9 @@ export default function ProjectorTab({
   const currentProjectedQ =
     projectedQuestions?.questions[projectedQuestions.activeIndex] ?? null;
 
+  const isShowingLessonTool =
+    activeDayLesson !== null && activeDayLesson.recommendedTool === activeTool;
+
   return (
     <div className="space-y-5">
       {/* Deep Slate / Charcoal Control Strip with High-Contrast Teal Highlights */}
@@ -193,7 +260,7 @@ export default function ProjectorTab({
                   St Kieran&apos;s Primary School
                 </div>
                 <div className="text-[11px] font-bold text-teal-300">
-                  Classroom Projector Board
+                  4-Strand Classroom Projector Board
                 </div>
               </div>
             </div>
@@ -366,7 +433,6 @@ export default function ProjectorTab({
               </div>
             </div>
 
-            {/* Quick Individual Pupil Targets for the Teacher at the Board */}
             {activeDayLesson.pupilDifferentiation &&
               activeDayLesson.pupilDifferentiation.length > 0 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1">
@@ -391,80 +457,128 @@ export default function ProjectorTab({
           </div>
         )}
 
-        {/* Interactive Classroom Tools Switcher + Whiteboard Mode Toggle */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                { id: "hundred-square", label: "100-Square" },
-                { id: "ten-frames", label: "Ten-Frames (10/20)" },
-                { id: "base-10", label: "Base-10 Place Value" },
-                { id: "part-whole-number-line", label: "Part-Whole & Number Line" },
-              ] as Array<{ id: ManipulativeTool; label: string }>
-            ).map((tool) => {
-              const active = activeTool === tool.id && whiteboardMode !== "full";
-              return (
-                <button
-                  key={tool.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectTool(tool.id);
-                    if (whiteboardMode === "full") setWhiteboardMode("off");
-                  }}
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 font-display font-bold text-sm transition-colors whitespace-nowrap ${
-                    active
-                      ? "bg-teal-400 text-slate-950 border-teal-300"
-                      : "bg-slate-800 text-slate-100 border-slate-700 hover:border-teal-400 hover:text-white"
-                  }`}
-                >
-                  {tool.id === "hundred-square" ? (
-                    <Grid className="w-4 h-4" />
-                  ) : (
-                    <Layers className="w-4 h-4" />
-                  )}
-                  {tool.label}
-                </button>
-              );
-            })}
+        {/* CCEA 4-Strand Workspace Switcher + Whiteboard Mode Toggle */}
+        <div className="space-y-3 pt-2 border-t border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* 4 CCEA Strand Selector Buttons */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {CCEA_STRANDS.map((strand) => {
+                const Icon = STRAND_ICONS[strand];
+                const isSelectedStrand = activeStrand === strand && whiteboardMode !== "full";
+                const isLessonStrand =
+                  activeDayLesson &&
+                  TOOL_STRAND_MAP[activeDayLesson.recommendedTool] === strand;
+                return (
+                  <button
+                    key={strand}
+                    type="button"
+                    onClick={() => handleStrandSelect(strand)}
+                    className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-display font-bold transition-colors whitespace-nowrap ${
+                      isSelectedStrand
+                        ? "bg-teal-400 text-slate-950 border-teal-300"
+                        : "bg-slate-800 text-slate-200 border-slate-700 hover:border-teal-400 hover:text-white"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{strand}</span>
+                    {isLessonStrand && (
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          isSelectedStrand ? "bg-slate-950" : "bg-amber-400"
+                        }`}
+                        title={`Active ${effectiveDay} lesson uses ${strand}`}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Digital Whiteboard Mode Toggle */}
+            <div className="flex items-center gap-1.5 p-1 bg-slate-800 border border-slate-700 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setWhiteboardMode("off")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                  whiteboardMode === "off"
+                    ? "bg-teal-400 text-slate-950"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                Visual Full
+              </button>
+              <button
+                type="button"
+                onClick={() => setWhiteboardMode("split")}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                  whiteboardMode === "split"
+                    ? "bg-teal-400 text-slate-950"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                <SplitSquareHorizontal className="w-3.5 h-3.5" />
+                Split Whiteboard
+              </button>
+              <button
+                type="button"
+                onClick={() => setWhiteboardMode("full")}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                  whiteboardMode === "full"
+                    ? "bg-teal-400 text-slate-950"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                <PenTool className="w-3.5 h-3.5" />
+                Full Whiteboard
+              </button>
+            </div>
           </div>
 
-          {/* Prominent Digital Whiteboard Toggle */}
-          <div className="flex items-center gap-1.5 p-1 bg-slate-800 border border-slate-700 rounded-xl">
-            <button
-              type="button"
-              onClick={() => setWhiteboardMode("off")}
-              className={`px-3 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
-                whiteboardMode === "off"
-                  ? "bg-teal-400 text-slate-950"
-                  : "text-slate-300 hover:text-white"
-              }`}
-            >
-              Tool Full
-            </button>
-            <button
-              type="button"
-              onClick={() => setWhiteboardMode("split")}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
-                whiteboardMode === "split"
-                  ? "bg-teal-400 text-slate-950"
-                  : "text-slate-300 hover:text-white"
-              }`}
-            >
-              <SplitSquareHorizontal className="w-3.5 h-3.5" />
-              Split Whiteboard
-            </button>
-            <button
-              type="button"
-              onClick={() => setWhiteboardMode("full")}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
-                whiteboardMode === "full"
-                  ? "bg-teal-400 text-slate-950"
-                  : "text-slate-300 hover:text-white"
-              }`}
-            >
-              <PenTool className="w-3.5 h-3.5" />
-              Full Whiteboard
-            </button>
+          {/* Sub-Tools Strip for the Selected CCEA Strand */}
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-950/60 border border-slate-800 rounded-xl px-3 py-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wide mr-1">
+                {activeStrand} Tools:
+              </span>
+              {TOOLS_BY_STRAND[activeStrand].map((toolId) => {
+                const active = activeTool === toolId && whiteboardMode !== "full";
+                return (
+                  <button
+                    key={toolId}
+                    type="button"
+                    onClick={() => {
+                      const cfg =
+                        activeDayLesson?.recommendedTool === toolId
+                          ? activeDayLesson.visualConfig
+                          : undefined;
+                      onSelectTool(toolId, cfg);
+                      if (whiteboardMode === "full") setWhiteboardMode("off");
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                      active
+                        ? "bg-white text-slate-950 shadow-xs"
+                        : "bg-slate-800/80 text-slate-200 hover:bg-slate-700 hover:text-white"
+                    }`}
+                  >
+                    {TOOL_SHORT_LABELS[toolId]}
+                  </button>
+                );
+              })}
+            </div>
+
+            {activeDayLesson && !isShowingLessonTool && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectTool(activeDayLesson.recommendedTool, activeDayLesson.visualConfig);
+                  if (whiteboardMode === "full") setWhiteboardMode("off");
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-xs font-extrabold hover:bg-amber-300 whitespace-nowrap"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Return to {effectiveDay} Lesson Visual ({TOOL_SHORT_LABELS[activeDayLesson.recommendedTool]})
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -586,20 +700,82 @@ export default function ProjectorTab({
             }
           >
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
-              <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
-                {TOOL_LABELS[activeTool]}
-              </h2>
+              <div>
+                <div className="text-[11px] font-bold text-teal-700 uppercase tracking-wide">
+                  CCEA {activeStrand} Visualiser
+                </div>
+                <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
+                  {TOOL_LABELS[activeTool]}
+                </h2>
+              </div>
               {activeGroup && activeDayLesson && (
-                <span className="px-2.5 py-1 rounded-lg bg-slate-900 text-teal-300 text-xs font-bold">
+                <span className="px-3 py-1.5 rounded-xl bg-slate-900 text-teal-300 text-xs font-bold">
                   {WEEKDAY_FULL_LABELS[effectiveDay]} · {activeDayLesson.title}
                 </span>
               )}
             </div>
 
-            {activeTool === "hundred-square" && <HundredSquareTool />}
-            {activeTool === "ten-frames" && <TenFramesTool />}
-            {activeTool === "base-10" && <Base10MatTool />}
-            {activeTool === "part-whole-number-line" && <PartWholeNumberLineTool />}
+            {/* Pre-Loaded Lesson Visual Prompt Caption */}
+            {isShowingLessonTool &&
+              (resolvedVisualConfig?.caption || activeDayLesson?.visualSummary) && (
+                <div className="mb-4 px-4 py-2.5 rounded-xl bg-teal-50 border border-teal-200 text-xs sm:text-sm text-teal-950 font-semibold flex items-center justify-between gap-2">
+                  <span>
+                    <strong className="text-teal-800">Pre-Loaded Lesson Visual:</strong>{" "}
+                    {resolvedVisualConfig?.caption ??
+                      (activeDayLesson ? formatVisualPreviewLabel(activeDayLesson) : "")}
+                  </span>
+                </div>
+              )}
+
+            {/* NUMBER STRAND */}
+            {activeTool === "hundred-square" && (
+              <HundredSquareTool config={resolvedVisualConfig} />
+            )}
+            {activeTool === "ten-frames" && (
+              <TenFramesTool config={resolvedVisualConfig} />
+            )}
+            {activeTool === "base-10" && (
+              <Base10MatTool config={resolvedVisualConfig} />
+            )}
+            {activeTool === "part-whole-number-line" && (
+              <PartWholeNumberLineTool config={resolvedVisualConfig} />
+            )}
+            {activeTool === "fraction-visual" && (
+              <FractionVisualizerTool config={resolvedVisualConfig} />
+            )}
+
+            {/* MEASURES STRAND */}
+            {activeTool === "ruler" && (
+              <InteractiveRulerTool config={resolvedVisualConfig} />
+            )}
+            {activeTool === "jug-scales" && (
+              <JugAndScalesTool config={resolvedVisualConfig} />
+            )}
+            {activeTool === "clock" && (
+              <AnalogueDigitalClockTool config={resolvedVisualConfig} />
+            )}
+            {activeTool === "uk-money" && (
+              <UkMoneyTool config={resolvedVisualConfig} />
+            )}
+
+            {/* SHAPE & SPACE STRAND */}
+            {activeTool === "shape-explorer" && (
+              <ShapeExplorerTool config={resolvedVisualConfig} />
+            )}
+            {activeTool === "symmetry-grid" && (
+              <SymmetryMirrorGridTool config={resolvedVisualConfig} />
+            )}
+            {activeTool === "angle-comparer" && (
+              <AngleComparerTool config={resolvedVisualConfig} />
+            )}
+            {activeTool === "coord-compass" && (
+              <CoordinateCompassTool config={resolvedVisualConfig} />
+            )}
+
+            {/* HANDLING DATA STRAND */}
+            {activeTool === "data-visualizer" && (
+              <InteractiveDataVisualizerTool config={resolvedVisualConfig} />
+            )}
           </div>
 
           {whiteboardMode === "split" && (

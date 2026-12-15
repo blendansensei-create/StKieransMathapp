@@ -19,10 +19,24 @@ export type NIStrand = "Number" | "Measures" | "Shape & Space" | "Handling Data"
 export type ProcessCategory = "Fluency" | "Reasoning";
 
 export type ManipulativeTool =
+  // Number
   | "hundred-square"
   | "ten-frames"
   | "base-10"
-  | "part-whole-number-line";
+  | "part-whole-number-line"
+  | "fraction-visual"
+  // Measures
+  | "ruler"
+  | "jug-scales"
+  | "clock"
+  | "uk-money"
+  // Shape & Space
+  | "shape-explorer"
+  | "symmetry-grid"
+  | "angle-comparer"
+  | "coord-compass"
+  // Handling Data
+  | "data-visualizer";
 
 export type LessonStatus = "Consolidate" | "Repeat with Scaffolding" | "Advance";
 
@@ -62,12 +76,193 @@ export const SCHEDULE_LABELS: Record<WeeklySchedule, string> = {
   "3x": "3x / week",
 };
 
+export const CCEA_STRANDS: NIStrand[] = [
+  "Number",
+  "Measures",
+  "Shape & Space",
+  "Handling Data",
+];
+
 export const TOOL_LABELS: Record<ManipulativeTool, string> = {
   "hundred-square": "100-Square Grid",
   "ten-frames": "Ten-Frames (10 / 20)",
   "base-10": "Base-10 Place Value Mat",
-  "part-whole-number-line": "Part-Whole & Number Line",
+  "part-whole-number-line": "Part-Whole / Bar Model & Number Line",
+  "fraction-visual": "Fraction Bars & Circles",
+  ruler: "Interactive Ruler (cm / mm)",
+  "jug-scales": "Measuring Jug (ml/l) & Weighing Scales (g/kg)",
+  clock: "Analogue & Digital Clock",
+  "uk-money": "UK Coins & Notes (£/p)",
+  "shape-explorer": "2D & 3D Shape Explorer",
+  "symmetry-grid": "Symmetry Mirror Grid",
+  "angle-comparer": "Angle Comparer",
+  "coord-compass": "1st-Quadrant Coordinates & Compass Turns",
+  "data-visualizer": "Interactive Data Visualizer",
 };
+
+export const TOOL_SHORT_LABELS: Record<ManipulativeTool, string> = {
+  "hundred-square": "100-Square",
+  "ten-frames": "Ten-Frames",
+  "base-10": "Base-10 Mat",
+  "part-whole-number-line": "Bar Model & Line",
+  "fraction-visual": "Fraction Bars/Circles",
+  ruler: "Ruler (cm/mm)",
+  "jug-scales": "Jug & Scales",
+  clock: "Clock (Analogue/Digital)",
+  "uk-money": "UK Money (£/p)",
+  "shape-explorer": "2D & 3D Shapes",
+  "symmetry-grid": "Symmetry Mirror",
+  "angle-comparer": "Angle Comparer",
+  "coord-compass": "Coords & Compass",
+  "data-visualizer": "Charts, Venn & Tally",
+};
+
+export const TOOL_STRAND_MAP: Record<ManipulativeTool, NIStrand> = {
+  "hundred-square": "Number",
+  "ten-frames": "Number",
+  "base-10": "Number",
+  "part-whole-number-line": "Number",
+  "fraction-visual": "Number",
+  ruler: "Measures",
+  "jug-scales": "Measures",
+  clock: "Measures",
+  "uk-money": "Measures",
+  "shape-explorer": "Shape & Space",
+  "symmetry-grid": "Shape & Space",
+  "angle-comparer": "Shape & Space",
+  "coord-compass": "Shape & Space",
+  "data-visualizer": "Handling Data",
+};
+
+export const TOOLS_BY_STRAND: Record<NIStrand, ManipulativeTool[]> = {
+  Number: [
+    "hundred-square",
+    "ten-frames",
+    "base-10",
+    "part-whole-number-line",
+    "fraction-visual",
+  ],
+  Measures: ["ruler", "jug-scales", "clock", "uk-money"],
+  "Shape & Space": [
+    "shape-explorer",
+    "symmetry-grid",
+    "angle-comparer",
+    "coord-compass",
+  ],
+  "Handling Data": ["data-visualizer"],
+};
+
+export interface LessonVisualConfig {
+  caption?: string;
+  // Number
+  hundredSquare?: {
+    highlighted?: number[];
+    skipStep?: number | null;
+    hiddenMystery?: number[];
+  };
+  tenFrames?: {
+    frameCount?: 1 | 2;
+    redCount?: number;
+    yellowCount?: number;
+  };
+  base10?: {
+    hundreds?: number;
+    tens?: number;
+    ones?: number;
+  };
+  partWhole?: {
+    viewMode?: "cherry" | "bar-model";
+    whole?: number;
+    partA?: number;
+    partB?: number;
+    startVal?: number;
+    jump1?: number;
+    jump2?: number;
+    maxRange?: 20 | 50 | 100;
+  };
+  fractions?: {
+    mode?: "bars" | "circles" | "both";
+    numeratorA?: number;
+    denominatorA?: number;
+    numeratorB?: number;
+    denominatorB?: number;
+    compareMode?: boolean;
+  };
+  // Measures
+  ruler?: {
+    objectType?: "pencil" | "crayon" | "ribbon" | "paperclip" | "leaf" | "bar";
+    lengthCm?: number;
+    startOffsetCm?: number;
+    hideReading?: boolean;
+  };
+  jugScales?: {
+    mode?: "jug" | "scales";
+    capacityMax?: 500 | 1000 | 2000;
+    value?: number;
+    step?: number;
+    hideReading?: boolean;
+  };
+  clock?: {
+    hours?: number;
+    minutes?: number;
+    stepMode?: 5 | 1;
+    showDigital?: boolean;
+    showPastTo?: boolean;
+    elapsedPrompt?: string;
+  };
+  ukMoney?: {
+    coins?: number[];
+    targetPence?: number;
+    paidPence?: number;
+    hideTotal?: boolean;
+    shopItemLabel?: string;
+  };
+  // Shape & Space
+  shapeExplorer?: {
+    dimension?: "2D" | "3D";
+    shapeId?: string;
+    showLabels?: boolean;
+    showRightAngles?: boolean;
+    showNet?: boolean;
+  };
+  symmetry?: {
+    gridSize?: 8 | 10;
+    axis?: "vertical" | "horizontal" | "diagonal";
+    challengeMode?: boolean;
+    cells?: Array<{ r: number; c: number; color: string }>;
+  };
+  angleComparer?: {
+    angleDeg?: number;
+    showRightAngleTester?: boolean;
+    hideReading?: boolean;
+  };
+  coordCompass?: {
+    mode?: "coordinates" | "compass";
+    gridMax?: 6 | 8;
+    points?: Array<{ x: number; y: number; label?: string }>;
+    connectPolygon?: boolean;
+    startFacing?: "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";
+    targetInstruction?: string;
+  };
+  // Handling Data
+  dataVisualizer?: {
+    chartType?: "bar" | "pictogram" | "venn" | "carroll" | "tally";
+    title?: string;
+    yAxisLabel?: string;
+    axisStep?: 2 | 5 | 10 | 20;
+    guideValue?: number;
+    pictogramKey?: 1 | 2 | 5 | 10;
+    pictogramSymbol?: "star" | "apple" | "book" | "leaf" | "circle";
+    categories?: Array<{ label: string; value: number; color?: string }>;
+    vennLeftLabel?: string;
+    vennRightLabel?: string;
+    carrollRowLabel?: string;
+    carrollColLabel?: string;
+    sortPreset?: "even-mult5" | "shapes-4sides-right" | "custom";
+    sortItems?: Array<{ id: string; label: string; inA: boolean; inB: boolean }>;
+  };
+}
+
 
 export const PROCESS_CHIPS = {
   Manipulatives: [
@@ -195,6 +390,8 @@ export interface LessonPlan {
   niObjective: string;
   targetStrand: NIStrand;
   recommendedTool: ManipulativeTool;
+  visualSummary?: string;
+  visualConfig?: LessonVisualConfig;
   focusReminder: string;
   warmUp: string;
   handsOnActivity: string;
