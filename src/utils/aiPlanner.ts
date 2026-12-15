@@ -11,6 +11,9 @@ import {
   SCHEDULE_DAYS,
   SCHEDULE_LABELS,
   SessionLogEntry,
+  SpiralQuestion,
+  SpiralQuestionBank,
+  SpiralQuestionSection,
   SupportGroup,
   WEEKDAY_FULL_LABELS,
   Weekday,
@@ -540,6 +543,207 @@ ${JSON.stringify(dossier, null, 2)}`;
     currentStrength: parsed.currentStrength?.trim() || "Engages well with concrete tools.",
     keyStickingPoint: parsed.keyStickingPoint?.trim() || "Consolidating core fluency.",
     nextSessionFocus: parsed.nextSessionFocus?.trim() || "Scaffold concrete-to-abstract bridge.",
+    updatedAt: new Date().toISOString(),
+    generatedByAI: true,
+  };
+}
+
+export interface RequestLessonQuestionBankArgs {
+  apiKey?: string;
+  group: SupportGroup;
+  day: Weekday;
+  lesson: LessonPlan;
+  assessments: PTMAssessmentRecord[];
+  sessionLogs: SessionLogEntry[];
+  existingBank?: SpiralQuestionBank | null;
+  appendMode?: boolean;
+}
+
+export async function requestLessonQuestionBankAI({
+  apiKey,
+  group,
+  day,
+  lesson,
+  assessments,
+  sessionLogs,
+  existingBank,
+  appendMode = false,
+}: RequestLessonQuestionBankArgs): Promise<SpiralQuestionBank> {
+  const key = resolveApiKey(apiKey);
+  const ai = new GoogleGenAI({ apiKey: key });
+
+  const priorLogsContext = sessionLogs
+    .filter((l) => l.groupId === group.id)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 6)
+    .map((l) => ({
+      date: l.date,
+      day: l.sessionDay ?? null,
+      lessonTitle: l.lessonTitle,
+      notes: l.pupilLogs
+        .map((pl) => pl.note)
+        .filter((n) => n && n.trim().length > 0)
+        .slice(0, 3),
+    }));
+
+  const earlierWeekTopics = SCHEDULE_DAYS[group.schedule]
+    .filter((d) => d !== day)
+    .map((d) => {
+      const l = group.weeklyLessons?.[d];
+      return l ? `${d}: ${l.title} (${l.targetStrand})` : null;
+    })
+    .filter(Boolean);
+
+  const yearSummary = Array.from(
+    new Set(
+      group.pupils.map(
+        (p) => `${p.yearGroup} (${YEAR_GROUP_META[p.yearGroup].ptmLevel})`
+      )
+    )
+  ).join(", ");
+
+  const weakStrandsSummary = Array.from(
+    new Set(
+      group.pupils.flatMap((p) => p.glPtmBaseline?.weakStrands ?? [])
+    )
+  );
+
+  const recentMissedTopics = assessments
+    .filter((a) => group.pupils.some((p) => p.id === a.pupilId))
+    .slice(-4)
+    .flatMap((a) => a.missedTopics ?? [])
+    .slice(0, 6);
+
+  const existingPrompts = existingBank
+    ? [
+        ...existingBank.warmupRetrieval,
+        ...existingBank.coreFocus,
+        ...existingBank.stretchReasoning,
+      ].map((q) => q.prompt)
+    : [];
+
+  const countsInstruction = appendMode
+    ? `Generate FRESH ADDITIONAL questions to append (DO NOT repeat or closely paraphrase any prompt in existingPrompts):
+- warmupRetrieval: exactly 4 fresh prior-topic retrieval questions
+- coreFocus: exactly 4 fresh core lesson focus questions
+- stretchReasoning: exactly 3 fresh stretch & reasoning word/application problems`
+    : `Generate a complete 23-question spiral practice bank:
+- warmupRetrieval: exactly 9 questions drawing on previously covered topics from priorTeacherLogs, earlierWeekTopics, and weakStrandsSummary to build long-term retention
+- coreFocus: exactly 9 questions directly practising today's exact lesson objective and hands-on focus
+- stretchReasoning: exactly 5 rich word, reasoning, or "spot the mistake" application problems`;
+
+  const prompt = `You are a Northern Ireland primary school numeracy specialist at St Kieran's Primary School creating classroom whiteboard/projector practice questions aligned with the CCEA Northern Ireland Curriculum (${yearSummary}).
+
+${countsInstruction}
+
+STRICT RULES:
+- Use British English spelling and Northern Ireland / UK units ONLY: pounds and pence (£ / p), cm, m, g, kg, ml, l, analogue/digital clocks, Primary 2–7 context.
+- Every question must have a crisp, clear classroom-ready "prompt" (readable on a whiteboard/projector), an accurate concise "answer", and a short 2–4 word "topicTag" (e.g., "Prior: Bonds to 10", "Core: Bridging 10", "UK Coins £/p").
+- Double-check all arithmetic so every single answer is 100% mathematically correct.
+
+LESSON & GROUP CONTEXT:
+${JSON.stringify(
+  {
+    groupName: group.name,
+    yearGroups: yearSummary,
+    scheduledDay: `${day} (${WEEKDAY_FULL_LABELS[day]})`,
+    currentNumeracyFocus: group.currentFocus,
+    lessonTitle: lesson.title,
+    targetStrand: lesson.targetStrand,
+    niObjective: lesson.niObjective,
+    warmUpPlan: lesson.warmUp,
+    handsOnPlan: lesson.handsOnActivity,
+    priorityWeakStrands: weakStrandsSummary,
+    recentCheckInMissedTopics: recentMissedTopics,
+    earlierWeekTopics,
+    priorTeacherLogs: priorLogsContext,
+    existingPromptsToAvoid: appendMode ? existingPrompts.slice(-30) : [],
+  },
+  null,
+  2
+)}`;
+
+  const itemSchema = {
+    type: Type.OBJECT,
+    properties: {
+      prompt: { type: Type.STRING },
+      answer: { type: Type.STRING },
+      topicTag: { type: Type.STRING },
+    },
+    required: ["prompt", "answer", "topicTag"],
+  };
+
+  const response = await ai.models.generateContent({
+    model: GEMINI_MODEL,
+    contents: prompt,
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          warmupRetrieval: { type: Type.ARRAY, items: itemSchema },
+          coreFocus: { type: Type.ARRAY, items: itemSchema },
+          stretchReasoning: { type: Type.ARRAY, items: itemSchema },
+        },
+        required: ["warmupRetrieval", "coreFocus", "stretchReasoning"],
+      },
+    },
+  });
+
+  const rawText = response.text?.trim();
+  if (!rawText) {
+    throw new Error("Gemini returned an empty question bank response.");
+  }
+
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(rawText) as Record<string, unknown>;
+  } catch {
+    throw new Error("Could not parse Gemini JSON response for the spiral question bank.");
+  }
+
+  const stamp = Date.now();
+  const normalizeList = (
+    raw: unknown,
+    section: SpiralQuestionSection
+  ): SpiralQuestion[] => {
+    if (!Array.isArray(raw)) return [];
+    const out: SpiralQuestion[] = [];
+    raw.forEach((item, idx) => {
+      const rec = item as Record<string, unknown>;
+      const qPrompt = typeof rec?.prompt === "string" ? rec.prompt.trim() : "";
+      const qAnswer = typeof rec?.answer === "string" ? rec.answer.trim() : "";
+      const qTag = typeof rec?.topicTag === "string" ? rec.topicTag.trim() : "";
+      if (!qPrompt) return;
+      out.push({
+        id: `aiq-${day}-${section}-${stamp}-${idx}`,
+        prompt: qPrompt,
+        answer: qAnswer || "Discuss working on board",
+        ...(qTag ? { topicTag: qTag } : {}),
+        section,
+      });
+    });
+    return out;
+  };
+
+  const newWarmup = normalizeList(parsed.warmupRetrieval, "warmupRetrieval");
+  const newCore = normalizeList(parsed.coreFocus, "coreFocus");
+  const newStretch = normalizeList(parsed.stretchReasoning, "stretchReasoning");
+
+  if (appendMode && existingBank) {
+    return {
+      warmupRetrieval: [...existingBank.warmupRetrieval, ...newWarmup],
+      coreFocus: [...existingBank.coreFocus, ...newCore],
+      stretchReasoning: [...existingBank.stretchReasoning, ...newStretch],
+      updatedAt: new Date().toISOString(),
+      generatedByAI: true,
+    };
+  }
+
+  return {
+    warmupRetrieval: newWarmup,
+    coreFocus: newCore,
+    stretchReasoning: newStretch,
     updatedAt: new Date().toISOString(),
     generatedByAI: true,
   };

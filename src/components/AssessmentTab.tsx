@@ -29,6 +29,7 @@ import {
   getRagColour,
   getRagStatus,
 } from "../utils/analytics";
+import { TAB_THEMES } from "../utils/tabThemes";
 import QuestionVisualAid from "./QuestionVisualAid";
 
 interface AssessmentTabProps {
@@ -268,18 +269,18 @@ export default function AssessmentTab({
 
     return (
       <div className="max-w-3xl mx-auto">
-        <div className="bg-[#FFFDF7] border-2 border-slate-200 rounded-3xl p-6 sm:p-10 space-y-7">
+        <div className="bg-[#FFFDF7] border-2 border-amber-300 rounded-3xl p-6 sm:p-10 space-y-7 shadow-sm">
           {/* Calm Kid-Friendly Header */}
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-teal-700 text-white font-display font-bold flex items-center justify-center text-lg">
+              <div className="w-10 h-10 rounded-full bg-amber-600 text-white font-display font-bold flex items-center justify-center text-lg">
                 {activePupil.name.charAt(0)}
               </div>
               <div>
                 <div className="font-display font-bold text-slate-900 text-lg leading-tight">
                   {activePupil.name}
                 </div>
-                <div className="text-xs font-medium text-slate-500">
+                <div className="text-xs font-medium text-amber-800">
                   Question {qNumber} of {TOTAL_QUESTIONS}
                 </div>
               </div>
@@ -288,7 +289,7 @@ export default function AssessmentTab({
             <button
               type="button"
               onClick={() => setMode("setup")}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 bg-white text-xs font-semibold text-amber-950 hover:bg-amber-50"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Teacher Exit
@@ -296,10 +297,10 @@ export default function AssessmentTab({
           </div>
 
           {/* Progress Bar */}
-          <div className="w-full h-3.5 bg-slate-200 rounded-full overflow-hidden">
+          <div className="w-full h-3.5 bg-amber-100 rounded-full overflow-hidden">
             <div
               style={{ width: `${Math.max(8, progressPct)}%` }}
-              className="h-full bg-teal-600 rounded-full transition-all duration-300"
+              className="h-full bg-amber-600 rounded-full transition-all duration-300"
             />
           </div>
 
@@ -326,8 +327,8 @@ export default function AssessmentTab({
                   onClick={() => handleAnswerTap(idx)}
                   className={`min-h-[72px] px-6 py-4 rounded-2xl border-2 font-display text-xl sm:text-2xl font-bold transition-all active:scale-[0.98] ${
                     isTapped
-                      ? "bg-teal-700 text-white border-teal-800 scale-[0.99]"
-                      : "bg-white text-slate-900 border-slate-300 hover:border-teal-600 hover:bg-teal-50/40"
+                      ? "bg-amber-600 text-white border-amber-700 scale-[0.99]"
+                      : "bg-white text-slate-900 border-amber-200 hover:border-amber-600 hover:bg-amber-50/70"
                   }`}
                 >
                   {opt}
@@ -347,7 +348,7 @@ export default function AssessmentTab({
     return (
       <div className="max-w-3xl mx-auto space-y-6">
         {/* Kid-Friendly Celebration Card */}
-        <div className="bg-[#FFFDF7] border-2 border-teal-200 rounded-3xl p-8 sm:p-10 text-center space-y-4">
+        <div className="bg-[#FFFDF7] border-2 border-amber-300 rounded-3xl p-8 sm:p-10 text-center space-y-4">
           <div className="w-20 h-20 mx-auto rounded-full bg-amber-100 border-4 border-amber-400 flex items-center justify-center">
             <Star className="w-10 h-10 text-amber-500 fill-amber-400" />
           </div>
@@ -360,11 +361,11 @@ export default function AssessmentTab({
         </div>
 
         {/* AI Update Status */}
-        <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="bg-white border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 text-sm">
             {aiStatus.loading ? (
               <>
-                <Loader2 className="w-5 h-5 text-teal-700 animate-spin shrink-0" />
+                <Loader2 className="w-5 h-5 text-amber-600 animate-spin shrink-0" />
                 <span className="font-medium text-slate-700">
                   Sending {activePupil.name}&apos;s error patterns to Gemini to adapt {activeGroup.name}&apos;s remaining weekly lessons...
                 </span>
@@ -393,7 +394,7 @@ export default function AssessmentTab({
             <button
               type="button"
               onClick={() => onNavigateToPlanner(activeGroup.id, aiStatus.updatedDays?.[0])}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 whitespace-nowrap shrink-0"
             >
               View Adapted Plan
               <ArrowRight className="w-3.5 h-3.5" />
@@ -498,20 +499,23 @@ export default function AssessmentTab({
   // =========================================================================
   // TEACHER CHECK-IN LAUNCHER VIEW
   // =========================================================================
+  const theme = TAB_THEMES.assessment;
+
   return (
     <div className="space-y-8">
-      <div>
-        <p className="text-xs font-medium text-teal-700 mb-1">
+      {/* Warm Amber / Ochre Workspace Header Banner */}
+      <div className={`rounded-2xl p-5 sm:p-6 ${theme.bannerClasses}`}>
+        <p className={`text-xs font-semibold mb-1 ${theme.bannerKicker}`}>
           GL Assessment PTM 6–11 Structure · Baseline &amp; Monthly Progress Check-Ins Only
         </p>
-        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+        <h1 className={`text-2xl sm:text-3xl font-bold tracking-tight ${theme.bannerTitle}`}>
           PTM-Style Adaptive Assessment
         </h1>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Launcher Config */}
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-6">
+        <div className="lg:col-span-7 bg-white border border-amber-200/80 rounded-xl p-6 space-y-6">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
               Launch a Pupil Check-In (12 Visual Questions)
@@ -537,8 +541,8 @@ export default function AssessmentTab({
                   }}
                   className={`px-3.5 py-2.5 rounded-lg border text-sm font-semibold transition-colors ${
                     activeGroup.id === g.id
-                      ? "bg-teal-700 text-white border-teal-700"
-                      : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                      ? "bg-amber-600 text-white border-amber-600"
+                      : "bg-white text-slate-700 border-slate-300 hover:bg-amber-50 hover:border-amber-300"
                   }`}
                 >
                   {g.name}
@@ -562,8 +566,8 @@ export default function AssessmentTab({
                     onClick={() => setSelectedPupilId(p.id)}
                     className={`p-3 rounded-xl border text-left transition-colors ${
                       selected
-                        ? "bg-teal-50 border-teal-600 text-teal-950"
-                        : "bg-white border-slate-200 text-slate-800 hover:bg-slate-50"
+                        ? "bg-amber-50 border-amber-600 text-amber-950"
+                        : "bg-white border-slate-200 text-slate-800 hover:bg-amber-50/50"
                     }`}
                   >
                     <div className="font-bold text-sm">{p.name}</div>
@@ -590,8 +594,8 @@ export default function AssessmentTab({
                   onClick={() => setCheckInType(type)}
                   className={`p-3.5 rounded-xl border text-left transition-colors ${
                     checkInType === type
-                      ? "bg-slate-900 text-white border-slate-900"
-                      : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                      ? "bg-amber-800 text-white border-amber-800"
+                      : "bg-white text-slate-700 border-slate-300 hover:bg-amber-50"
                   }`}
                 >
                   <div className="font-bold text-sm">
@@ -599,7 +603,7 @@ export default function AssessmentTab({
                   </div>
                   <div
                     className={`text-xs mt-0.5 ${
-                      checkInType === type ? "text-slate-300" : "text-slate-500"
+                      checkInType === type ? "text-amber-100" : "text-slate-500"
                     }`}
                   >
                     {type === "Baseline"
@@ -615,7 +619,7 @@ export default function AssessmentTab({
             type="button"
             disabled={!activePupil}
             onClick={startCheckIn}
-            className="w-full inline-flex items-center justify-center gap-2.5 py-4 px-6 rounded-xl bg-teal-700 text-white font-display font-bold text-lg hover:bg-teal-800 disabled:opacity-50 transition-colors"
+            className="w-full inline-flex items-center justify-center gap-2.5 py-4 px-6 rounded-xl bg-amber-600 text-white font-display font-bold text-lg hover:bg-amber-700 disabled:opacity-50 transition-colors"
           >
             <Play className="w-5 h-5 fill-current" />
             Launch {checkInType} Check-In for {activePupil?.name ?? "Pupil"}
@@ -623,24 +627,24 @@ export default function AssessmentTab({
         </div>
 
         {/* Right: Selected Pupil Check-In History */}
-        <aside className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+        <aside className="lg:col-span-5 bg-white border border-amber-200/80 rounded-xl p-6 space-y-5">
           <div className="flex items-center gap-2.5">
-            <ClipboardCheck className="w-5 h-5 text-teal-700" />
+            <ClipboardCheck className="w-5 h-5 text-amber-700" />
             <h2 className="text-lg font-bold text-slate-900">
               {activePupil ? `${activePupil.name} — Recorded Check-Ins` : "Check-In History"}
             </h2>
           </div>
 
           {activePupil && (
-            <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
+            <div className="p-3.5 rounded-lg bg-amber-50/60 border border-amber-200 text-xs text-slate-700 space-y-1">
               <div>
-                <span className="font-semibold text-slate-800">Starting Calibration: </span>
+                <span className="font-semibold text-amber-950">Starting Calibration: </span>
                 {YEAR_GROUP_META[activePupil.yearGroup].label} (
                 {YEAR_GROUP_META[activePupil.yearGroup].ptmLevel} ·{" "}
                 {YEAR_GROUP_META[activePupil.yearGroup].keyStage})
               </div>
               <div>
-                <span className="font-semibold text-slate-800">Coverage: </span>
+                <span className="font-semibold text-amber-950">Coverage: </span>
                 Number (UK £/p), Measures (cm/m/g/kg/ml/l/Time), Shape &amp; Space, Handling Data
               </div>
             </div>
@@ -666,7 +670,7 @@ export default function AssessmentTab({
                           {formatUKDate(rec.date)}
                         </span>
                       </div>
-                      <div className="inline-flex items-center gap-1.5 font-mono font-bold text-sm text-teal-800 tabular-nums">
+                      <div className="inline-flex items-center gap-1.5 font-mono font-bold text-sm text-amber-800 tabular-nums">
                         <Award className="w-4 h-4" />
                         {rec.scaledScore}
                       </div>

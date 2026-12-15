@@ -6,7 +6,10 @@ import {
   ClipboardCheck,
   ClipboardEdit,
   Download,
+  FileCheck2,
   FileText,
+  HardDrive,
+  Info,
   KeyRound,
   MonitorPlay,
   RotateCcw,
@@ -26,8 +29,10 @@ import { EMPTY_HUB_STATE, createDemoHubState } from "./data/demoData";
 import {
   GLPtmBaseline,
   HubState,
+  LessonPlan,
   ManipulativeTool,
   PTMAssessmentRecord,
+  ProjectedQuestionSet,
   SCHEDULE_DAYS,
   SessionLogEntry,
   SupportGroup,
@@ -38,23 +43,32 @@ import {
 import {
   GEMINI_MODEL,
   getSavedGeminiKey,
+  requestLessonQuestionBankAI,
   requestPupilSnapshotAI,
   requestWeeklyLessonsAI,
   saveGeminiKey,
 } from "./utils/aiPlanner";
 import {
+  buildStarterQuestionBank,
   buildStarterWeeklyLessons,
   computePupilAnalytics,
   getDefaultScheduledDay,
   getLessonForDay,
   getRemainingScheduledDays,
 } from "./utils/analytics";
+import {
+  AutoBackupFileHandle,
+  pickAutoBackupFile,
+  writeAutoBackupFile,
+} from "./utils/fileBackup";
+import { TAB_THEMES } from "./utils/tabThemes";
 
 const STORAGE_KEY = "ni_numeracy_hub_v1";
 
 function migrateHubState(parsed: HubState): HubState {
   const demo = createDemoHubState();
   const demoGroupMap = new Map(demo.groups.map((g) => [g.id, g]));
+  const logs = Array.isArray(parsed.sessionLogs) ? parsed.sessionLogs : [];
 
   const schoolName =
     !parsed.schoolName ||
@@ -66,6 +80,7 @@ function migrateHubState(parsed: HubState): HubState {
   const migratedGroups: SupportGroup[] = parsed.groups.map((group) => {
     const demoGroup = demoGroupMap.get(group.id);
     const schedDays = SCHEDULE_DAYS[group.schedule] ?? SCHEDULE_DAYS["4x"];
+    const groupLogs = logs.filter((l) => l.groupId === group.id);
 
     const migratedPupils = group.pupils.map((pupil) => {
       const demoPupil = demoGroup?.pupils.find((dp) => dp.id === pupil.id);
@@ -79,7 +94,7 @@ function migrateHubState(parsed: HubState): HubState {
     const existingWeekly = group.weeklyLessons ?? {};
     const hasAllScheduledDays = schedDays.every((d) => Boolean(existingWeekly[d]));
 
-    let weeklyLessons = existingWeekly;
+    let weeklyLessons: Partial<Record<Weekday, LessonPlan>> = existingWeekly;
     if (!hasAllScheduledDays) {
       const fallback = demoGroup?.weeklyLessons
         ? demoGroup.weeklyLessons
@@ -95,12 +110,33 @@ function migrateHubState(parsed: HubState): HubState {
       weeklyLessons = { ...fallback, ...existingWeekly };
     }
 
-    const firstLesson = weeklyLessons[schedDays[0]] ?? group.nextLesson;
+    // Gently hydrate missing spiral question banks on scheduled days without overwriting saved ones
+    const hydratedWeekly: Partial<Record<Weekday, LessonPlan>> = { ...weeklyLessons };
+    schedDays.forEach((day, idx) => {
+      const lesson = hydratedWeekly[day];
+      if (lesson && !lesson.questionBank) {
+        hydratedWeekly[day] = {
+          ...lesson,
+          questionBank: buildStarterQuestionBank(
+            {
+              name: group.name,
+              currentFocus: group.currentFocus,
+              pupils: migratedPupils,
+            },
+            lesson,
+            groupLogs,
+            idx
+          ),
+        };
+      }
+    });
+
+    const firstLesson = hydratedWeekly[schedDays[0]] ?? group.nextLesson;
 
     return {
       ...group,
       pupils: migratedPupils,
-      weeklyLessons,
+      weeklyLessons: hydratedWeekly,
       nextLesson: firstLesson,
     };
   });
@@ -124,7 +160,7 @@ function loadInitialState(): HubState {
   } catch {
     // Fall back to demo data if localStorage is corrupt
   }
-  return createDemoHubState();
+  return migrateHubState(createDemoHubState());
 }
 
 const NAV_TABS: Array<{
@@ -156,6 +192,8 @@ export default function App() {
     const day = getDefaultScheduledDay(firstGroup.schedule);
     return getLessonForDay(firstGroup, day).recommendedTool;
   });
+  const [projectedQuestions, setProjectedQuestions] =
+    useState<ProjectedQuestionSet | null>(null);
 
   // Gemini API key modal state
   const [geminiKey, setGeminiKey] = useState<string>(getSavedGeminiKey);
@@ -164,10 +202,20 @@ export default function App() {
 
   // AI loading & error state
   const [aiUpdatingGroupId, setAiUpdatingGroupId] = useState<string | null>(null);
+  const [generatingQuestionsKey, setGeneratingQuestionsKey] = useState<string | null>(
+    null
+  );
   const [refreshingSnapshotPupilId, setRefreshingSnapshotPupilId] = useState<string | null>(
     null
   );
   const [aiError, setAiError] = useState<string | null>(null);
+
+  // Auto-Backup Linked File + Unsaved Warning state
+  const [linkedBackupHandle, setLinkedBackupHandle] =
+    useState<AutoBackupFileHandle | null>(null);
+  const [lastAutoBackupTime, setLastAutoBackupTime] = useState<string | null>(null);
+  const [backupFallbackNotice, setBackupFallbackNotice] = useState<string | null>(null);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
 
   // Toast notifications & confirmations
   const [toast, setToast] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -181,21 +229,69 @@ export default function App() {
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const isInitialMountRef = useRef(true);
+  const skipDirtyOnceRef = useRef(false);
 
-  // Auto-save every change to localStorage
+  // Auto-save every change to localStorage + track unsaved state + auto-write linked backup file
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(hubState));
     } catch {
       // Ignore storage quota errors cleanly
     }
-  }, [hubState]);
+
+    if (isInitialMountRef.current) {
+      isInitialMountRef.current = false;
+      return;
+    }
+
+    if (skipDirtyOnceRef.current) {
+      skipDirtyOnceRef.current = false;
+      return;
+    }
+
+    if (linkedBackupHandle) {
+      const handle = linkedBackupHandle;
+      const timer = window.setTimeout(async () => {
+        try {
+          await writeAutoBackupFile(handle, hubState);
+          setLastAutoBackupTime(
+            new Date().toLocaleTimeString("en-GB", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          );
+          setHasUnsavedChanges(false);
+        } catch {
+          setLinkedBackupHandle(null);
+          setHasUnsavedChanges(true);
+          setBackupFallbackNotice(
+            "Could not auto-write to the linked backup file (drive disconnected or permission expired). Re-link or use Export Backup (JSON)."
+          );
+        }
+      }, 350);
+      return () => window.clearTimeout(timer);
+    } else {
+      setHasUnsavedChanges(true);
+    }
+  }, [hubState, linkedBackupHandle]);
+
+  // Trigger standard beforeunload warning when unlinked and unsaved changes exist
+  useEffect(() => {
+    if (linkedBackupHandle || !hasUnsavedChanges) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [linkedBackupHandle, hasUnsavedChanges]);
 
   function showToast(kind: "ok" | "error", text: string) {
     setToast({ kind, text });
     window.setTimeout(() => {
       setToast((prev) => (prev?.text === text ? null : prev));
-    }, 5000);
+    }, 5500);
   }
 
   function openGeminiKeyModal() {
@@ -218,6 +314,43 @@ export default function App() {
     );
   }
 
+  // Link Auto-Backup File via File System Access API
+  async function handleLinkAutoBackup() {
+    setBackupFallbackNotice(null);
+    const result = await pickAutoBackupFile();
+    if (result.status === "cancelled") return;
+    if (result.status === "blocked") {
+      setBackupFallbackNotice(result.reason);
+      return;
+    }
+
+    try {
+      await writeAutoBackupFile(result.handle, hubState);
+      setLinkedBackupHandle(result.handle);
+      setHasUnsavedChanges(false);
+      setLastAutoBackupTime(
+        new Date().toLocaleTimeString("en-GB", {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      );
+      showToast(
+        "ok",
+        `Auto-Backup Linked to ${result.handle.name}. All future changes will save directly to this file.`
+      );
+    } catch {
+      setBackupFallbackNotice(
+        "Browser blocked writing to the chosen file. Manual Export / Import Backup (JSON) remains available."
+      );
+    }
+  }
+
+  function handleUnlinkAutoBackup() {
+    setLinkedBackupHandle(null);
+    setLastAutoBackupTime(null);
+    showToast("ok", "Auto-backup file unlinked. Use Export Backup (JSON) to save manually.");
+  }
+
   // Export Backup (JSON)
   function handleExportBackup() {
     const dateStamp = new Date().toISOString().slice(0, 10);
@@ -232,6 +365,7 @@ export default function App() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    setHasUnsavedChanges(false);
     showToast("ok", `Backup exported as st-kierans-numeracy-hub-backup-${dateStamp}.json`);
   }
 
@@ -252,7 +386,9 @@ export default function App() {
           throw new Error("Invalid NI Numeracy Hub backup file format.");
         }
         const migrated = migrateHubState(rawParsed);
+        skipDirtyOnceRef.current = true;
         setHubState(migrated);
+        setHasUnsavedChanges(false);
         const firstGroup = migrated.groups[0] ?? null;
         setSelectedGroupId(firstGroup?.id ?? null);
         if (firstGroup) {
@@ -278,12 +414,13 @@ export default function App() {
   function handleClearDemoData() {
     setHubState(EMPTY_HUB_STATE);
     setSelectedGroupId(null);
+    setProjectedQuestions(null);
     setShowClearConfirm(false);
     showToast("ok", "Demo data cleared. You now have a clean workspace.");
   }
 
   function handleRestoreDemoData() {
-    const demo = createDemoHubState();
+    const demo = migrateHubState(createDemoHubState());
     setHubState(demo);
     const first = demo.groups[0];
     setSelectedGroupId(first?.id ?? null);
@@ -295,10 +432,62 @@ export default function App() {
     showToast("ok", "St Kieran's Primary School sample P3, P4 & P5 groups loaded.");
   }
 
+  // Helper to attach fresh 20–25 spiral question banks to every newly generated session
+  async function attachSpiralBanksToLessons(
+    group: SupportGroup,
+    generatedLessons: Partial<Record<Weekday, LessonPlan>>,
+    assessments: PTMAssessmentRecord[],
+    sessionLogs: SessionLogEntry[]
+  ): Promise<Partial<Record<Weekday, LessonPlan>>> {
+    const entries = Object.entries(generatedLessons) as Array<[Weekday, LessonPlan]>;
+    if (entries.length === 0) return generatedLessons;
+
+    const groupWithNewLessons: SupportGroup = {
+      ...group,
+      weeklyLessons: {
+        ...group.weeklyLessons,
+        ...generatedLessons,
+      },
+    };
+    const groupLogs = sessionLogs.filter((l) => l.groupId === group.id);
+
+    const bankResults = await Promise.allSettled(
+      entries.map(([day, lesson]) =>
+        requestLessonQuestionBankAI({
+          apiKey: geminiKey,
+          group: groupWithNewLessons,
+          day,
+          lesson,
+          assessments,
+          sessionLogs,
+          appendMode: false,
+        })
+      )
+    );
+
+    const enriched: Partial<Record<Weekday, LessonPlan>> = {};
+    entries.forEach(([day, lesson], idx) => {
+      const outcome = bankResults[idx];
+      if (outcome.status === "fulfilled") {
+        enriched[day] = {
+          ...lesson,
+          questionBank: outcome.value,
+        };
+      } else {
+        enriched[day] = {
+          ...lesson,
+          questionBank: buildStarterQuestionBank(group, lesson, groupLogs, idx),
+        };
+      }
+    });
+
+    return enriched;
+  }
+
   // Helper to merge regenerated weekly lessons into a group cleanly
   function mergeWeeklyLessonsIntoState(
     groupId: string,
-    newLessons: Partial<Record<Weekday, SupportGroup["nextLesson"]>>,
+    newLessons: Partial<Record<Weekday, LessonPlan>>,
     focusDay?: Weekday
   ) {
     setHubState((prev) => ({
@@ -324,7 +513,7 @@ export default function App() {
     }));
   }
 
-  // Generate / Refresh full week's progressive lessons for a group
+  // Generate / Refresh full week's progressive lessons + 20–25 spiral question banks
   async function handleGenerateWeekWithAI(
     groupId: string,
     overrideGroup?: SupportGroup,
@@ -354,15 +543,22 @@ export default function App() {
         triggerSource,
       });
 
+      const withSpiralBanks = await attachSpiralBanksToLessons(
+        group,
+        generated,
+        hubState.assessments,
+        hubState.sessionLogs
+      );
+
       const firstDay = targetDays[0];
-      mergeWeeklyLessonsIntoState(group.id, generated, firstDay);
+      mergeWeeklyLessonsIntoState(group.id, withSpiralBanks, firstDay);
       setSelectedDay(firstDay);
-      if (generated[firstDay]) {
-        setProjectorTool(generated[firstDay]!.recommendedTool);
+      if (withSpiralBanks[firstDay]) {
+        setProjectorTool(withSpiralBanks[firstDay]!.recommendedTool);
       }
       showToast(
         "ok",
-        `Generated ${targetDays.length} progressive, pupil-differentiated lessons for ${group.name} (${targetDays.join(", ")}).`
+        `Generated ${targetDays.length} progressive lessons & spiral question banks for ${group.name} (${targetDays.join(", ")}).`
       );
     } catch (err) {
       setAiError(
@@ -373,7 +569,66 @@ export default function App() {
     }
   }
 
-  // Group CRUD (auto-generates full week's lessons on new group creation if Gemini key is configured)
+  // Append more fresh spiral questions to a specific day's lesson bank
+  async function handleGenerateMoreQuestions(groupId: string, day: Weekday) {
+    const group = hubState.groups.find((g) => g.id === groupId);
+    if (!group) return;
+    const lesson = getLessonForDay(group, day);
+    const key = `${groupId}:${day}`;
+    setGeneratingQuestionsKey(key);
+    setAiError(null);
+
+    try {
+      const existingBank =
+        lesson.questionBank ??
+        buildStarterQuestionBank(
+          group,
+          lesson,
+          hubState.sessionLogs.filter((l) => l.groupId === group.id),
+          SCHEDULE_DAYS[group.schedule].indexOf(day)
+        );
+
+      const updatedBank = await requestLessonQuestionBankAI({
+        apiKey: geminiKey,
+        group,
+        day,
+        lesson,
+        assessments: hubState.assessments,
+        sessionLogs: hubState.sessionLogs,
+        existingBank,
+        appendMode: true,
+      });
+
+      mergeWeeklyLessonsIntoState(
+        groupId,
+        {
+          [day]: {
+            ...lesson,
+            questionBank: updatedBank,
+          },
+        },
+        day
+      );
+
+      const total =
+        updatedBank.warmupRetrieval.length +
+        updatedBank.coreFocus.length +
+        updatedBank.stretchReasoning.length;
+      showToast(
+        "ok",
+        `Added fresh questions to ${WEEKDAY_FULL_LABELS[day]}'s Spiral Question Bank (${total} total).`
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Could not generate additional questions.";
+      setAiError(message);
+      showToast("error", message);
+    } finally {
+      setGeneratingQuestionsKey(null);
+    }
+  }
+
+  // Group CRUD (auto-generates full week's lessons + spiral banks on new group creation if Gemini key is configured)
   function handleSaveGroup(group: SupportGroup, isNew: boolean) {
     setHubState((prev) => ({
       ...prev,
@@ -390,13 +645,13 @@ export default function App() {
       if (geminiKey.trim()) {
         showToast(
           "ok",
-          `Created "${group.name}". Generating ${SCHEDULE_DAYS[group.schedule].length} progressive lessons with Gemini...`
+          `Created "${group.name}". Generating ${SCHEDULE_DAYS[group.schedule].length} lessons & spiral question banks with Gemini...`
         );
         void handleGenerateWeekWithAI(group.id, group, "New Group Creation");
       } else {
         showToast(
           "ok",
-          `Created "${group.name}" with starter weekly lessons. Add your Gemini API key to personalise them with AI.`
+          `Created "${group.name}" with starter weekly lessons & spiral banks. Add your Gemini API key to personalise them with AI.`
         );
       }
     } else {
@@ -416,7 +671,7 @@ export default function App() {
     showToast("ok", "Support group deleted.");
   }
 
-  // Post-Lesson Teacher Log Submission -> Auto-Regenerate Remaining Upcoming Weekly Lessons
+  // Post-Lesson Teacher Log Submission -> Auto-Regenerate Remaining Upcoming Weekly Lessons + Spiral Banks
   async function handleSubmitSessionLog(
     entry: SessionLogEntry
   ): Promise<{ aiUpdated: boolean; updatedDays?: Weekday[]; aiError?: string }> {
@@ -448,11 +703,18 @@ export default function App() {
         triggerSource: "Post-Lesson Teacher Log",
       });
 
+      const withSpiralBanks = await attachSpiralBanksToLessons(
+        group,
+        regenerated,
+        hubState.assessments,
+        nextLogs
+      );
+
       const nextFocusDay = targetDays[0];
-      mergeWeeklyLessonsIntoState(group.id, regenerated, nextFocusDay);
+      mergeWeeklyLessonsIntoState(group.id, withSpiralBanks, nextFocusDay);
       setSelectedDay(nextFocusDay);
-      if (regenerated[nextFocusDay]) {
-        setProjectorTool(regenerated[nextFocusDay]!.recommendedTool);
+      if (withSpiralBanks[nextFocusDay]) {
+        setProjectorTool(withSpiralBanks[nextFocusDay]!.recommendedTool);
       }
       return { aiUpdated: true, updatedDays: targetDays };
     } catch (err) {
@@ -465,7 +727,7 @@ export default function App() {
     }
   }
 
-  // PTM-Style Adaptive Assessment Completion -> Auto-Regenerate Remaining Upcoming Weekly Lessons
+  // PTM-Style Adaptive Assessment Completion -> Auto-Regenerate Remaining Upcoming Weekly Lessons + Spiral Banks
   async function handleCompleteAssessment(
     record: PTMAssessmentRecord,
     groupId: string
@@ -500,11 +762,18 @@ export default function App() {
         triggerSource: "PTM-Style Adaptive Check-in",
       });
 
+      const withSpiralBanks = await attachSpiralBanksToLessons(
+        group,
+        regenerated,
+        nextAssessments,
+        hubState.sessionLogs
+      );
+
       const nextFocusDay = targetDays[0];
-      mergeWeeklyLessonsIntoState(groupId, regenerated, nextFocusDay);
+      mergeWeeklyLessonsIntoState(groupId, withSpiralBanks, nextFocusDay);
       setSelectedDay(nextFocusDay);
-      if (regenerated[nextFocusDay]) {
-        setProjectorTool(regenerated[nextFocusDay]!.recommendedTool);
+      if (withSpiralBanks[nextFocusDay]) {
+        setProjectorTool(withSpiralBanks[nextFocusDay]!.recommendedTool);
       }
       return { aiUpdated: true, updatedDays: targetDays };
     } catch (err) {
@@ -607,6 +876,17 @@ export default function App() {
     setHubState((prev) => ({ ...prev, ...patch }));
   }
 
+  function handleProjectQuestions(payload: ProjectedQuestionSet) {
+    const grp = hubState.groups.find((g) => g.id === payload.groupId);
+    setSelectedGroupId(payload.groupId);
+    setSelectedDay(payload.day);
+    if (grp) {
+      setProjectorTool(getLessonForDay(grp, payload.day).recommendedTool);
+    }
+    setProjectedQuestions(payload);
+    setActiveTab("projector");
+  }
+
   // Compute active profile card analytics if open
   const profileCardAnalytics = useMemo(() => {
     if (!profileCardTarget) return null;
@@ -616,13 +896,18 @@ export default function App() {
     return computePupilAnalytics(pup, grp, hubState.assessments, hubState.sessionLogs);
   }, [profileCardTarget, hubState.groups, hubState.assessments, hubState.sessionLogs]);
 
+  const activeTheme = TAB_THEMES[activeTab];
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
       <div className="app-main-shell min-h-screen flex flex-col">
         {/* Top Utility Bar (Hidden when Printing) */}
         <header className="no-print bg-white border-b border-slate-200">
-          <div className="max-w-[1380px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-            {/* St Kieran's Primary School Inline SVG Crest + Wordmark */}
+          {/* Thin Tab-Specific Top Accent Bar */}
+          <div className={`h-1 w-full transition-colors ${activeTheme.topStripeBg}`} />
+
+          <div className="max-w-[1380px] mx-auto px-4 sm:px-6 min-h-16 py-2 flex flex-wrap items-center justify-between gap-3">
+            {/* St Kieran's Primary School Crest + Wordmark + v1.3 Build Badge */}
             <button
               type="button"
               onClick={() => setActiveTab("planner")}
@@ -630,11 +915,11 @@ export default function App() {
             >
               <SchoolBadge className="w-10 h-10 shrink-0" />
               <div className="leading-tight">
-                <div className="font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-950 group-hover:text-teal-800 transition-colors whitespace-nowrap">
+                <div className="font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-950 group-hover:text-emerald-800 transition-colors whitespace-nowrap">
                   St Kieran&apos;s Primary School
                 </div>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <span className="text-[11px] font-semibold text-teal-700 whitespace-nowrap">
+                  <span className="text-[11px] font-semibold text-emerald-800 whitespace-nowrap">
                     NI Numeracy Support Hub
                   </span>
                   <span
@@ -647,7 +932,7 @@ export default function App() {
               </div>
             </button>
 
-            {/* Gemini Key + Local JSON Backup + Demo Data Controls */}
+            {/* Gemini Key + Auto-Backup File Linking + JSON Export/Import + Demo Data */}
             <div className="flex items-center gap-2 overflow-x-auto">
               <button
                 type="button"
@@ -655,20 +940,69 @@ export default function App() {
                 className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   geminiKey
                     ? "border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
-                    : "border-teal-700 bg-teal-700 text-white hover:bg-teal-800"
+                    : "border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800"
                 }`}
               >
                 <KeyRound className="w-3.5 h-3.5" />
                 {geminiKey ? "Gemini Key Saved" : "Set Gemini Key"}
               </button>
 
+              {/* Link Auto-Backup File OR Green Auto-Backup Linked Badge */}
+              {linkedBackupHandle ? (
+                <div
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-900 text-xs font-bold whitespace-nowrap shrink-0"
+                  title={`Auto-saving directly to ${linkedBackupHandle.name}${
+                    lastAutoBackupTime ? ` (last saved ${lastAutoBackupTime})` : ""
+                  }`}
+                >
+                  <FileCheck2 className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Auto-Backup Linked</span>
+                  {lastAutoBackupTime && (
+                    <span className="font-mono text-[10px] font-semibold text-emerald-700 tabular-nums">
+                      {lastAutoBackupTime}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleUnlinkAutoBackup}
+                    className="ml-0.5 p-0.5 rounded hover:bg-emerald-200/70 text-emerald-800"
+                    aria-label="Unlink auto-backup file"
+                    title="Unlink auto-backup file"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleLinkAutoBackup}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50/70 text-xs font-semibold text-emerald-950 hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0"
+                  title="Pick a .json file on your computer or USB drive to automatically overwrite whenever data changes"
+                >
+                  <HardDrive className="w-3.5 h-3.5 text-emerald-700" />
+                  Link Auto-Backup File
+                </button>
+              )}
+
+              {/* Export Backup (JSON) with Amber Unsaved Dot when Unlinked & Dirty */}
               <button
                 type="button"
                 onClick={handleExportBackup}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                title={
+                  !linkedBackupHandle && hasUnsavedChanges
+                    ? "Unsaved changes since your last manual JSON export"
+                    : "Download a full JSON backup file"
+                }
+                className="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
               >
-                <Download className="w-3.5 h-3.5 text-teal-700" />
+                <Download className="w-3.5 h-3.5 text-slate-700" />
                 Export Backup (JSON)
+                {!linkedBackupHandle && hasUnsavedChanges && (
+                  <span
+                    className="w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-amber-200 ml-0.5"
+                    aria-label="Unsaved changes"
+                  />
+                )}
               </button>
 
               <button
@@ -676,7 +1010,7 @@ export default function App() {
                 onClick={() => fileInputRef.current?.click()}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
               >
-                <Upload className="w-3.5 h-3.5 text-teal-700" />
+                <Upload className="w-3.5 h-3.5 text-slate-700" />
                 Import Backup (JSON)
               </button>
               <input
@@ -700,7 +1034,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleRestoreDemoData}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-teal-200 bg-teal-50 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Load Demo Data
@@ -709,37 +1043,55 @@ export default function App() {
             </div>
           </div>
 
-          {/* 6-Tab Workspace Navigation Strip */}
+          {/* 6-Tab Workspace Navigation Strip with Distinct Colour Pills */}
           <nav
             aria-label="Primary workspace tabs"
-            className="border-t border-slate-100 bg-white"
+            className="border-t border-slate-100 bg-slate-50/70"
           >
-            <div className="max-w-[1380px] mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto">
+            <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto">
               {NAV_TABS.map((tab) => {
                 const Icon = tab.icon;
                 const active = activeTab === tab.id;
+                const tabTheme = TAB_THEMES[tab.id];
                 return (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`relative inline-flex items-center gap-2 px-4 py-3.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap shrink-0 ${
                       active
-                        ? "text-teal-800"
-                        : "text-slate-600 hover:text-slate-950"
+                        ? tabTheme.navActivePill
+                        : `text-slate-600 ${tabTheme.navHover}`
                     }`}
                   >
                     <Icon className="w-4 h-4" />
                     <span>{tab.label}</span>
-                    {active && (
-                      <span className="absolute bottom-0 left-3 right-3 h-0.5 bg-teal-700 rounded-full" />
-                    )}
                   </button>
                 );
               })}
             </div>
           </nav>
         </header>
+
+        {/* Graceful Auto-Backup Fallback Tooltip Banner (only shown if browser blocks File Picker) */}
+        {backupFallbackNotice && (
+          <div className="no-print max-w-[1380px] w-full mx-auto px-4 sm:px-6 pt-3">
+            <div className="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs font-medium flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Info className="w-4 h-4 text-amber-700 shrink-0" />
+                <span>{backupFallbackNotice}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBackupFallbackNotice(null)}
+                className="p-0.5 text-amber-800 hover:text-amber-950"
+                aria-label="Dismiss notice"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Inline Toast Feedback */}
         {toast && (
@@ -785,6 +1137,7 @@ export default function App() {
                 setProjectorTool(tool);
                 setActiveTab("projector");
               }}
+              onProjectQuestions={handleProjectQuestions}
               onOpenTeacherLog={(groupId) => {
                 setSelectedGroupId(groupId);
                 setActiveTab("log");
@@ -793,8 +1146,10 @@ export default function App() {
                 setProfileCardTarget({ groupId, pupilId, autoPrint })
               }
               onGenerateWeekWithAI={(groupId) => handleGenerateWeekWithAI(groupId)}
+              onGenerateMoreQuestions={handleGenerateMoreQuestions}
               onRefreshPupilSnapshot={handleRefreshPupilSnapshot}
               aiUpdatingGroupId={aiUpdatingGroupId}
+              generatingQuestionsKey={generatingQuestionsKey}
               refreshingSnapshotPupilId={refreshingSnapshotPupilId}
               aiError={aiError}
               onClearAiError={() => setAiError(null)}
@@ -835,9 +1190,11 @@ export default function App() {
               selectedGroupId={selectedGroupId}
               selectedDay={selectedDay}
               activeTool={projectorTool}
+              projectedQuestions={projectedQuestions}
               onSelectGroup={setSelectedGroupId}
               onSelectDay={setSelectedDay}
               onSelectTool={setProjectorTool}
+              onUpdateProjectedQuestions={setProjectedQuestions}
             />
           )}
 
@@ -874,7 +1231,11 @@ export default function App() {
               St Kieran&apos;s Primary School · CCEA Northern Ireland Curriculum (P2–P7 / GL PTM 6–11)
             </span>
             <span>
-              Saved locally in browser storage · Active day: {WEEKDAY_FULL_LABELS[selectedDay]} · Use Export Backup (JSON) for USB archiving
+              {linkedBackupHandle
+                ? `Auto-Backup Linked (${linkedBackupHandle.name})`
+                : hasUnsavedChanges
+                ? "Local changes pending export — use Link Auto-Backup File or Export Backup (JSON)"
+                : `Saved locally · Active day: ${WEEKDAY_FULL_LABELS[selectedDay]}`}
             </span>
           </div>
         </footer>
@@ -897,7 +1258,7 @@ export default function App() {
               </button>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Your key is stored only in this browser&apos;s local storage so St Kieran&apos;s NI Numeracy Hub can generate per-day differentiated weekly lessons and Current Pupil Snapshots directly from static hosting. Leave blank and save to clear.
+              Your key is stored only in this browser&apos;s local storage so St Kieran&apos;s NI Numeracy Hub can generate per-day differentiated weekly lessons, 20–25 question spiral banks, and Current Pupil Snapshots directly from static hosting. Leave blank and save to clear.
             </p>
             <form onSubmit={handleSaveGeminiKeySubmit} className="space-y-4">
               <div>
@@ -910,7 +1271,7 @@ export default function App() {
                   onChange={(e) => setKeyDraft(e.target.value)}
                   placeholder="AIza..."
                   autoComplete="off"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 />
               </div>
               <div className="flex justify-end gap-2.5">
@@ -923,7 +1284,7 @@ export default function App() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800"
+                  className="px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800"
                 >
                   Save Key Locally
                 </button>

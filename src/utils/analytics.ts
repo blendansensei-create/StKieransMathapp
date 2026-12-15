@@ -9,11 +9,14 @@ import {
   PupilSnapshot,
   SCHEDULE_DAYS,
   SessionLogEntry,
+  SpiralQuestion,
+  SpiralQuestionBank,
   SupportGroup,
   WEEKDAY_FULL_LABELS,
   Weekday,
   WeeklySchedule,
   YEAR_GROUP_META,
+  YearGroup,
 } from "../types";
 
 export type RagStatus = "Secure" | "Developing" | "Priority Gap";
@@ -294,7 +297,7 @@ export function buildStarterWeeklyLessons(
     });
 
     if (idx === 0 && baseLesson) {
-      weekly[day] = {
+      const hydratedBase: LessonPlan = {
         ...baseLesson,
         day,
         pupilDifferentiation:
@@ -302,10 +305,16 @@ export function buildStarterWeeklyLessons(
             ? baseLesson.pupilDifferentiation
             : diff,
       };
+      weekly[day] = {
+        ...hydratedBase,
+        questionBank:
+          baseLesson.questionBank ??
+          buildStarterQuestionBank(group, hydratedBase, [], idx),
+      };
       return;
     }
 
-    weekly[day] = {
+    const builtLesson: LessonPlan = {
       day,
       title: `${WEEKDAY_FULL_LABELS[day]}: ${focus.slice(0, 36)} — ${tpl.phase}`,
       status: tpl.status,
@@ -326,9 +335,264 @@ export function buildStarterWeeklyLessons(
       updatedAt: nowIso,
       updatedByAI: false,
     };
+    builtLesson.questionBank = buildStarterQuestionBank(group, builtLesson, [], idx);
+    weekly[day] = builtLesson;
   });
 
   return weekly;
+}
+
+function getPrimaryYearBand(pupils: Pupil[]): "lower" | "middle" | "upper" {
+  const yg: YearGroup = pupils[0]?.yearGroup ?? "P4";
+  if (yg === "P2" || yg === "P3") return "lower";
+  if (yg === "P4") return "middle";
+  return "upper";
+}
+
+/**
+ * Builds a complete 23-question NI-localised spiral question bank (9 Warm-Up/Prior Retrieval,
+ * 9 Core Lesson Focus, 5 Stretch & Reasoning) calibrated to year band, CCEA strand, and prior logs.
+ */
+export function buildStarterQuestionBank(
+  group: Pick<SupportGroup, "name" | "currentFocus" | "pupils">,
+  lesson: Pick<LessonPlan, "title" | "targetStrand" | "day">,
+  sessionLogs: SessionLogEntry[] = [],
+  dayOffset = 0
+): SpiralQuestionBank {
+  const band = getPrimaryYearBand(group.pupils);
+  const priorTopic =
+    sessionLogs[sessionLogs.length - 1]?.lessonTitle ??
+    (band === "lower"
+      ? "Number Bonds to 10 & Counting"
+      : band === "middle"
+      ? "Place Value (H, T, O) & 10 More/Less"
+      : "Times Tables, Fractions & Metric Measures");
+  const strand = lesson.targetStrand;
+  const focusShort = group.currentFocus.split(",")[0]?.trim() || lesson.title;
+  const shift = dayOffset % 3;
+  const uid = (sec: string, i: number) =>
+    `sq-${lesson.day ?? "d"}-${sec}-${i}-${shift}`;
+
+  let warmupPairs: Array<[string, string, string]> = [];
+  let corePairs: Array<[string, string, string]> = [];
+  let stretchPairs: Array<[string, string, string]> = [];
+
+  if (band === "lower") {
+    warmupPairs = [
+      [`What number makes 10 with ${3 + shift}?`, `${7 - shift}`, priorTopic],
+      [`Count on 3 from ${14 + shift}.`, `${17 + shift}`, "Counting On"],
+      [`What is 10 more than ${24 + shift * 2}?`, `${34 + shift * 2}`, "100-Square Jump"],
+      [`Double ${4 + shift} = ?`, `${(4 + shift) * 2}`, "Doubles"],
+      [`Half of ${12 + shift * 2} = ?`, `${6 + shift}`, "Halving"],
+      [`What coin is worth 10p + 5p + 2p?`, `17p`, "UK Coins (£/p)"],
+      [`Which number is 1 less than ${30 + shift * 10}?`, `${29 + shift * 10}`, "1 More / 1 Less"],
+      [`Fill the missing number: ${18 + shift}, __, ${20 + shift}`, `${19 + shift}`, "Number Sequence"],
+      [`How many tens are in ${40 + shift * 10}?`, `${4 + shift} tens`, "Tens & Ones"],
+    ];
+
+    corePairs =
+      strand === "Measures"
+        ? [
+            [`A pencil is ${12 + shift} cm long. A crayon is 5 cm shorter. How long is the crayon?`, `${7 + shift} cm`, "Length (cm)"],
+            [`How many pence are in 20p + 10p + 5p?`, `35p`, "Money (£/p)"],
+            [`Show half past ${3 + shift} on your clock. Where does the minute hand point?`, `To the 6`, "Time"],
+            [`Which is heavier: a 1 kg bag of flour or a 100 g apple?`, `1 kg bag of flour`, "Mass (g/kg)"],
+            [`Two ribbons measure ${8 + shift} cm and 7 cm. What is their total length?`, `${15 + shift} cm`, "Length (cm)"],
+            [`What change do you get from 20p if an apple costs ${13 + shift}p?`, `${7 - shift}p`, "Change from 20p"],
+            [`Put these in order from shortest to longest: 18 cm, 9 cm, 25 cm.`, `9 cm, 18 cm, 25 cm`, "Ordering Length"],
+            [`A jug holds 500 ml of water. You pour out 200 ml. How much is left?`, `300 ml`, "Capacity (ml)"],
+            [`How many 10p coins make 60p?`, `6 coins`, "UK Coins"],
+          ]
+        : [
+            [`Use a ten-frame to bridge through 10: ${8 + shift} + 5 = ?`, `${13 + shift}`, focusShort],
+            [`Bridge through 10: ${7 + shift} + 6 = ?`, `${13 + shift}`, focusShort],
+            [`Calculate ${9} + ${4 + shift} = ?`, `${13 + shift}`, focusShort],
+            [`Subtract through 10: ${14 + shift} - 6 = ?`, `${8 + shift}`, "Bridging Back"],
+            [`Partition 7 to solve ${8} + 7 = 8 + 2 + __ = ?`, `5, answer 15`, "Make 10 Strategy"],
+            [`What is ${15 + shift} - 8?`, `${7 + shift}`, "Bridging Back"],
+            [`Add a ten and ones: ${23 + shift} + 10 = ?`, `${33 + shift}`, "Place Value"],
+            [`Find the missing part: ${12 + shift} = 10 + __`, `${2 + shift}`, "Part-Whole"],
+            [`Calculate ${16 + shift} + 4 = ?`, `${20 + shift}`, "Bonds to 20"],
+          ];
+
+    stretchPairs = [
+      [
+        `Caoimhe has ${8 + shift}p in her purse and finds a 5p coin. How much does she have altogether? Show your bridging step.`,
+        `${13 + shift}p`,
+        "Money Word Problem",
+      ],
+      [
+        `There are ${15 + shift} red and blue counters on two ten-frames. 7 are red. How many are blue?`,
+        `${8 + shift} blue counters`,
+        "Part-Whole Reasoning",
+      ],
+      [
+        `A ruler is 30 cm long. Oisín cuts a paper strip of ${12 + shift} cm and another of 9 cm. Will both strips fit end-to-end along the ruler?`,
+        `Yes (${21 + shift} cm is less than 30 cm)`,
+        "Measures Reasoning",
+      ],
+      [
+        `Niamh says 8 + 6 = 13 because 8 + 2 = 10 and 10 + 3 = 13. Spot and fix her mistake.`,
+        `6 splits into 2 and 4 (not 3), so 10 + 4 = 14`,
+        "Spot the Mistake",
+      ],
+      [
+        `Make 15p using exactly 3 UK coins. Write one possible combination.`,
+        `5p + 5p + 5p`,
+        "UK Coin Reasoning",
+      ],
+    ];
+  } else if (band === "middle") {
+    warmupPairs = [
+      [`What is 100 more than ${245 + shift * 10}?`, `${345 + shift * 10}`, priorTopic],
+      [`Write the value of the digit 6 in ${638 + shift}.`, `600 (6 hundreds)`, "3-Digit Place Value"],
+      [`Calculate ${48 + shift} + 20 mentally.`, `${68 + shift}`, "Mental Addition"],
+      [`What is ${3 + shift} × 5?`, `${(3 + shift) * 5}`, "5x Table"],
+      [`How many pence are in £1.${25 + shift * 5}?`, `${125 + shift * 5}p`, "Pounds & Pence"],
+      [`Round ${67 + shift * 10} to the nearest 10.`, `${70 + shift * 10}`, "Rounding"],
+      [`Subtract 10 from ${405 + shift}.`, `${395 + shift}`, "Crossing Hundreds"],
+      [`How many minutes are in half an hour?`, `30 minutes`, "Time Retrieval"],
+      [`Double ${24 + shift} = ?`, `${48 + shift * 2}`, "Mental Doubles"],
+    ];
+
+    corePairs =
+      strand === "Measures"
+        ? [
+            [`Convert ${120 + shift * 10} cm into metres and centimetres.`, `1 m ${20 + shift * 10} cm`, "Metric Length"],
+            [`How many grams are in ${1 + shift} kg?`, `${(1 + shift) * 1000} g`, "Mass (g/kg)"],
+            [`A bottle holds 1 litre of juice. You pour 350 ml. How many ml remain?`, `650 ml`, "Capacity (ml/l)"],
+            [`A cartoon starts at 4:15 pm and lasts 30 minutes. What time does it finish?`, `4:45 pm`, "Elapsed Time"],
+            [`Add £1.${40 + shift * 10} and 55p.`, `£1.${95 + shift * 10 > 99 ? `05 (actually £${((140 + shift * 10 + 55) / 100).toFixed(2)})` : `${95}`}`.replace(/£1\.\d+ \(actually ([^)]+)\)/, "$1"), "Money Addition"],
+            [`What is the perimeter of a rectangle measuring 6 cm by ${4 + shift} cm?`, `${20 + shift * 2} cm`, "Perimeter"],
+            [`Read the scale: halfway between 200 g and 300 g is __ g.`, `250 g`, "Reading Scales"],
+            [`Change from £2.00 after spending £1.${35 + shift * 5}?`, `${65 - shift * 5}p`, "UK Change"],
+            [`How many 20p coins make £1.40?`, `7 coins`, "UK Coins"],
+          ]
+        : [
+            [`Use Base-10 exchange: ${146 + shift * 10} + 38 = ?`, `${184 + shift * 10}`, focusShort],
+            [`Subtract with exchange: ${252 + shift * 10} - 127 = ?`, `${125 + shift * 10}`, focusShort],
+            [`Partition ${348 + shift} into Hundreds, Tens and Ones.`, `300 + 40 + ${8 + shift}`, "Place Value"],
+            [`Calculate ${175 + shift * 10} + 65 = ?`, `${240 + shift * 10}`, "Bridging 100"],
+            [`Subtract across a zero: ${304 + shift} - 18 = ?`, `${286 + shift}`, "Zero Place Holder"],
+            [`What is ${264 + shift} + 148?`, `${412 + shift}`, "Column Addition"],
+            [`Find the difference between ${420 + shift * 10} and 385.`, `${35 + shift * 10}`, "Number Line Jump"],
+            [`Fill the missing digit: 2_6 + 130 = 386`, `5 (256 + 130 = 386)`, "Inverse Check"],
+            [`Calculate ${510 + shift * 10} - 235 = ?`, `${275 + shift * 10}`, "Column Subtraction"],
+          ];
+
+    stretchPairs = [
+      [
+        `A Primary 4 class collects £${2 + shift}.45 on Monday and £1.75 on Tuesday for charity. How much have they raised altogether?`,
+        `£${(4.2 + shift).toFixed(2)}`,
+        "Money Word Problem",
+      ],
+      [
+        `A wooden plank is 2 m long. Seán saws off a piece measuring ${65 + shift * 10} cm. How many cm of plank are left?`,
+        `${135 - shift * 10} cm`,
+        "Metric Conversion Reasoning",
+      ],
+      [
+        `Eoin worked out 302 - 147 and wrote 245. Explain where his exchange went wrong and find the true answer.`,
+        `He forgot to exchange from the hundreds across the 0 tens; true answer is 155`,
+        "Spot the Mistake",
+      ],
+      [
+        `Three parcels weigh 450 g, 350 g and ${250 + shift * 50} g. Is their total mass more or less than 1 kg? By how many grams?`,
+        `More than 1 kg by ${50 + shift * 50} g (total ${1050 + shift * 50} g)`,
+        "Mass Multi-Step",
+      ],
+      [
+        `Use the digits 2, 5 and 8 once each to make the largest even 3-digit number, then subtract 199 from it.`,
+        `852 - 199 = 653`,
+        "Place Value Reasoning",
+      ],
+    ];
+  } else {
+    warmupPairs = [
+      [`Calculate ${7 + shift} × 8 = ?`, `${(7 + shift) * 8}`, priorTopic],
+      [`What is 1000 more than ${3460 + shift * 100}?`, `${4460 + shift * 100}`, "4-Digit Place Value"],
+      [`Divide ${54 + shift * 9} by 9.`, `${6 + shift}`, "Division Facts"],
+      [`Find 1/4 of ${48 + shift * 4}.`, `${12 + shift}`, "Unit Fractions"],
+      [`Convert ${2.4 + shift * 0.2} kg into grams.`, `${Math.round((2.4 + shift * 0.2) * 1000)} g`, "Metric Conversion"],
+      [`What is 0.${6 + shift} as a fraction in tenths?`, `${6 + shift}/10`, "Decimals & Fractions"],
+      [`Calculate £5.00 - £2.${65 + shift * 5}.`, `£${(2.35 - shift * 0.05).toFixed(2)}`, "UK Money"],
+      [`How many minutes are between 10:40 am and 11:25 am?`, `45 minutes`, "Time Intervals"],
+      [`Round ${4682 + shift * 100} to the nearest 100.`, `${4700 + shift * 100}`, "Rounding"],
+    ];
+
+    corePairs =
+      strand === "Measures"
+        ? [
+            [`A rectangle is ${9 + shift} cm long and 6 cm wide. Find its area AND perimeter.`, `Area ${(9 + shift) * 6} cm², Perimeter ${30 + shift * 2} cm`, focusShort],
+            [`Convert ${1850 + shift * 100} ml into litres and millilitres.`, `1 l ${850 + shift * 100} ml`, "Capacity (ml/l)"],
+            [`A bus leaves Belfast at 09:35 and arrives at 10:20. How long is the journey?`, `45 minutes`, "24-Hour Time"],
+            [`How many cm are in ${3.4 + shift * 0.5} m?`, `${Math.round((3.4 + shift * 0.5) * 100)} cm`, "Metric Length"],
+            [`A 2.5 kg sack of potatoes has 750 g used for dinner. How much remains in kg?`, `1.75 kg (1750 g)`, "Mass (kg/g)"],
+            [`Find the missing side of a rectangle with area 48 cm² and width 6 cm.`, `8 cm`, "Area Inverse"],
+            [`Three identical books cost £13.50 in total. What does one book cost?`, `£4.50`, "Money Division"],
+            [`Order from smallest to largest: 0.7 m, 65 cm, 1.2 m, 850 mm.`, `65 cm, 0.7 m, 850 mm, 1.2 m`, "Comparing Units"],
+            [`A square has a perimeter of ${32 + shift * 4} cm. What is its area?`, `${(8 + shift) * (8 + shift)} cm²`, "Perimeter to Area"],
+          ]
+        : [
+            [`Find 3/4 of £${24 + shift * 4}.`, `£${((24 + shift * 4) * 3) / 4}`, focusShort],
+            [`Write two fractions equivalent to 2/3.`, `4/6, 6/9 (or 8/12)`, "Equivalent Fractions"],
+            [`Calculate ${234 + shift * 10} × 4.`, `${(234 + shift * 10) * 4}`, "Short Multiplication"],
+            [`Calculate ${426 + shift * 3} ÷ 3.`, `${142 + shift}`, "Short Division"],
+            [`Add the fractions: 3/8 + 4/8 = ?`, `7/8`, "Fraction Addition"],
+            [`Write 0.75 as a simplified fraction.`, `3/4`, "Fractions & Decimals"],
+            [`Calculate ${14.6 + shift} - 6.85.`, `${(7.75 + shift).toFixed(2)}`, "Decimal Subtraction"],
+            [`Find 2/5 of ${45 + shift * 5}.`, `${((45 + shift * 5) * 2) / 5}`, "Fractions of Amounts"],
+            [`What is ${3600 + shift * 100} ÷ 100?`, `${36 + shift}`, "Place Value Scaling"],
+          ];
+
+    stretchPairs = [
+      [
+        `A school sports day track is 400 m long. Aoife runs 3.5 laps. How many kilometres has she run?`,
+        `1.4 km (1400 m)`,
+        "Measures Multi-Step",
+      ],
+      [
+        `A P5 shop sells notebooks at £1.35 each and pens at 65p each. Ciarán buys 3 notebooks and 2 pens with a £10 note. How much change does he get?`,
+        `£4.65 (spent £4.05 + £1.30 = £5.35)`,
+        "UK Money Multi-Step",
+      ],
+      [
+        `Which is larger: 3/5 of 45 or 2/3 of 39? Show both calculations to prove your answer.`,
+        `3/5 of 45 = 27 is larger than 2/3 of 39 = 26 (by 1)`,
+        "Fraction Comparison",
+      ],
+      [
+        `A rectangular garden measures 12 m by 7 m. Grass seed costs £4 per 10 m² (rounded up to whole bags). How much will it cost to seed the whole garden?`,
+        `Area = 84 m², needs 9 bags × £4 = £36`,
+        "Area & Reasoning",
+      ],
+      [
+        `Maeve thinks 0.45 is bigger than 0.6 because 45 is bigger than 6. Explain using tenths and hundredths why she is incorrect.`,
+        `0.6 = 6 tenths (60 hundredths), whereas 0.45 = 4 tenths and 5 hundredths (45 hundredths)`,
+        "Decimal Reasoning",
+      ],
+    ];
+  }
+
+  const toQuestions = (
+    pairs: Array<[string, string, string]>,
+    section: SpiralQuestion["section"]
+  ): SpiralQuestion[] =>
+    pairs.map(([prompt, answer, topicTag], idx) => ({
+      id: uid(section, idx + 1),
+      prompt,
+      answer,
+      topicTag,
+      section,
+    }));
+
+  return {
+    warmupRetrieval: toQuestions(warmupPairs, "warmupRetrieval"),
+    coreFocus: toQuestions(corePairs, "coreFocus"),
+    stretchReasoning: toQuestions(stretchPairs, "stretchReasoning"),
+    updatedAt: new Date().toISOString(),
+    generatedByAI: false,
+  };
 }
 
 export interface PupilAnalytics {

@@ -30,6 +30,7 @@ import {
   getRemainingScheduledDays,
   getWeekdayFromIsoDate,
 } from "../utils/analytics";
+import { TAB_THEMES } from "../utils/tabThemes";
 
 interface TeacherLogTabProps {
   groups: SupportGroup[];
@@ -235,15 +236,17 @@ export default function TeacherLogTab({
     .filter((l) => l.groupId === activeGroup.id)
     .sort((a, b) => b.date.localeCompare(a.date));
 
+  const theme = TAB_THEMES.log;
+
   return (
     <div className="space-y-8">
-      {/* Header & Group Selector */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+      {/* Warm Terracotta / Coral Workspace Header Banner & Group Selector */}
+      <div className={`rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${theme.bannerClasses}`}>
         <div>
-          <p className="text-xs font-medium text-teal-700 mb-1">
-            Fast Post-Session Capture · Auto-Adapts Remaining Weekly Lessons
+          <p className={`text-xs font-semibold mb-1 ${theme.bannerKicker}`}>
+            Fast Post-Session Capture · Auto-Adapts Remaining Weekly Lessons &amp; Spiral Question Banks
           </p>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+          <h1 className={`text-2xl sm:text-3xl font-bold tracking-tight ${theme.bannerTitle}`}>
             Post-Lesson Teacher Log
           </h1>
         </div>
@@ -254,10 +257,10 @@ export default function TeacherLogTab({
               key={g.id}
               type="button"
               onClick={() => onSelectGroup(g.id)}
-              className={`px-3.5 py-2.5 min-h-[44px] rounded-lg text-sm font-semibold border transition-colors whitespace-nowrap ${
+              className={`px-3.5 py-2.5 min-h-[44px] rounded-lg text-sm font-bold border transition-colors whitespace-nowrap ${
                 activeGroup.id === g.id
-                  ? "bg-teal-700 text-white border-teal-700"
-                  : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                  ? "bg-white text-[#9A3412] border-white shadow-xs"
+                  : "bg-orange-950/35 text-orange-50 border-orange-300/40 hover:bg-orange-900/50"
               }`}
             >
               {g.name}
@@ -297,18 +300,18 @@ export default function TeacherLogTab({
       {/* Main Form */}
       <form onSubmit={handleSaveAndUpdateAI} className="space-y-6">
         {/* Session Metadata Strip */}
-        <div className="bg-white border border-slate-200 rounded-xl p-5 grid grid-cols-1 md:grid-cols-12 gap-4">
+        <div className="bg-white border border-orange-200/80 rounded-xl p-5 grid grid-cols-1 md:grid-cols-12 gap-4">
           <div className="md:col-span-3">
             <label className="block text-xs font-semibold text-slate-600 mb-1.5">
               Session Date
             </label>
             <div className="relative">
-              <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Calendar className="w-4 h-4 text-orange-600/70 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="date"
                 value={sessionDate}
                 onChange={(e) => handleDateChange(e.target.value)}
-                className="w-full pl-9 pr-3 py-2.5 min-h-[44px] rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
+                className="w-full pl-9 pr-3 py-2.5 min-h-[44px] rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-orange-600"
               />
             </div>
           </div>
@@ -325,8 +328,8 @@ export default function TeacherLogTab({
                   onClick={() => handleDayPick(day)}
                   className={`px-3 py-2 min-h-[44px] rounded-lg border text-xs font-bold transition-colors ${
                     effectiveSessionDay === day
-                      ? "bg-slate-900 text-white border-slate-900"
-                      : "bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100"
+                      ? "bg-[#C2410C] text-white border-[#C2410C]"
+                      : "bg-orange-50/50 text-slate-700 border-orange-200 hover:bg-orange-100"
                   }`}
                 >
                   {day}
@@ -344,7 +347,7 @@ export default function TeacherLogTab({
               value={lessonTitle}
               onChange={(e) => setLessonTitle(e.target.value)}
               placeholder="e.g., Bridging through 10 on Double Ten-Frames"
-              className="w-full px-3.5 py-2.5 min-h-[44px] rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
+              className="w-full px-3.5 py-2.5 min-h-[44px] rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-orange-600"
             />
           </div>
         </div>
@@ -440,8 +443,8 @@ export default function TeacherLogTab({
                                 onClick={() => updateRow(pupil.id, { effort: score })}
                                 className={`py-2.5 px-2 min-h-[44px] rounded-lg border text-xs font-semibold transition-colors ${
                                   row.effort === score
-                                    ? "bg-teal-700 text-white border-teal-700"
-                                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                                    ? "bg-[#C2410C] text-white border-[#C2410C]"
+                                    : "bg-white text-slate-700 border-slate-300 hover:bg-orange-50"
                                 }`}
                               >
                                 {RATING_LABELS[score]}
@@ -536,18 +539,18 @@ export default function TeacherLogTab({
         </div>
 
         {/* Prominent Submit CTA */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs text-slate-600 max-w-xl leading-relaxed">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-orange-50/60 border border-orange-200 rounded-xl p-5">
+          <p className="text-xs text-slate-700 max-w-xl leading-relaxed">
             Saving stores attendance, ratings, chips, and notes locally and automatically regenerates{" "}
             <strong className="text-slate-900">
               {upcomingDaysAfterLog.map((d) => WEEKDAY_FULL_LABELS[d]).join(", ")}
             </strong>{" "}
-            using <span className="font-mono">gemini-3.5-flash-lite</span> so every child&apos;s prompts adapt to how {WEEKDAY_FULL_LABELS[effectiveSessionDay]} went.
+            using <span className="font-mono">gemini-3.5-flash-lite</span> so every child&apos;s prompts &amp; spiral question banks adapt to how {WEEKDAY_FULL_LABELS[effectiveSessionDay]} went.
           </p>
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] rounded-lg bg-teal-700 text-white font-bold text-sm hover:bg-teal-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] rounded-lg bg-[#C2410C] text-white font-bold text-sm hover:bg-[#9A3412] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
           >
             {submitting ? (
               <>

@@ -1,7 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
+  Eye,
+  EyeOff,
   Grid,
   Layers,
   Pause,
@@ -10,9 +14,11 @@ import {
   RotateCcw,
   SplitSquareHorizontal,
   Timer,
+  X,
 } from "lucide-react";
 import {
   ManipulativeTool,
+  ProjectedQuestionSet,
   SCHEDULE_DAYS,
   SupportGroup,
   TOOL_LABELS,
@@ -34,9 +40,11 @@ interface ProjectorTabProps {
   selectedGroupId: string | null;
   selectedDay: Weekday;
   activeTool: ManipulativeTool;
+  projectedQuestions: ProjectedQuestionSet | null;
   onSelectGroup: (groupId: string) => void;
   onSelectDay: (day: Weekday) => void;
   onSelectTool: (tool: ManipulativeTool) => void;
+  onUpdateProjectedQuestions: (next: ProjectedQuestionSet | null) => void;
 }
 
 type TimerStage = {
@@ -64,9 +72,11 @@ export default function ProjectorTab({
   selectedGroupId,
   selectedDay,
   activeTool,
+  projectedQuestions,
   onSelectGroup,
   onSelectDay,
   onSelectTool,
+  onUpdateProjectedQuestions,
 }: ProjectorTabProps) {
   const activeGroup =
     groups.find((g) => g.id === selectedGroupId) ?? groups[0] ?? null;
@@ -94,6 +104,12 @@ export default function ProjectorTab({
 
   const [whiteboardMode, setWhiteboardMode] = useState<WhiteboardMode>("off");
   const [showLessonDrawer, setShowLessonDrawer] = useState<boolean>(false);
+  const [revealProjectedAnswer, setRevealProjectedAnswer] = useState<boolean>(false);
+
+  // Reset answer reveal when question changes
+  useEffect(() => {
+    setRevealProjectedAnswer(false);
+  }, [projectedQuestions?.activeIndex, projectedQuestions?.questions.length]);
 
   // Countdown Timer state
   const [stageId, setStageId] = useState<TimerStage["id"]>("warmup");
@@ -143,25 +159,41 @@ export default function ProjectorTab({
     }
   }
 
+  function stepProjectedQuestion(delta: number) {
+    if (!projectedQuestions) return;
+    const total = projectedQuestions.questions.length;
+    if (total <= 1) return;
+    const nextIdx = (projectedQuestions.activeIndex + delta + total) % total;
+    onUpdateProjectedQuestions({
+      ...projectedQuestions,
+      activeIndex: nextIdx,
+    });
+  }
+
   const timerPct = Math.round(
     ((currentStage.seconds - secondsLeft) / currentStage.seconds) * 100
   );
 
+  const currentProjectedQ =
+    projectedQuestions?.questions[projectedQuestions.activeIndex] ?? null;
+
   return (
     <div className="space-y-5">
-      {/* Top Kid-Friendly Projector Control Strip */}
-      <div className="bg-white border-2 border-slate-200 rounded-2xl p-4 space-y-4">
+      {/* Deep Slate / Charcoal Control Strip with High-Contrast Teal Highlights */}
+      <div className="bg-slate-900 text-white border-2 border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">
           {/* School Badge + Group Selector + Scheduled Day Selector + Lesson Plan Peek */}
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2.5 pr-2 border-r border-slate-200">
-              <SchoolBadge className="w-11 h-11 shrink-0" />
+            <div className="flex items-center gap-2.5 pr-3 border-r border-slate-700">
+              <div className="rounded-full bg-white p-0.5 shrink-0">
+                <SchoolBadge className="w-10 h-10 shrink-0" />
+              </div>
               <div className="hidden sm:block leading-tight">
-                <div className="font-display text-sm font-extrabold text-slate-900">
+                <div className="font-display text-sm font-extrabold text-white">
                   St Kieran&apos;s Primary School
                 </div>
-                <div className="text-[11px] font-semibold text-teal-700">
-                  Projector Workspace
+                <div className="text-[11px] font-bold text-teal-300">
+                  Classroom Projector Board
                 </div>
               </div>
             </div>
@@ -170,11 +202,11 @@ export default function ProjectorTab({
               <select
                 value={activeGroup?.id ?? ""}
                 onChange={(e) => handleGroupSwitch(e.target.value)}
-                className="px-3.5 py-2.5 rounded-xl border-2 border-slate-300 bg-[#FFFDF7] font-display font-bold text-sm sm:text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                className="px-3.5 py-2.5 rounded-xl border border-slate-700 bg-slate-800 font-display font-bold text-sm sm:text-base text-white focus:outline-none focus:ring-2 focus:ring-teal-400"
                 aria-label="Select support group"
               >
                 {groups.map((g) => (
-                  <option key={g.id} value={g.id}>
+                  <option key={g.id} value={g.id} className="bg-slate-900 text-white">
                     {g.name} ({g.timeSlot})
                   </option>
                 ))}
@@ -184,7 +216,7 @@ export default function ProjectorTab({
             {/* Specific Scheduled Session Day Selector */}
             {activeGroup && (
               <div
-                className="flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl"
+                className="flex items-center gap-1 p-1 bg-slate-800 border border-slate-700 rounded-xl"
                 role="group"
                 aria-label="Select scheduled session day"
               >
@@ -197,8 +229,8 @@ export default function ProjectorTab({
                       onClick={() => handleDaySwitch(day)}
                       className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
                         active
-                          ? "bg-teal-700 text-white shadow-xs"
-                          : "text-slate-700 hover:bg-white"
+                          ? "bg-teal-400 text-slate-950 shadow-xs"
+                          : "text-slate-300 hover:bg-slate-700 hover:text-white"
                       }`}
                     >
                       {day}
@@ -212,7 +244,7 @@ export default function ProjectorTab({
               <button
                 type="button"
                 onClick={() => setShowLessonDrawer((s) => !s)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-xs font-bold text-slate-800 hover:bg-slate-100 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-teal-500/40 bg-slate-800 text-xs font-bold text-teal-200 hover:bg-slate-700 whitespace-nowrap"
               >
                 {showLessonDrawer ? (
                   <ChevronUp className="w-4 h-4" />
@@ -226,8 +258,8 @@ export default function ProjectorTab({
             )}
           </div>
 
-          {/* Friendly Visual Countdown Timer */}
-          <div className="flex flex-wrap items-center gap-2.5 bg-[#FFFDF7] border-2 border-slate-200 rounded-2xl px-3.5 py-2">
+          {/* High-Contrast Classroom Countdown Timer */}
+          <div className="flex flex-wrap items-center gap-2.5 bg-slate-800 border border-slate-700 rounded-2xl px-3.5 py-2">
             <div className="flex items-center gap-1">
               {TIMER_STAGES.map((st) => (
                 <button
@@ -236,8 +268,8 @@ export default function ProjectorTab({
                   onClick={() => selectStage(st)}
                   className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
                     stageId === st.id
-                      ? "bg-teal-700 text-white"
-                      : "text-slate-600 hover:bg-slate-200/70"
+                      ? "bg-teal-400 text-slate-950"
+                      : "text-slate-300 hover:bg-slate-700 hover:text-white"
                   }`}
                 >
                   {st.label}
@@ -245,15 +277,15 @@ export default function ProjectorTab({
               ))}
             </div>
 
-            <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-              <Timer className="w-4 h-4 text-teal-700" />
+            <div className="flex items-center gap-2 pl-2 border-l border-slate-700">
+              <Timer className="w-4 h-4 text-teal-400" />
               <span
                 className={`font-mono text-2xl font-extrabold tabular-nums ${
                   secondsLeft === 0
-                    ? "text-amber-600"
+                    ? "text-amber-300"
                     : secondsLeft <= 30
-                    ? "text-red-600"
-                    : "text-slate-950"
+                    ? "text-rose-400"
+                    : "text-white"
                 }`}
               >
                 {formatMMSS(secondsLeft)}
@@ -261,7 +293,7 @@ export default function ProjectorTab({
               <button
                 type="button"
                 onClick={() => setTimerRunning((r) => !r)}
-                className="w-9 h-9 rounded-xl bg-teal-700 text-white flex items-center justify-center hover:bg-teal-800"
+                className="w-9 h-9 rounded-xl bg-teal-400 text-slate-950 flex items-center justify-center hover:bg-teal-300"
                 aria-label={timerRunning ? "Pause timer" : "Start timer"}
               >
                 {timerRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
@@ -272,7 +304,7 @@ export default function ProjectorTab({
                   setTimerRunning(false);
                   setSecondsLeft(currentStage.seconds);
                 }}
-                className="w-9 h-9 rounded-xl border border-slate-300 bg-white text-slate-700 flex items-center justify-center hover:bg-slate-50"
+                className="w-9 h-9 rounded-xl border border-slate-600 bg-slate-900 text-slate-200 flex items-center justify-center hover:bg-slate-700"
                 aria-label="Reset timer"
               >
                 <RotateCcw className="w-4 h-4" />
@@ -282,53 +314,53 @@ export default function ProjectorTab({
         </div>
 
         {/* Slim Visual Timer Progress Bar */}
-        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+        <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
           <div
             style={{ width: `${timerPct}%` }}
-            className="h-full bg-teal-600 transition-all duration-500"
+            className="h-full bg-teal-400 transition-all duration-500"
           />
         </div>
 
         {/* Collapsible 3-Part Lesson Plan Drawer for Selected Day */}
         {showLessonDrawer && activeGroup && activeDayLesson && (
-          <div className="pt-3 border-t border-slate-200 space-y-3">
+          <div className="pt-3 border-t border-slate-700 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="text-xs font-bold text-teal-800">
+                <span className="text-xs font-bold text-teal-300">
                   {WEEKDAY_FULL_LABELS[effectiveDay]} Session · {activeDayLesson.targetStrand} ·{" "}
                   {activeDayLesson.status}
                 </span>
-                <h3 className="font-display text-lg font-bold text-slate-950">
+                <h3 className="font-display text-lg font-bold text-white">
                   {activeDayLesson.title}
                 </h3>
               </div>
-              <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 max-w-xl">
-                <strong>Focus:</strong> {activeDayLesson.focusReminder}
+              <p className="text-xs text-amber-100 bg-amber-950/70 border border-amber-500/40 rounded-lg px-3 py-1.5 max-w-xl">
+                <strong className="text-amber-300">Focus:</strong> {activeDayLesson.focusReminder}
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-xs font-bold text-teal-800 mb-1">
+              <div className="p-3.5 rounded-xl bg-slate-800 border border-slate-700">
+                <div className="text-xs font-bold text-teal-300 mb-1">
                   1. Warm-Up (5 mins)
                 </div>
-                <p className="text-slate-700 leading-relaxed">
+                <p className="text-slate-100 leading-relaxed">
                   {activeDayLesson.warmUp}
                 </p>
               </div>
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-xs font-bold text-teal-800 mb-1">
+              <div className="p-3.5 rounded-xl bg-slate-800 border border-slate-700">
+                <div className="text-xs font-bold text-teal-300 mb-1">
                   2. Hands-On Activity (15 mins)
                 </div>
-                <p className="text-slate-700 leading-relaxed">
+                <p className="text-slate-100 leading-relaxed">
                   {activeDayLesson.handsOnActivity}
                 </p>
               </div>
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-xs font-bold text-teal-800 mb-1">
+              <div className="p-3.5 rounded-xl bg-slate-800 border border-slate-700">
+                <div className="text-xs font-bold text-teal-300 mb-1">
                   3. Whiteboard Show-Me Check (5 mins)
                 </div>
-                <p className="text-slate-700 leading-relaxed">
+                <p className="text-slate-100 leading-relaxed">
                   {activeDayLesson.showMeCheck}
                 </p>
               </div>
@@ -341,17 +373,17 @@ export default function ProjectorTab({
                   {activeDayLesson.pupilDifferentiation.map((diff) => (
                     <div
                       key={diff.pupilName}
-                      className="p-3 rounded-xl bg-[#FFFDF7] border border-slate-200 text-xs space-y-1"
+                      className="p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-xs space-y-1"
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-slate-900">
+                        <span className="font-bold text-white">
                           {diff.pupilName}
                         </span>
-                        <span className="font-mono text-[10px] font-bold text-teal-800">
+                        <span className="font-mono text-[10px] font-bold text-teal-300">
                           {diff.targetNumbers}
                         </span>
                       </div>
-                      <p className="text-slate-600 leading-snug">{diff.scaffold}</p>
+                      <p className="text-slate-300 leading-snug">{diff.scaffold}</p>
                     </div>
                   ))}
                 </div>
@@ -381,8 +413,8 @@ export default function ProjectorTab({
                   }}
                   className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 font-display font-bold text-sm transition-colors whitespace-nowrap ${
                     active
-                      ? "bg-teal-700 text-white border-teal-700"
-                      : "bg-[#FFFDF7] text-slate-800 border-slate-300 hover:border-teal-600"
+                      ? "bg-teal-400 text-slate-950 border-teal-300"
+                      : "bg-slate-800 text-slate-100 border-slate-700 hover:border-teal-400 hover:text-white"
                   }`}
                 >
                   {tool.id === "hundred-square" ? (
@@ -397,14 +429,14 @@ export default function ProjectorTab({
           </div>
 
           {/* Prominent Digital Whiteboard Toggle */}
-          <div className="flex items-center gap-1.5 p-1 bg-slate-100 border border-slate-200 rounded-xl">
+          <div className="flex items-center gap-1.5 p-1 bg-slate-800 border border-slate-700 rounded-xl">
             <button
               type="button"
               onClick={() => setWhiteboardMode("off")}
               className={`px-3 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
                 whiteboardMode === "off"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-teal-400 text-slate-950"
+                  : "text-slate-300 hover:text-white"
               }`}
             >
               Tool Full
@@ -414,8 +446,8 @@ export default function ProjectorTab({
               onClick={() => setWhiteboardMode("split")}
               className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
                 whiteboardMode === "split"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-700 hover:text-slate-950"
+                  ? "bg-teal-400 text-slate-950"
+                  : "text-slate-300 hover:text-white"
               }`}
             >
               <SplitSquareHorizontal className="w-3.5 h-3.5" />
@@ -426,8 +458,8 @@ export default function ProjectorTab({
               onClick={() => setWhiteboardMode("full")}
               className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
                 whiteboardMode === "full"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-700 hover:text-slate-950"
+                  ? "bg-teal-400 text-slate-950"
+                  : "text-slate-300 hover:text-white"
               }`}
             >
               <PenTool className="w-3.5 h-3.5" />
@@ -436,6 +468,104 @@ export default function ProjectorTab({
           </div>
         </div>
       </div>
+
+      {/* Projected Question / Mini-Set High-Contrast Classroom Display */}
+      {projectedQuestions && currentProjectedQ && (
+        <section className="bg-slate-900 border-2 border-teal-400 rounded-3xl p-6 sm:p-8 text-white shadow-md space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="px-3 py-1 rounded-lg bg-teal-400 text-slate-950 text-xs font-extrabold uppercase tracking-wide">
+                {projectedQuestions.sectionLabel}
+              </span>
+              {currentProjectedQ.topicTag && (
+                <span className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-teal-200 text-xs font-semibold">
+                  {currentProjectedQ.topicTag}
+                </span>
+              )}
+              {projectedQuestions.questions.length > 1 && (
+                <span className="font-mono text-xs font-bold text-slate-300 tabular-nums">
+                  Question {projectedQuestions.activeIndex + 1} of{" "}
+                  {projectedQuestions.questions.length}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {projectedQuestions.questions.length > 1 && (
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => stepProjectedQuestion(-1)}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white hover:bg-slate-700"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    Prev
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stepProjectedQuestion(1)}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white hover:bg-slate-700"
+                  >
+                    Next
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setRevealProjectedAnswer((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
+                  revealProjectedAnswer
+                    ? "bg-amber-400 text-slate-950 hover:bg-amber-300"
+                    : "bg-teal-400 text-slate-950 hover:bg-teal-300"
+                }`}
+              >
+                {revealProjectedAnswer ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+                {revealProjectedAnswer ? "Hide Answer" : "Reveal Answer"}
+              </button>
+
+              {whiteboardMode === "off" && (
+                <button
+                  type="button"
+                  onClick={() => setWhiteboardMode("split")}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-teal-200 hover:bg-slate-700"
+                >
+                  <PenTool className="w-3.5 h-3.5" />
+                  Open Whiteboard
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => onUpdateProjectedQuestions(null)}
+                className="p-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-700"
+                aria-label="Close projected question"
+                title="Clear question from board"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-slate-950/60 border border-slate-800 rounded-2xl p-6 sm:p-8 text-center space-y-4">
+            <p className="font-display text-2xl sm:text-4xl font-extrabold text-white leading-snug text-balance">
+              {currentProjectedQ.prompt}
+            </p>
+
+            {revealProjectedAnswer && (
+              <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-400/15 border-2 border-teal-400 text-teal-200 font-display text-xl sm:text-2xl font-extrabold">
+                <span>Answer:</span>
+                <span className="text-white">{currentProjectedQ.answer}</span>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Main Projector Stage */}
       {whiteboardMode === "full" ? (
@@ -451,16 +581,16 @@ export default function ProjectorTab({
           <div
             className={
               whiteboardMode === "split"
-                ? "xl:col-span-7 bg-[#FFFDF7] border-2 border-slate-200 rounded-3xl p-4 sm:p-5"
-                : "bg-[#FFFDF7] border-2 border-slate-200 rounded-3xl p-5 sm:p-7"
+                ? "xl:col-span-7 bg-[#FFFDF7] border-2 border-slate-300 rounded-3xl p-4 sm:p-5"
+                : "bg-[#FFFDF7] border-2 border-slate-300 rounded-3xl p-5 sm:p-7"
             }
           >
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
               <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
                 {TOOL_LABELS[activeTool]}
               </h2>
               {activeGroup && activeDayLesson && (
-                <span className="text-xs font-semibold text-slate-600">
+                <span className="px-2.5 py-1 rounded-lg bg-slate-900 text-teal-300 text-xs font-bold">
                   {WEEKDAY_FULL_LABELS[effectiveDay]} · {activeDayLesson.title}
                 </span>
               )}

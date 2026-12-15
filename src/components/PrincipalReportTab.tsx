@@ -14,6 +14,7 @@ import {
   getRagColour,
   getRagStatus,
 } from "../utils/analytics";
+import { TAB_THEMES } from "../utils/tabThemes";
 import SchoolBadge from "./SchoolBadge";
 
 interface PrincipalReportTabProps {
@@ -67,15 +68,17 @@ export default function PrincipalReportTab({
         )
       : 100;
 
+  const theme = TAB_THEMES.report;
+
   return (
     <div className="space-y-8">
-      {/* Top Action Header (Hidden in Print) */}
-      <div className="no-print flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      {/* Crisp Plum / Navy Top Action Banner (Hidden in Print) */}
+      <div className={`no-print rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${theme.bannerClasses}`}>
         <div>
-          <p className="text-xs font-medium text-teal-700 mb-1">
+          <p className={`text-xs font-semibold mb-1 ${theme.bannerKicker}`}>
             A4 Print-Optimised Governance &amp; Impact Summary · GL PTM Baselines &amp; CCEA Strands
           </p>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+          <h1 className={`text-2xl sm:text-3xl font-bold tracking-tight ${theme.bannerTitle}`}>
             Printable End-of-Term Principal Report
           </h1>
         </div>
@@ -83,22 +86,22 @@ export default function PrincipalReportTab({
         <button
           type="button"
           onClick={handlePrintTermReport}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-teal-700 text-white font-bold text-sm hover:bg-teal-800 transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-white text-[#3B0764] font-bold text-sm hover:bg-purple-50 transition-colors whitespace-nowrap shrink-0"
         >
-          <Printer className="w-4 h-4" />
+          <Printer className="w-4 h-4 text-[#581C87]" />
           Print / Save Term Report as PDF
         </button>
       </div>
 
       {/* Printable A4 Report Sheet */}
-      <article className="bg-white border border-slate-200 rounded-xl p-6 sm:p-10 space-y-8 print-flat print:border-0 print:p-0">
+      <article className="bg-white border border-purple-200/80 rounded-xl p-6 sm:p-10 space-y-8 print-flat print:border-0 print:p-0">
         {/* Formal Report Header */}
-        <header className="pb-6 border-b-2 border-slate-900 space-y-4">
+        <header className="pb-6 border-b-2 border-[#1E1B4B] space-y-4">
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
             <div className="flex items-start gap-4 flex-1">
               <SchoolBadge className="w-16 h-16 shrink-0" />
               <div className="space-y-2 flex-1">
-                <div className="inline-flex items-center gap-2 text-xs font-bold text-teal-800">
+                <div className="inline-flex items-center gap-2 text-xs font-bold text-[#581C87]">
                   <FileText className="w-4 h-4 no-print" />
                   <span>Northern Ireland Primary Numeracy Support — Termly Impact Report</span>
                 </div>
@@ -106,7 +109,7 @@ export default function PrincipalReportTab({
                   type="text"
                   value={state.schoolName}
                   onChange={(e) => onUpdateReportMeta({ schoolName: e.target.value })}
-                  className="block w-full font-display text-3xl font-extrabold text-slate-950 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-teal-600 focus:outline-none py-0.5 print:border-0"
+                  className="block w-full font-display text-3xl font-extrabold text-slate-950 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-purple-700 focus:outline-none py-0.5 print:border-0"
                   aria-label="School Name"
                 />
                 <div className="flex flex-wrap gap-3 text-sm text-slate-600">
@@ -282,7 +285,7 @@ export default function PrincipalReportTab({
                                 <span className="mx-1.5 text-slate-300">|</span>
                                 Check-In:{" "}
                                 <strong>{basePct !== null ? `${basePct}%` : "—"}</strong> →{" "}
-                                <strong className="text-teal-800">
+                                <strong className="text-[#581C87]">
                                   {latestPct !== null ? `${latestPct}%` : "—"}
                                 </strong>
                                 {a.accuracyGain !== null && (
@@ -303,18 +306,18 @@ export default function PrincipalReportTab({
                                 onClick={() =>
                                   onOpenProfileCard(group.id, a.pupil.id, false)
                                 }
-                                className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+                                className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-purple-200 bg-purple-50/60 text-xs font-semibold text-[#3B0764] hover:bg-purple-100 whitespace-nowrap"
                               >
-                                <Printer className="w-3.5 h-3.5 text-teal-700" />
+                                <Printer className="w-3.5 h-3.5 text-[#581C87]" />
                                 Print Pupil Profile Card
                               </button>
                             </div>
                           </div>
 
                           {/* Current Pupil Snapshot Narrative in Term Report */}
-                          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 leading-relaxed space-y-1">
+                          <div className="p-3 rounded-lg bg-purple-50/40 border border-purple-200/70 text-xs text-slate-800 leading-relaxed space-y-1 print:bg-slate-50 print:border-slate-200">
                             <div>
-                              <span className="font-bold text-teal-900">
+                              <span className="font-bold text-[#3B0764]">
                                 Pupil Snapshot:{" "}
                               </span>
                               {snapshot.narrative}

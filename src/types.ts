@@ -157,6 +157,36 @@ export interface PupilDifferentiationItem {
   manipulative: string;
 }
 
+export type SpiralQuestionSection =
+  | "warmupRetrieval"
+  | "coreFocus"
+  | "stretchReasoning";
+
+export interface SpiralQuestion {
+  id: string;
+  prompt: string;
+  answer: string;
+  topicTag?: string;
+  section: SpiralQuestionSection;
+}
+
+export interface SpiralQuestionBank {
+  warmupRetrieval: SpiralQuestion[];
+  coreFocus: SpiralQuestion[];
+  stretchReasoning: SpiralQuestion[];
+  updatedAt: string;
+  generatedByAI?: boolean;
+}
+
+export interface ProjectedQuestionSet {
+  groupId: string;
+  day: Weekday;
+  title: string;
+  sectionLabel: string;
+  questions: SpiralQuestion[];
+  activeIndex: number;
+}
+
 export interface LessonPlan {
   day?: Weekday;
   title: string;
@@ -171,6 +201,7 @@ export interface LessonPlan {
   showMeCheck: string;
   pupilDifferentiation?: PupilDifferentiationItem[];
   resourcesNeeded: string[];
+  questionBank?: SpiralQuestionBank;
   updatedAt: string;
   updatedByAI?: boolean;
 }
