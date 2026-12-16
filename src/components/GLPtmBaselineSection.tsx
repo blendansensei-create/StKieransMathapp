@@ -14,6 +14,8 @@ interface GLPtmBaselineSectionProps {
   groupId: string;
   onSaveBaseline: (groupId: string, pupilId: string, baseline: GLPtmBaseline) => void;
   compact?: boolean;
+  initialEditing?: boolean;
+  onDone?: () => void;
 }
 
 export default function GLPtmBaselineSection({
@@ -21,9 +23,11 @@ export default function GLPtmBaselineSection({
   groupId,
   onSaveBaseline,
   compact = false,
+  initialEditing = false,
+  onDone,
 }: GLPtmBaselineSectionProps) {
   const existing = pupil.glPtmBaseline;
-  const [editing, setEditing] = useState(!existing);
+  const [editing, setEditing] = useState(initialEditing || !existing);
   const [assessmentWindow, setAssessmentWindow] = useState(
     existing?.assessmentWindow ?? "Autumn 2026"
   );
@@ -38,7 +42,7 @@ export default function GLPtmBaselineSection({
 
   useEffect(() => {
     const b = pupil.glPtmBaseline;
-    setEditing(!b);
+    setEditing(initialEditing || !b);
     setAssessmentWindow(b?.assessmentWindow ?? "Autumn 2026");
     setSas(String(b?.sas ?? 88));
     setStanine(String(b?.stanine ?? 3));
@@ -46,7 +50,7 @@ export default function GLPtmBaselineSection({
     setNotes(b?.notes ?? "");
     setRecordedDate(b?.recordedDate ?? new Date().toISOString().slice(0, 10));
     setError(null);
-  }, [pupil.id, pupil.glPtmBaseline]);
+  }, [pupil.id, pupil.glPtmBaseline, initialEditing]);
 
   function toggleStrand(strand: string) {
     setWeakStrands((prev) =>
@@ -77,6 +81,7 @@ export default function GLPtmBaselineSection({
     });
     setEditing(false);
     setError(null);
+    onDone?.();
   }
 
   const band = existing ? getSasBand(existing.sas) : null;
@@ -219,10 +224,13 @@ export default function GLPtmBaselineSection({
           </div>
 
           <div className="flex items-center justify-end gap-2">
-            {existing && (
+            {(existing || onDone) && (
               <button
                 type="button"
-                onClick={() => setEditing(false)}
+                onClick={() => {
+                  setEditing(false);
+                  onDone?.();
+                }}
                 className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <X className="w-3.5 h-3.5" />

@@ -13,11 +13,13 @@ import {
   KeyRound,
   MonitorPlay,
   RotateCcw,
+  Sparkles,
   Trash2,
   Upload,
   X,
 } from "lucide-react";
 import AssessmentTab from "./components/AssessmentTab";
+import { BulkPtmUpdateItem } from "./components/BulkPtmImportModal";
 import PlannerTab from "./components/PlannerTab";
 import PrincipalReportTab from "./components/PrincipalReportTab";
 import ProgressTab from "./components/ProgressTab";
@@ -25,6 +27,7 @@ import ProjectorTab from "./components/ProjectorTab";
 import PupilProfileCard from "./components/PupilProfileCard";
 import SchoolBadge from "./components/SchoolBadge";
 import TeacherLogTab from "./components/TeacherLogTab";
+import WhatsNewModal from "./components/WhatsNewModal";
 import { EMPTY_HUB_STATE, createDemoHubState } from "./data/demoData";
 import {
   GLPtmBaseline,
@@ -65,6 +68,7 @@ import {
 import { TAB_THEMES } from "./utils/tabThemes";
 
 const STORAGE_KEY = "ni_numeracy_hub_v1";
+const LAST_SEEN_VERSION_KEY = "stkierans_last_seen_version";
 
 function migrateHubState(parsed: HubState): HubState {
   const demo = createDemoHubState();
@@ -243,6 +247,34 @@ export default function App() {
   // Toast notifications & confirmations
   const [toast, setToast] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+
+  // What's New & Release Notes modal (auto-opens once when a new version deploys)
+  const [showWhatsNew, setShowWhatsNew] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(LAST_SEEN_VERSION_KEY) !== __APP_VERSION__;
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    if (showWhatsNew) {
+      try {
+        window.localStorage.setItem(LAST_SEEN_VERSION_KEY, __APP_VERSION__);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, [showWhatsNew]);
+
+  function handleCloseWhatsNew() {
+    try {
+      window.localStorage.setItem(LAST_SEEN_VERSION_KEY, __APP_VERSION__);
+    } catch {
+      // Ignore storage errors
+    }
+    setShowWhatsNew(false);
+  }
 
   // Single-page A4 Pupil Profile Card overlay state
   const [profileCardTarget, setProfileCardTarget] = useState<{
@@ -844,6 +876,30 @@ export default function App() {
     );
   }
 
+  // Bulk Save GL Assessment PTM Baselines from CSV / Excel Paste
+  function handleBulkSaveGlPtmBaselines(updates: BulkPtmUpdateItem[]) {
+    if (updates.length === 0) return;
+    const byKey = new Map(
+      updates.map((u) => [`${u.groupId}:${u.pupilId}`, u.baseline])
+    );
+    setHubState((prev) => ({
+      ...prev,
+      groups: prev.groups.map((g) => ({
+        ...g,
+        pupils: g.pupils.map((p) => {
+          const nextBaseline = byKey.get(`${g.id}:${p.id}`);
+          return nextBaseline ? { ...p, glPtmBaseline: nextBaseline } : p;
+        }),
+      })),
+    }));
+    showToast(
+      "ok",
+      `Updated GL Assessment PTM Baselines for ${updates.length} ${
+        updates.length === 1 ? "pupil" : "pupils"
+      }.`
+    );
+  }
+
   // Refresh Individual Current Pupil Snapshot with Gemini 3.5 Flash Lite
   async function handleRefreshPupilSnapshot(groupId: string, pupilId: string) {
     const group = hubState.groups.find((g) => g.id === groupId);
@@ -909,16 +965,34 @@ export default function App() {
     setHubState((prev) => ({ ...prev, ...patch }));
   }
 
-  function handleProjectQuestions(payload: ProjectedQuestionSet) {
-    const grp = hubState.groups.find((g) => g.id === payload.groupId);
-    setSelectedGroupId(payload.groupId);
-    setSelectedDay(payload.day);
+  function handleOpenQuestionBankInProjector(groupId: string, day: Weekday) {
+    const grp = hubState.groups.find((g) => g.id === groupId);
+    setSelectedGroupId(groupId);
+    setSelectedDay(day);
     if (grp) {
-      const l = getLessonForDay(grp, payload.day);
-      setProjectorTool(l.recommendedTool);
-      setProjectorVisualConfig(l.visualConfig);
+      const lesson = getLessonForDay(grp, day);
+      setProjectorTool(lesson.recommendedTool);
+      setProjectorVisualConfig(lesson.visualConfig);
+      const dayIdx = Math.max(0, SCHEDULE_DAYS[grp.schedule].indexOf(day));
+      const groupLogs = hubState.sessionLogs.filter((l) => l.groupId === grp.id);
+      const bank =
+        lesson.questionBank ?? buildStarterQuestionBank(grp, lesson, groupLogs, dayIdx);
+      const allQs = [
+        ...bank.warmupRetrieval,
+        ...bank.coreFocus,
+        ...bank.stretchReasoning,
+      ];
+      if (allQs.length > 0) {
+        setProjectedQuestions({
+          groupId: grp.id,
+          day,
+          title: lesson.title,
+          sectionLabel: `Spiral Question Bank (${WEEKDAY_FULL_LABELS[day]})`,
+          questions: allQs,
+          activeIndex: 0,
+        });
+      }
     }
-    setProjectedQuestions(payload);
     setActiveTab("projector");
   }
 
@@ -942,30 +1016,39 @@ export default function App() {
           <div className={`h-1 w-full transition-colors ${activeTheme.topStripeBg}`} />
 
           <div className="max-w-[1380px] mx-auto px-4 sm:px-6 min-h-16 py-2 flex flex-wrap items-center justify-between gap-3">
-            {/* St Kieran's Primary School Crest + Wordmark + v1.3 Build Badge */}
-            <button
-              type="button"
-              onClick={() => setActiveTab("planner")}
-              className="flex items-center gap-3 text-left shrink-0 group"
-            >
-              <SchoolBadge className="w-10 h-10 shrink-0" />
-              <div className="leading-tight">
-                <div className="font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-950 group-hover:text-emerald-800 transition-colors whitespace-nowrap">
-                  St Kieran&apos;s Primary School
-                </div>
-                <div className="flex items-center gap-2 mt-0.5">
-                  <span className="text-[11px] font-semibold text-emerald-800 whitespace-nowrap">
+            {/* St Kieran's Primary School Crest + Wordmark + Clickable v1.5 What's New Button */}
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveTab("planner")}
+                className="flex items-center gap-3 text-left shrink-0 group"
+              >
+                <SchoolBadge className="w-10 h-10 shrink-0" />
+                <div className="leading-tight">
+                  <div className="font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-950 group-hover:text-emerald-800 transition-colors whitespace-nowrap">
+                    St Kieran&apos;s Primary School
+                  </div>
+                  <div className="text-[11px] font-semibold text-emerald-800 whitespace-nowrap mt-0.5">
                     NI Numeracy Support Hub
-                  </span>
-                  <span
-                    className="inline-flex items-center px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 font-mono text-[10px] font-semibold text-slate-600 tabular-nums whitespace-nowrap"
-                    title={`Deployed build: ${__APP_VERSION__} (${__APP_BUILD_DATE__})`}
-                  >
-                    {__APP_VERSION__} · {__APP_BUILD_DATE__}
-                  </span>
+                  </div>
                 </div>
-              </div>
-            </button>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowWhatsNew(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0"
+                title={`View Update Guide & Release Notes (${__APP_VERSION__} · ${__APP_BUILD_DATE__})`}
+              >
+                <span className="font-mono text-[11px] font-bold text-slate-800 tabular-nums">
+                  {__APP_VERSION__} · {__APP_BUILD_DATE__}
+                </span>
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-800 text-white text-[10px] font-bold">
+                  <Sparkles className="w-2.5 h-2.5" />
+                  What&apos;s New
+                </span>
+              </button>
+            </div>
 
             {/* Gemini Key + Auto-Backup File Linking + JSON Export/Import + Demo Data */}
             <div className="flex items-center gap-2 overflow-x-auto">
@@ -1173,7 +1256,9 @@ export default function App() {
                 setProjectorVisualConfig(visualConfig);
                 setActiveTab("projector");
               }}
-              onProjectQuestions={handleProjectQuestions}
+              onOpenQuestionBankInProjector={handleOpenQuestionBankInProjector}
+              onSaveGlPtmBaseline={handleSaveGlPtmBaseline}
+              onBulkSaveGlPtmBaselines={handleBulkSaveGlPtmBaselines}
               onOpenTeacherLog={(groupId) => {
                 setSelectedGroupId(groupId);
                 setActiveTab("log");
@@ -1182,10 +1267,8 @@ export default function App() {
                 setProfileCardTarget({ groupId, pupilId, autoPrint })
               }
               onGenerateWeekWithAI={(groupId) => handleGenerateWeekWithAI(groupId)}
-              onGenerateMoreQuestions={handleGenerateMoreQuestions}
               onRefreshPupilSnapshot={handleRefreshPupilSnapshot}
               aiUpdatingGroupId={aiUpdatingGroupId}
-              generatingQuestionsKey={generatingQuestionsKey}
               refreshingSnapshotPupilId={refreshingSnapshotPupilId}
               aiError={aiError}
               onClearAiError={() => setAiError(null)}
@@ -1223,11 +1306,13 @@ export default function App() {
           {activeTab === "projector" && (
             <ProjectorTab
               groups={hubState.groups}
+              sessionLogs={hubState.sessionLogs}
               selectedGroupId={selectedGroupId}
               selectedDay={selectedDay}
               activeTool={projectorTool}
               activeVisualConfig={projectorVisualConfig}
               projectedQuestions={projectedQuestions}
+              generatingQuestionsKey={generatingQuestionsKey}
               onSelectGroup={setSelectedGroupId}
               onSelectDay={setSelectedDay}
               onSelectTool={(tool, cfg) => {
@@ -1235,6 +1320,7 @@ export default function App() {
                 setProjectorVisualConfig(cfg);
               }}
               onUpdateProjectedQuestions={setProjectedQuestions}
+              onGenerateMoreQuestions={handleGenerateMoreQuestions}
             />
           )}
 
@@ -1360,6 +1446,15 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* In-App Update Guide & Release Notes Modal */}
+      {showWhatsNew && (
+        <WhatsNewModal
+          currentVersion={__APP_VERSION__}
+          buildDate={__APP_BUILD_DATE__}
+          onClose={handleCloseWhatsNew}
+        />
       )}
 
       {/* Printable Single-Page A4 Pupil Profile Card Overlay */}

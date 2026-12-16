@@ -2,16 +2,18 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
+  Award,
+  BookOpen,
   Calendar,
   CheckCircle2,
   ClipboardEdit,
   Edit3,
+  FileSpreadsheet,
   Layers,
   Loader2,
   MonitorPlay,
   Plus,
   Printer,
-  RefreshCw,
   Sparkles,
   Trash2,
   UserPlus,
@@ -19,11 +21,11 @@ import {
   X,
 } from "lucide-react";
 import {
+  GLPtmBaseline,
   LessonStatus,
   LessonVisualConfig,
   ManipulativeTool,
   PTMAssessmentRecord,
-  ProjectedQuestionSet,
   Pupil,
   SCHEDULE_DAYS,
   SCHEDULE_LABELS,
@@ -50,8 +52,9 @@ import {
   getPupilAssessments,
 } from "../utils/analytics";
 import { TAB_THEMES } from "../utils/tabThemes";
+import BulkPtmImportModal, { BulkPtmUpdateItem } from "./BulkPtmImportModal";
 import CurrentPupilSnapshotCard from "./CurrentPupilSnapshotCard";
-import SpiralQuestionBankPanel from "./SpiralQuestionBankPanel";
+import GLPtmBaselineSection from "./GLPtmBaselineSection";
 
 interface PlannerTabProps {
   groups: SupportGroup[];
@@ -69,14 +72,14 @@ interface PlannerTabProps {
     tool: ManipulativeTool,
     visualConfig?: LessonVisualConfig
   ) => void;
-  onProjectQuestions: (payload: ProjectedQuestionSet) => void;
+  onOpenQuestionBankInProjector: (groupId: string, day: Weekday) => void;
+  onSaveGlPtmBaseline: (groupId: string, pupilId: string, baseline: GLPtmBaseline) => void;
+  onBulkSaveGlPtmBaselines: (updates: BulkPtmUpdateItem[]) => void;
   onOpenTeacherLog: (groupId: string) => void;
   onOpenProfileCard: (groupId: string, pupilId: string, autoPrint?: boolean) => void;
   onGenerateWeekWithAI: (groupId: string) => Promise<void>;
-  onGenerateMoreQuestions: (groupId: string, day: Weekday) => Promise<void>;
   onRefreshPupilSnapshot: (groupId: string, pupilId: string) => Promise<void>;
   aiUpdatingGroupId: string | null;
-  generatingQuestionsKey: string | null;
   refreshingSnapshotPupilId: string | null;
   aiError: string | null;
   onClearAiError: () => void;
@@ -121,14 +124,14 @@ export default function PlannerTab({
   onSaveGroup,
   onDeleteGroup,
   onLaunchProjector,
-  onProjectQuestions,
+  onOpenQuestionBankInProjector,
+  onSaveGlPtmBaseline,
+  onBulkSaveGlPtmBaselines,
   onOpenTeacherLog,
   onOpenProfileCard,
   onGenerateWeekWithAI,
-  onGenerateMoreQuestions,
   onRefreshPupilSnapshot,
   aiUpdatingGroupId,
-  generatingQuestionsKey,
   refreshingSnapshotPupilId,
   aiError,
   onClearAiError,
@@ -138,6 +141,8 @@ export default function PlannerTab({
   const [editingGroup, setEditingGroup] = useState<SupportGroup | null>(null);
   const [isNewGroup, setIsNewGroup] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [showBulkPtmModal, setShowBulkPtmModal] = useState(false);
+  const [editingPtmPupilId, setEditingPtmPupilId] = useState<string | null>(null);
 
   // Selected pupil for Quick Pre-Lesson Snapshot card
   const [snapshotPupilId, setSnapshotPupilId] = useState<string>("");
@@ -594,14 +599,22 @@ export default function PlannerTab({
               </p>
             </div>
 
-            <div className="pt-4 border-t border-slate-100">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-semibold text-slate-500">
-                  Group Roster ({activeGroup.pupils.length} pupils)
+            <div className="pt-4 border-t border-slate-100 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-700">
+                  Pupil Roster ({activeGroup.pupils.length} pupils)
                 </span>
-                <span className="text-xs text-slate-400">GL SAS / Check-in</span>
+                <button
+                  type="button"
+                  onClick={() => setShowBulkPtmModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-800 text-white text-xs font-bold hover:bg-emerald-900 transition-colors whitespace-nowrap"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  Upload / Paste PTM Data
+                </button>
               </div>
-              <div className="divide-y divide-slate-100">
+
+              <div className="space-y-2">
                 {activeGroup.pupils.map((pupil) => {
                   const history = getPupilAssessments(pupil.id, assessments);
                   const latest = history[history.length - 1];
@@ -610,28 +623,51 @@ export default function PlannerTab({
                     <div
                       key={pupil.id}
                       onClick={() => setSnapshotPupilId(pupil.id)}
-                      className={`py-2.5 px-2 -mx-2 rounded-lg flex items-center justify-between gap-2 text-sm cursor-pointer transition-colors ${
-                        isFocusedPupil ? "bg-teal-50/70" : "hover:bg-slate-50"
+                      className={`p-3 rounded-xl border transition-colors cursor-pointer space-y-2 ${
+                        isFocusedPupil
+                          ? "bg-emerald-50/70 border-emerald-300"
+                          : "bg-slate-50/50 border-slate-200 hover:bg-white"
                       }`}
                     >
-                      <div>
-                        <div className="font-semibold text-slate-900">{pupil.name}</div>
-                        <div className="text-xs text-slate-500">
-                          {YEAR_GROUP_META[pupil.yearGroup].label} ·{" "}
-                          {YEAR_GROUP_META[pupil.yearGroup].ptmLevel}
+                      <div className="flex items-start justify-between gap-2 text-sm">
+                        <div>
+                          <div className="font-bold text-slate-900">{pupil.name}</div>
+                          <div className="text-xs text-slate-500">
+                            {YEAR_GROUP_META[pupil.yearGroup].label} ·{" "}
+                            {YEAR_GROUP_META[pupil.yearGroup].ptmLevel}
+                          </div>
+                        </div>
+                        <div className="text-right tabular-nums">
+                          <div className="text-xs font-mono font-bold text-slate-900">
+                            {pupil.glPtmBaseline
+                              ? `SAS ${pupil.glPtmBaseline.sas} · St ${pupil.glPtmBaseline.stanine}`
+                              : "No GL SAS"}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {latest
+                              ? `${Math.round((latest.correctCount / latest.totalQuestions) * 100)}% · ${formatShortDate(latest.date)}`
+                              : "No check-in"}
+                          </div>
                         </div>
                       </div>
-                      <div className="text-right tabular-nums">
-                        <div className="text-xs font-mono font-bold text-slate-900">
-                          {pupil.glPtmBaseline
-                            ? `SAS ${pupil.glPtmBaseline.sas}`
-                            : "No GL SAS"}
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          {latest
-                            ? `${Math.round((latest.correctCount / latest.totalQuestions) * 100)}% · ${formatShortDate(latest.date)}`
-                            : "No check-in"}
-                        </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70">
+                        <span className="text-[11px] text-slate-500 truncate">
+                          {pupil.glPtmBaseline?.weakStrands[0]
+                            ? `Focus: ${pupil.glPtmBaseline.weakStrands[0]}`
+                            : "Log GL PTM strands"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingPtmPupilId(pupil.id);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-300 bg-white text-emerald-900 text-[11px] font-bold hover:bg-emerald-50 transition-colors whitespace-nowrap shrink-0"
+                        >
+                          <Award className="w-3 h-3 text-emerald-700" />
+                          PTM Baseline
+                        </button>
                       </div>
                     </div>
                   );
@@ -916,21 +952,39 @@ export default function PlannerTab({
               </div>
             </div>
 
-            {/* Large Spiral Question Bank for Active Day (Prior Retrieval + Core Focus + Stretch) */}
+            {/* Compact Spiral Question Bank Launcher (Full bank lives in Lesson Projector) */}
             {activeQuestionBank && (
-              <SpiralQuestionBankPanel
-                groupId={activeGroup.id}
-                day={effectiveDay}
-                lessonTitle={activeDayLesson.title}
-                bank={activeQuestionBank}
-                generatingMore={
-                  generatingQuestionsKey === `${activeGroup.id}:${effectiveDay}`
-                }
-                onGenerateMore={() =>
-                  onGenerateMoreQuestions(activeGroup.id, effectiveDay)
-                }
-                onSendToProjector={onProjectQuestions}
-              />
+              <div className="bg-white border border-emerald-200/80 rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-slate-900 text-teal-300 flex items-center justify-center shrink-0 mt-0.5">
+                    <BookOpen className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-slate-900">
+                      Spiral Question Bank Ready — {WEEKDAY_FULL_LABELS[effectiveDay]} (
+                      {activeQuestionBank.warmupRetrieval.length +
+                        activeQuestionBank.coreFocus.length +
+                        activeQuestionBank.stretchReasoning.length}{" "}
+                      questions)
+                    </div>
+                    <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                      {activeQuestionBank.warmupRetrieval.length} Prior Retrieval ·{" "}
+                      {activeQuestionBank.coreFocus.length} Core Focus ·{" "}
+                      {activeQuestionBank.stretchReasoning.length} Stretch &amp; Reasoning · Clickable questions, Prev/Next &amp; Reveal Answer on Board
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenQuestionBankInProjector(activeGroup.id, effectiveDay)
+                  }
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 text-teal-300 text-xs font-bold hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <MonitorPlay className="w-4 h-4" />
+                  Open Question Bank in Projector
+                </button>
+              </div>
             )}
 
             {/* Quick Pre-Lesson Pupil Snapshot Strip (Accessible directly from Planner Group View) */}
@@ -1167,6 +1221,50 @@ export default function PlannerTab({
           </div>
         </div>
       )}
+
+      {/* Bulk Upload / Paste GL PTM Data Modal */}
+      {showBulkPtmModal && activeGroup && (
+        <BulkPtmImportModal
+          activeGroup={activeGroup}
+          allGroups={groups}
+          onApplyUpdates={onBulkSaveGlPtmBaselines}
+          onClose={() => setShowBulkPtmModal(false)}
+        />
+      )}
+
+      {/* Individual Pupil GL PTM Baseline Edit Modal */}
+      {editingPtmPupilId && activeGroup && (() => {
+        const targetPupil = activeGroup.pupils.find((p) => p.id === editingPtmPupilId);
+        if (!targetPupil) return null;
+        return (
+          <div
+            className="no-print fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Edit GL PTM Baseline for ${targetPupil.name}`}
+          >
+            <div className="w-full max-w-2xl my-auto">
+              <div className="flex justify-end mb-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingPtmPupilId(null)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white text-slate-700 text-xs font-bold hover:bg-slate-100"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  Close
+                </button>
+              </div>
+              <GLPtmBaselineSection
+                pupil={targetPupil}
+                groupId={activeGroup.id}
+                onSaveBaseline={onSaveGlPtmBaseline}
+                initialEditing
+                onDone={() => setEditingPtmPupilId(null)}
+              />
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Delete Group Confirmation Modal */}
       {confirmDeleteId && (
