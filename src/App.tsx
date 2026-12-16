@@ -517,6 +517,7 @@ export default function App() {
     };
     const groupLogs = sessionLogs.filter((l) => l.groupId === group.id);
 
+    const allHubPupils = hubState.groups.flatMap((g) => g.pupils);
     const bankResults = await Promise.allSettled(
       entries.map(([day, lesson]) =>
         requestLessonQuestionBankAI({
@@ -527,6 +528,7 @@ export default function App() {
           assessments,
           sessionLogs,
           appendMode: false,
+          allPupils: allHubPupils,
         })
       )
     );
@@ -606,6 +608,7 @@ export default function App() {
         sessionLogs: hubState.sessionLogs,
         targetDays,
         latestLog,
+        allPupils: hubState.groups.flatMap((g) => g.pupils),
         triggerSource,
       });
 
@@ -664,6 +667,7 @@ export default function App() {
         sessionLogs: hubState.sessionLogs,
         existingBank,
         appendMode: true,
+        allPupils: hubState.groups.flatMap((g) => g.pupils),
       });
 
       mergeWeeklyLessonsIntoState(
@@ -769,6 +773,7 @@ export default function App() {
         sessionLogs: nextLogs,
         targetDays,
         latestLog: entry,
+        allPupils: hubState.groups.flatMap((g) => g.pupils),
         triggerSource: "Post-Lesson Teacher Log",
       });
 
@@ -829,6 +834,7 @@ export default function App() {
         targetDays,
         latestLog,
         latestAssessment: record,
+        allPupils: hubState.groups.flatMap((g) => g.pupils),
         triggerSource: "PTM-Style Adaptive Check-in",
       });
 
@@ -921,6 +927,7 @@ export default function App() {
         group,
         assessments: hubState.assessments,
         sessionLogs: hubState.sessionLogs,
+        allPupils: hubState.groups.flatMap((g) => g.pupils),
       });
 
       setHubState((prev) => ({

@@ -2,6 +2,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import {
   LessonPlan,
   LessonStatus,
+  LessonVisualConfig,
   ManipulativeTool,
   NIStrand,
   PTMAssessmentRecord,
@@ -20,6 +21,7 @@ import {
   YEAR_GROUP_META,
 } from "../types";
 import { getAssessmentAccuracyPct, getPupilAssessments } from "./analytics";
+import { PrivacyContext, createPrivacyContext } from "./privacyLayer";
 
 export const GEMINI_MODEL = "gemini-3.5-flash-lite";
 export const GEMINI_KEY_STORAGE = "ni_numeracy_hub_gemini_key";
@@ -119,13 +121,30 @@ function sanitizeToolForStrand(
 
   if (strand === "Handling Data") return "data-visualizer";
   if (strand === "Measures") {
-    if (hint.includes("clock") || hint.includes("time") || hint.includes("quarter") || hint.includes("minute")) {
+    if (
+      hint.includes("clock") ||
+      hint.includes("time") ||
+      hint.includes("quarter") ||
+      hint.includes("minute")
+    ) {
       return "clock";
     }
-    if (hint.includes("coin") || hint.includes("money") || hint.includes("£") || hint.includes("pence") || hint.includes("change")) {
+    if (
+      hint.includes("coin") ||
+      hint.includes("money") ||
+      hint.includes("£") ||
+      hint.includes("pence") ||
+      hint.includes("change")
+    ) {
       return "uk-money";
     }
-    if (hint.includes("ruler") || hint.includes("cm") || hint.includes("mm") || hint.includes("length") || hint.includes("perimeter")) {
+    if (
+      hint.includes("ruler") ||
+      hint.includes("cm") ||
+      hint.includes("mm") ||
+      hint.includes("length") ||
+      hint.includes("perimeter")
+    ) {
       return "ruler";
     }
     return "jug-scales";
@@ -134,21 +153,45 @@ function sanitizeToolForStrand(
     if (hint.includes("symmetr") || hint.includes("mirror") || hint.includes("reflect")) {
       return "symmetry-grid";
     }
-    if (hint.includes("angle") || hint.includes("acute") || hint.includes("obtuse") || hint.includes("right angle")) {
+    if (
+      hint.includes("angle") ||
+      hint.includes("acute") ||
+      hint.includes("obtuse") ||
+      hint.includes("right angle")
+    ) {
       return "angle-comparer";
     }
-    if (hint.includes("coord") || hint.includes("compass") || hint.includes("turn") || hint.includes("clockwise")) {
+    if (
+      hint.includes("coord") ||
+      hint.includes("compass") ||
+      hint.includes("turn") ||
+      hint.includes("clockwise")
+    ) {
       return "coord-compass";
     }
     return "shape-explorer";
   }
-  if (hint.includes("fraction") || hint.includes("half") || hint.includes("quarter") || hint.includes("third")) {
+  if (
+    hint.includes("fraction") ||
+    hint.includes("half") ||
+    hint.includes("quarter") ||
+    hint.includes("third")
+  ) {
     return "fraction-visual";
   }
-  if (hint.includes("base-10") || hint.includes("place value") || hint.includes("exchange") || hint.includes("3-digit")) {
+  if (
+    hint.includes("base-10") ||
+    hint.includes("place value") ||
+    hint.includes("exchange") ||
+    hint.includes("3-digit")
+  ) {
     return "base-10";
   }
-  if (hint.includes("bar model") || hint.includes("number line") || hint.includes("part-whole")) {
+  if (
+    hint.includes("bar model") ||
+    hint.includes("number line") ||
+    hint.includes("part-whole")
+  ) {
     return "part-whole-number-line";
   }
   return "ten-frames";
@@ -157,8 +200,9 @@ function sanitizeToolForStrand(
 function parseVisualConfigJson(
   rawJson: unknown,
   tool: ManipulativeTool,
-  summary: string
-): import("../types").LessonVisualConfig | undefined {
+  summary: string,
+  privacy: PrivacyContext
+): LessonVisualConfig | undefined {
   if (typeof rawJson !== "string" || !rawJson.trim()) return undefined;
   try {
     const cleaned = rawJson
@@ -170,12 +214,17 @@ function parseVisualConfigJson(
     const parsed = JSON.parse(cleaned) as Record<string, unknown>;
     if (!parsed || typeof parsed !== "object") return undefined;
 
-    const cfg: import("../types").LessonVisualConfig = {
-      caption: typeof parsed.caption === "string" ? parsed.caption : summary,
+    const restoredParsed = privacy.deanonymizeValue(parsed);
+
+    const cfg: LessonVisualConfig = {
+      caption:
+        typeof restoredParsed.caption === "string"
+          ? restoredParsed.caption
+          : summary,
     };
 
     // Accept either nested section keys (e.g. parsed.dataVisualizer) OR flat keys matching the tool
-    const sectionMap: Record<ManipulativeTool, keyof import("../types").LessonVisualConfig> = {
+    const sectionMap: Record<ManipulativeTool, keyof LessonVisualConfig> = {
       "hundred-square": "hundredSquare",
       "ten-frames": "tenFrames",
       "base-10": "base10",
@@ -193,12 +242,12 @@ function parseVisualConfigJson(
     };
 
     const key = sectionMap[tool];
-    const nested = parsed[key];
+    const nested = restoredParsed[key];
     if (nested && typeof nested === "object") {
       (cfg as Record<string, unknown>)[key] = nested;
     } else {
       // Flat payload from Gemini: wrap into the matching tool section
-      const rest = { ...parsed };
+      const rest = { ...restoredParsed };
       delete rest.caption;
       if (Object.keys(rest).length > 0) {
         (cfg as Record<string, unknown>)[key] = rest;
@@ -210,17 +259,27 @@ function parseVisualConfigJson(
   }
 }
 
-function buildPupilDossier(
+/**
+ * Builds a strictly minimised, anonymised dossier for a single pupil.
+ * Sends ONLY:
+ *  - anonymous label ("Pupil A", "Pupil B", ...)
+ *  - year group (e.g. P4–P7) & curriculum PTM level
+ *  - GL PTM SAS / Stanine, weak CCEA strands & scrubbed diagnostic notes
+ *  - check-in accuracy / strand breakdown & scrubbed check-in / observation notes
+ * Never includes real pupil names, pupil IDs, school/teacher names, or attendance dates.
+ */
+function buildAnonymizedPupilDossier(
   pupil: Pupil,
   group: SupportGroup,
   assessments: PTMAssessmentRecord[],
-  sessionLogs: SessionLogEntry[]
+  sessionLogs: SessionLogEntry[],
+  privacy: PrivacyContext
 ) {
   const history = getPupilAssessments(pupil.id, assessments);
   const baseline = history.find((a) => a.type === "Baseline") ?? history[0] ?? null;
   const latest = history[history.length - 1] ?? null;
 
-  const recentLogs = sessionLogs
+  const recentCheckInNotes = sessionLogs
     .filter((l) => l.groupId === group.id)
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 3)
@@ -228,45 +287,44 @@ function buildPupilDossier(
       const pl = l.pupilLogs.find((x) => x.pupilId === pupil.id);
       if (!pl) return null;
       return {
-        date: l.date,
-        day: l.sessionDay ?? null,
-        lessonTitle: l.lessonTitle,
-        attendance: pl.attendance,
-        effort: pl.effort,
-        understanding: pl.understanding,
-        chips: pl.chips,
-        teacherNote: pl.note,
+        lessonFocus: privacy.anonymizeText(l.lessonTitle),
+        effortOutOf3: pl.effort,
+        understandingOutOf3: pl.understanding,
+        observationTags: pl.chips.map((c) => privacy.anonymizeText(c)),
+        note: pl.note ? privacy.anonymizeText(pl.note) : "",
       };
     })
     .filter(Boolean);
 
   return {
-    pupilName: pupil.name,
+    pupilLabel: privacy.getLabelForPupilId(pupil.id),
     yearGroup: pupil.yearGroup,
     ptmLevel: YEAR_GROUP_META[pupil.yearGroup].ptmLevel,
-    keyStage: YEAR_GROUP_META[pupil.yearGroup].keyStage,
-    glAssessmentPtmBaseline: pupil.glPtmBaseline
+    glPtmBaseline: pupil.glPtmBaseline
       ? {
-          assessmentWindow: pupil.glPtmBaseline.assessmentWindow,
           sas: pupil.glPtmBaseline.sas,
           stanine: pupil.glPtmBaseline.stanine,
-          priorityWeakCceaStrands: pupil.glPtmBaseline.weakStrands,
-          diagnosticNotes: pupil.glPtmBaseline.notes,
+          weakCceaStrands: pupil.glPtmBaseline.weakStrands,
+          notes: pupil.glPtmBaseline.notes
+            ? privacy.anonymizeText(pupil.glPtmBaseline.notes)
+            : "",
         }
       : null,
-    adaptiveCheckInHistory: {
-      totalCheckIns: history.length,
+    checkInProgress: {
       baselineAccuracyPct: baseline ? getAssessmentAccuracyPct(baseline) : null,
       latestAccuracyPct: latest ? getAssessmentAccuracyPct(latest) : null,
-      latestCorrectOutOf12: latest ? `${latest.correctCount}/${latest.totalQuestions}` : null,
+      latestCorrectOutOf12: latest
+        ? `${latest.correctCount}/${latest.totalQuestions}`
+        : null,
       latestStrandScoresPct: latest?.strandScores ?? null,
       latestProcessScoresPct: latest?.processScores ?? null,
       recentErrorPatterns: history
         .slice(-2)
-        .flatMap((h) => h.missedTopics ?? []),
+        .flatMap((h) => h.missedTopics ?? [])
+        .map((t) => privacy.anonymizeText(t)),
     },
-    recentTeacherLogs: recentLogs,
-    teacherProfileNote: pupil.profileNote || null,
+    checkInNotes: recentCheckInNotes,
+    teacherNotes: pupil.profileNote ? privacy.anonymizeText(pupil.profileNote) : null,
   };
 }
 
@@ -278,6 +336,7 @@ export interface RequestWeeklyLessonsArgs {
   targetDays: Weekday[];
   latestLog?: SessionLogEntry | null;
   latestAssessment?: PTMAssessmentRecord | null;
+  allPupils?: Pupil[];
   triggerSource:
     | "New Group Creation"
     | "Generate / Refresh Week's Lessons"
@@ -293,17 +352,21 @@ export async function requestWeeklyLessonsAI({
   targetDays,
   latestLog,
   latestAssessment,
+  allPupils = [],
   triggerSource,
 }: RequestWeeklyLessonsArgs): Promise<Partial<Record<Weekday, LessonPlan>>> {
   const key = resolveApiKey(apiKey);
   const ai = new GoogleGenAI({ apiKey: key });
+
+  // Privacy Layer: map every pupil to "Pupil A", "Pupil B", ... before touching Gemini
+  const privacy = createPrivacyContext(group.pupils, allPupils);
 
   const allScheduledDays = SCHEDULE_DAYS[group.schedule];
   const daysToGenerate: Weekday[] =
     targetDays.length > 0 ? targetDays : allScheduledDays;
 
   const pupilsDossier = group.pupils.map((p) =>
-    buildPupilDossier(p, group, assessments, sessionLogs)
+    buildAnonymizedPupilDossier(p, group, assessments, sessionLogs, privacy)
   );
 
   const earlierDaysContext = allScheduledDays
@@ -313,7 +376,7 @@ export async function requestWeeklyLessonsAI({
       return existing
         ? {
             day: d,
-            title: existing.title,
+            title: privacy.anonymizeText(existing.title),
             targetStrand: existing.targetStrand,
             status: existing.status,
           }
@@ -323,39 +386,36 @@ export async function requestWeeklyLessonsAI({
 
   const latestLogContext = latestLog
     ? {
-        date: latestLog.date,
         sessionDay: latestLog.sessionDay ?? null,
-        lessonTaught: latestLog.lessonTitle,
+        lessonTaught: privacy.anonymizeText(latestLog.lessonTitle),
         pupilEntries: latestLog.pupilLogs.map((pl) => ({
-          pupilName:
-            group.pupils.find((p) => p.id === pl.pupilId)?.name ?? "Pupil",
-          attendance: pl.attendance,
-          effort: pl.effort,
-          understanding: pl.understanding,
-          chips: pl.chips,
-          teacherNote: pl.note,
+          pupilLabel: privacy.getLabelForPupilId(pl.pupilId),
+          effortOutOf3: pl.effort,
+          understandingOutOf3: pl.understanding,
+          observationTags: pl.chips.map((c) => privacy.anonymizeText(c)),
+          note: pl.note ? privacy.anonymizeText(pl.note) : "",
         })),
       }
     : null;
 
   const latestAssessmentContext = latestAssessment
     ? {
-        pupilName:
-          group.pupils.find((p) => p.id === latestAssessment.pupilId)?.name ??
-          "Pupil",
+        pupilLabel: privacy.getLabelForPupilId(latestAssessment.pupilId),
         type: latestAssessment.type,
-        date: latestAssessment.date,
         accuracyPct: getAssessmentAccuracyPct(latestAssessment),
         correctCount: `${latestAssessment.correctCount}/${latestAssessment.totalQuestions}`,
         strandScores: latestAssessment.strandScores,
         processScores: latestAssessment.processScores,
-        missedTopics: latestAssessment.missedTopics ?? [],
+        missedTopics: (latestAssessment.missedTopics ?? []).map((t) =>
+          privacy.anonymizeText(t)
+        ),
       }
     : null;
 
+  const anonymousLabels = group.pupils.map((p) => privacy.getLabelForPupilId(p.id));
   const pupilNamesExact = group.pupils.map((p) => p.name);
 
-  const prompt = `You are an expert Northern Ireland primary school numeracy support specialist at St Kieran's Primary School, aligned with the CCEA Northern Ireland Curriculum (Mathematics & Numeracy, Primary 2–Primary 7) and GL Assessment Progress Test in Maths (PTM 6–11).
+  const rawPrompt = `You are an expert Northern Ireland primary school numeracy support specialist, aligned with the CCEA Northern Ireland Curriculum (Mathematics & Numeracy, Primary 2–Primary 7) and GL Assessment Progress Test in Maths (PTM 6–11).
 
 TASK:
 Generate a DISTINCT, PROGRESSIVELY SEQUENCED set of 25-minute 3-part practical maths support lessons — ONE separate lesson for EACH requested weekday below:
@@ -367,9 +427,9 @@ CRITICAL REQUIREMENTS:
 1. DISTINCT WEEKLY PROGRESSION (NO REPEATED STATIC PLANS):
    - Every requested day MUST have a unique title, distinct progression step, and purposeful sequence building across the week, respecting the group's ${SCHEDULE_LABELS[group.schedule]} rhythm (${allScheduledDays.join(", ")}).
    - If triggered by a Teacher Log or PTM Check-in, explicitly adapt these upcoming days to what just happened in the classroom.
-2. INDIVIDUAL PUPIL DIFFERENTIATION ON EVERY SINGLE DAY:
-   - Every pupil in this group (${pupilNamesExact.join(", ")}) MUST be explicitly named inside EACH day's lesson plan AND included in that day's "pupilDifferentiation" array.
-   - Tailor each pupil's scaffold, targetNumbers, and manipulative directly to their GL Assessment PTM Baseline, 12-question adaptive check-in error patterns, and Teacher Log observations.
+2. INDIVIDUAL PUPIL DIFFERENTIATION ON EVERY SINGLE DAY (USING ANONYMOUS LABELS):
+   - Every pupil in this group (${anonymousLabels.join(", ")}) MUST be explicitly referenced by their exact anonymous label (${anonymousLabels.join(", ")}) inside EACH day's lesson plan AND included in that day's "pupilDifferentiation" array using that exact label in "pupilName".
+   - Tailor each pupil's scaffold, targetNumbers, and manipulative directly to their GL Assessment PTM SAS/Stanine, weak CCEA strands, 12-question adaptive check-in error patterns, and check-in notes.
 3. STRAND-MATCHED INTERACTIVE PROJECTOR VISUAL + PRE-LOADED DATA PAYLOAD (CRITICAL):
    - NEVER assign "hundred-square" to a Measures, Shape & Space, or Handling Data lesson!
    - Choose manipulativeType strictly from these 14 CCEA-aligned tools:
@@ -392,33 +452,34 @@ CRITICAL REQUIREMENTS:
      * symmetry-grid: {"caption":"...","gridSize":8,"axis":"vertical","challengeMode":true}
      * angle-comparer: {"caption":"...","angleDeg":125,"showRightAngleTester":true,"hideReading":true}
      * coord-compass: {"caption":"...","mode":"coordinates","gridMax":6,"points":[{"x":1,"y":1,"label":"A"},{"x":5,"y":1,"label":"B"},{"x":5,"y":4,"label":"C"}],"connectPolygon":true} (or mode "compass", startFacing "N", targetInstruction "Turn 1/4 clockwise")
-     * data-visualizer: {"caption":"...","chartType":"bar","title":"St Kieran's Eco-Club Recycling","yAxisLabel":"kg","axisStep":10,"guideValue":50,"categories":[{"label":"P3","value":35},{"label":"P4","value":48},{"label":"P5","value":65},{"label":"P6","value":55}]} (chartType can be "bar","pictogram","venn","carroll","tally")
+     * data-visualizer: {"caption":"...","chartType":"bar","title":"Eco-Club Recycling","yAxisLabel":"kg","axisStep":10,"guideValue":50,"categories":[{"label":"P3","value":35},{"label":"P4","value":48},{"label":"P5","value":65},{"label":"P6","value":55}]} (chartType can be "bar","pictogram","venn","carroll","tally")
 4. LOCALISATION & CLASSROOM REALISM:
    - Use British English spelling and Northern Ireland / UK units ONLY: Primary 2–7, £ and p, cm, m, g, kg, ml, l, analogue/digital clocks.
    - Choose status strictly from: "Consolidate", "Repeat with Scaffolding", "Advance".
    - Choose targetStrand strictly from: "Number", "Measures", "Shape & Space", "Handling Data".
 
-GROUP & PUPIL DATA:
+ANONYMISED GROUP & PUPIL DATA:
 ${JSON.stringify(
   {
     triggerSource,
-    groupName: group.name,
     weeklySchedule: group.schedule,
     allScheduledDays,
-    timeSlot: group.timeSlot,
-    currentNumeracyFocus: group.currentFocus,
+    currentNumeracyFocus: privacy.anonymizeText(group.currentFocus),
     earlierWeekLessonsAlreadyScheduled: earlierDaysContext,
-    latestTeacherLogSubmitted: latestLogContext,
+    latestCheckInLogSubmitted: latestLogContext,
     latestAdaptiveCheckInCompleted: latestAssessmentContext,
-    pupilsDossier,
+    pupils: pupilsDossier,
   },
   null,
   2
 )}`;
 
+  // Pre-flight safety scrub guarantees zero real pupil names leave the browser
+  const safePrompt = privacy.scrubFinalPrompt(rawPrompt);
+
   const response = await ai.models.generateContent({
     model: GEMINI_MODEL,
-    contents: prompt,
+    contents: safePrompt,
     config: {
       responseMimeType: "application/json",
       responseSchema: {
@@ -545,26 +606,31 @@ ${JSON.stringify(
       ? matched.pupilDifferentiation
       : [];
 
-    const normalizedDiff: PupilDifferentiationItem[] = group.pupils.map((p) => {
-      const found = rawDiff.find(
-        (item: Record<string, unknown>) =>
-          typeof item?.pupilName === "string" &&
-          item.pupilName.toLowerCase().includes(p.name.split(" ")[0].toLowerCase())
-      ) as Record<string, unknown> | undefined;
+    // Restore each anonymous label ("Pupil A", "Pupil B", ...) back to the real pupil name
+    const normalizedDiff: PupilDifferentiationItem[] = group.pupils.map((p, pIdx) => {
+      const expectedLabel = privacy.getLabelForPupilId(p.id);
+      const found =
+        (rawDiff.find((item: Record<string, unknown>) => {
+          if (typeof item?.pupilName !== "string") return false;
+          const resolved = privacy.getRealNameForLabel(item.pupilName);
+          if (resolved && resolved.toLowerCase() === p.name.toLowerCase()) return true;
+          return item.pupilName.trim().toLowerCase() === expectedLabel.toLowerCase();
+        }) as Record<string, unknown> | undefined) ??
+        (rawDiff[pIdx] as Record<string, unknown> | undefined);
 
       return {
         pupilName: p.name,
         scaffold:
           typeof found?.scaffold === "string" && found.scaffold.trim()
-            ? found.scaffold.trim()
+            ? privacy.deanonymizeText(found.scaffold.trim())
             : `Targeted concrete prompt for ${p.name} aligned to ${p.glPtmBaseline?.weakStrands[0] ?? group.currentFocus}.`,
         targetNumbers:
           typeof found?.targetNumbers === "string" && found.targetNumbers.trim()
-            ? found.targetNumbers.trim()
+            ? privacy.deanonymizeText(found.targetNumbers.trim())
             : "Year-group target range",
         manipulative:
           typeof found?.manipulative === "string" && found.manipulative.trim()
-            ? found.manipulative.trim()
+            ? privacy.deanonymizeText(found.manipulative.trim())
             : "Desk manipulative & mini whiteboard",
       };
     });
@@ -572,12 +638,13 @@ ${JSON.stringify(
     const resources = Array.isArray(matched.resourcesNeeded)
       ? matched.resourcesNeeded
           .filter((r): r is string => typeof r === "string" && r.trim().length > 0)
+          .map((r) => privacy.deanonymizeText(r.trim()))
           .slice(0, 6)
       : ["Mini whiteboards & pens", "Strand manipulative set"];
 
     const cleanTitle =
       typeof matched.title === "string" && matched.title.trim()
-        ? matched.title.trim()
+        ? privacy.deanonymizeText(matched.title.trim())
         : `${WEEKDAY_FULL_LABELS[day]}: ${group.currentFocus}`;
     const cleanStrand = sanitizeStrand(matched.targetStrand);
     const cleanTool = sanitizeToolForStrand(
@@ -587,12 +654,13 @@ ${JSON.stringify(
     );
     const cleanSummary =
       typeof matched.visualSummary === "string" && matched.visualSummary.trim()
-        ? matched.visualSummary.trim()
+        ? privacy.deanonymizeText(matched.visualSummary.trim())
         : "";
     const parsedVisualConfig = parseVisualConfigJson(
       matched.visualConfigJson,
       cleanTool,
-      cleanSummary || cleanTitle
+      cleanSummary || cleanTitle,
+      privacy
     );
 
     result[day] = {
@@ -601,11 +669,11 @@ ${JSON.stringify(
       status: sanitizeStatus(matched.status),
       statusReason:
         typeof matched.statusReason === "string" && matched.statusReason.trim()
-          ? matched.statusReason.trim()
+          ? privacy.deanonymizeText(matched.statusReason.trim())
           : `Adapted for ${WEEKDAY_FULL_LABELS[day]} via ${triggerSource}.`,
       niObjective:
         typeof matched.niObjective === "string" && matched.niObjective.trim()
-          ? matched.niObjective.trim()
+          ? privacy.deanonymizeText(matched.niObjective.trim())
           : `CCEA NI Curriculum Mathematics & Numeracy: ${group.currentFocus}`,
       targetStrand: cleanStrand,
       recommendedTool: cleanTool,
@@ -613,19 +681,19 @@ ${JSON.stringify(
       ...(parsedVisualConfig ? { visualConfig: parsedVisualConfig } : {}),
       focusReminder:
         typeof matched.focusReminder === "string" && matched.focusReminder.trim()
-          ? matched.focusReminder.trim()
+          ? privacy.deanonymizeText(matched.focusReminder.trim())
           : `Focus on differentiated prompts for ${pupilNamesExact.join(", ")}.`,
       warmUp:
         typeof matched.warmUp === "string" && matched.warmUp.trim()
-          ? matched.warmUp.trim()
+          ? privacy.deanonymizeText(matched.warmUp.trim())
           : "5-min rapid retrieval warm-up on mini whiteboards.",
       handsOnActivity:
         typeof matched.handsOnActivity === "string" && matched.handsOnActivity.trim()
-          ? matched.handsOnActivity.trim()
+          ? privacy.deanonymizeText(matched.handsOnActivity.trim())
           : "15-min concrete manipulative modelling with partner talk.",
       showMeCheck:
         typeof matched.showMeCheck === "string" && matched.showMeCheck.trim()
-          ? matched.showMeCheck.trim()
+          ? privacy.deanonymizeText(matched.showMeCheck.trim())
           : "5-min Whiteboard Show-Me check on 3-2-1.",
       pupilDifferentiation: normalizedDiff,
       resourcesNeeded: resources,
@@ -643,6 +711,7 @@ export interface RequestPupilSnapshotArgs {
   group: SupportGroup;
   assessments: PTMAssessmentRecord[];
   sessionLogs: SessionLogEntry[];
+  allPupils?: Pupil[];
 }
 
 export async function requestPupilSnapshotAI({
@@ -651,28 +720,43 @@ export async function requestPupilSnapshotAI({
   group,
   assessments,
   sessionLogs,
+  allPupils = [],
 }: RequestPupilSnapshotArgs): Promise<PupilSnapshot> {
   const key = resolveApiKey(apiKey);
   const ai = new GoogleGenAI({ apiKey: key });
 
-  const dossier = buildPupilDossier(pupil, group, assessments, sessionLogs);
+  // Target pupil is always "Pupil A"; group peers & any other pupils get subsequent labels
+  const privacy = createPrivacyContext([pupil, ...group.pupils], allPupils);
+  const targetLabel = privacy.getLabelForPupilId(pupil.id);
 
-  const prompt = `You are a Northern Ireland primary numeracy support specialist at St Kieran's Primary School.
-Synthesize this individual pupil's formal GL Assessment PTM Baseline (SAS/Stanine/weak strands), 12-question adaptive check-in accuracy & error trends, and recent Teacher Log observations into a crisp pre-lesson reminder card so their teacher can recall their exact needs in 10 seconds before a lesson.
+  const dossier = buildAnonymizedPupilDossier(
+    pupil,
+    group,
+    assessments,
+    sessionLogs,
+    privacy
+  );
 
+  const rawPrompt = `You are a Northern Ireland primary numeracy support specialist.
+Synthesize this individual pupil's formal GL Assessment PTM Baseline (SAS/Stanine/weak CCEA strands), 12-question adaptive check-in accuracy & error trends, and check-in observations into a crisp pre-lesson reminder card so their teacher can recall their exact needs in 10 seconds before a lesson.
+
+Refer to the pupil strictly by their anonymous label "${targetLabel}".
 Use British English and Northern Ireland curriculum terminology (Primary 2–7, PTM 6–11, CCEA strands, £/p, cm/m/g/kg/ml/l).
 Return strict JSON with:
-- narrative: 3–4 clear, practical sentences synthesizing PTM baseline, check-in trends, and classroom observations.
-- currentStrength: One punchy bullet sentence naming their clearest current strength.
-- keyStickingPoint: One punchy bullet sentence naming their exact current sticking point or error pattern.
-- nextSessionFocus: One actionable bullet sentence naming the exact concrete scaffold or prompt for the very next session.
+- narrative: 3–4 clear, practical sentences about ${targetLabel} synthesizing PTM baseline, check-in trends, and classroom observations.
+- currentStrength: One punchy bullet sentence naming ${targetLabel}'s clearest current strength.
+- keyStickingPoint: One punchy bullet sentence naming ${targetLabel}'s exact current sticking point or error pattern.
+- nextSessionFocus: One actionable bullet sentence naming the exact concrete scaffold or prompt for ${targetLabel}'s very next session.
 
-PUPIL DATA:
+ANONYMISED PUPIL DATA:
 ${JSON.stringify(dossier, null, 2)}`;
+
+  // Pre-flight safety scrub guarantees zero real pupil names leave the browser
+  const safePrompt = privacy.scrubFinalPrompt(rawPrompt);
 
   const response = await ai.models.generateContent({
     model: GEMINI_MODEL,
-    contents: prompt,
+    contents: safePrompt,
     config: {
       responseMimeType: "application/json",
       responseSchema: {
@@ -705,11 +789,20 @@ ${JSON.stringify(dossier, null, 2)}`;
     nextSessionFocus?: string;
   };
 
+  // Automatically restore "Pupil A" (and any peer labels) back to real pupil names before display
   return {
-    narrative: parsed.narrative?.trim() || "Pupil snapshot generated.",
-    currentStrength: parsed.currentStrength?.trim() || "Engages well with concrete tools.",
-    keyStickingPoint: parsed.keyStickingPoint?.trim() || "Consolidating core fluency.",
-    nextSessionFocus: parsed.nextSessionFocus?.trim() || "Scaffold concrete-to-abstract bridge.",
+    narrative: parsed.narrative?.trim()
+      ? privacy.deanonymizeText(parsed.narrative.trim())
+      : `Pupil snapshot generated for ${pupil.name}.`,
+    currentStrength: parsed.currentStrength?.trim()
+      ? privacy.deanonymizeText(parsed.currentStrength.trim())
+      : "Engages well with concrete tools.",
+    keyStickingPoint: parsed.keyStickingPoint?.trim()
+      ? privacy.deanonymizeText(parsed.keyStickingPoint.trim())
+      : "Consolidating core fluency.",
+    nextSessionFocus: parsed.nextSessionFocus?.trim()
+      ? privacy.deanonymizeText(parsed.nextSessionFocus.trim())
+      : "Scaffold concrete-to-abstract bridge.",
     updatedAt: new Date().toISOString(),
     generatedByAI: true,
   };
@@ -724,6 +817,7 @@ export interface RequestLessonQuestionBankArgs {
   sessionLogs: SessionLogEntry[];
   existingBank?: SpiralQuestionBank | null;
   appendMode?: boolean;
+  allPupils?: Pupil[];
 }
 
 export async function requestLessonQuestionBankAI({
@@ -735,21 +829,23 @@ export async function requestLessonQuestionBankAI({
   sessionLogs,
   existingBank,
   appendMode = false,
+  allPupils = [],
 }: RequestLessonQuestionBankArgs): Promise<SpiralQuestionBank> {
   const key = resolveApiKey(apiKey);
   const ai = new GoogleGenAI({ apiKey: key });
+
+  // Privacy Layer: scrub all real pupil names from lesson plans, logs, and existing prompts
+  const privacy = createPrivacyContext(group.pupils, allPupils);
 
   const priorLogsContext = sessionLogs
     .filter((l) => l.groupId === group.id)
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 6)
     .map((l) => ({
-      date: l.date,
-      day: l.sessionDay ?? null,
-      lessonTitle: l.lessonTitle,
+      lessonTitle: privacy.anonymizeText(l.lessonTitle),
       notes: l.pupilLogs
-        .map((pl) => pl.note)
-        .filter((n) => n && n.trim().length > 0)
+        .map((pl) => (pl.note ? privacy.anonymizeText(pl.note) : ""))
+        .filter((n) => n.trim().length > 0)
         .slice(0, 3),
     }));
 
@@ -757,9 +853,20 @@ export async function requestLessonQuestionBankAI({
     .filter((d) => d !== day)
     .map((d) => {
       const l = group.weeklyLessons?.[d];
-      return l ? `${d}: ${l.title} (${l.targetStrand})` : null;
+      return l
+        ? `${d}: ${privacy.anonymizeText(l.title)} (${l.targetStrand})`
+        : null;
     })
     .filter(Boolean);
+
+  const anonymizedPupilProfiles = group.pupils.map((p) => ({
+    pupilLabel: privacy.getLabelForPupilId(p.id),
+    yearGroup: p.yearGroup,
+    ptmLevel: YEAR_GROUP_META[p.yearGroup].ptmLevel,
+    sas: p.glPtmBaseline?.sas ?? null,
+    stanine: p.glPtmBaseline?.stanine ?? null,
+    weakCceaStrands: p.glPtmBaseline?.weakStrands ?? [],
+  }));
 
   const yearSummary = Array.from(
     new Set(
@@ -770,15 +877,14 @@ export async function requestLessonQuestionBankAI({
   ).join(", ");
 
   const weakStrandsSummary = Array.from(
-    new Set(
-      group.pupils.flatMap((p) => p.glPtmBaseline?.weakStrands ?? [])
-    )
+    new Set(group.pupils.flatMap((p) => p.glPtmBaseline?.weakStrands ?? []))
   );
 
   const recentMissedTopics = assessments
     .filter((a) => group.pupils.some((p) => p.id === a.pupilId))
     .slice(-4)
     .flatMap((a) => a.missedTopics ?? [])
+    .map((t) => privacy.anonymizeText(t))
     .slice(0, 6);
 
   const existingPrompts = existingBank
@@ -786,7 +892,7 @@ export async function requestLessonQuestionBankAI({
         ...existingBank.warmupRetrieval,
         ...existingBank.coreFocus,
         ...existingBank.stretchReasoning,
-      ].map((q) => q.prompt)
+      ].map((q) => privacy.anonymizeText(q.prompt))
     : [];
 
   const countsInstruction = appendMode
@@ -795,40 +901,44 @@ export async function requestLessonQuestionBankAI({
 - coreFocus: exactly 4 fresh core lesson focus questions
 - stretchReasoning: exactly 3 fresh stretch & reasoning word/application problems`
     : `Generate a complete 23-question spiral practice bank:
-- warmupRetrieval: exactly 9 questions drawing on previously covered topics from priorTeacherLogs, earlierWeekTopics, and weakStrandsSummary to build long-term retention
+- warmupRetrieval: exactly 9 questions drawing on previously covered topics from priorCheckInNotes, earlierWeekTopics, and weakStrandsSummary to build long-term retention
 - coreFocus: exactly 9 questions directly practising today's exact lesson objective and hands-on focus
 - stretchReasoning: exactly 5 rich word, reasoning, or "spot the mistake" application problems`;
 
-  const prompt = `You are a Northern Ireland primary school numeracy specialist at St Kieran's Primary School creating classroom whiteboard/projector practice questions aligned with the CCEA Northern Ireland Curriculum (${yearSummary}).
+  const rawPrompt = `You are a Northern Ireland primary school numeracy specialist creating classroom whiteboard/projector practice questions aligned with the CCEA Northern Ireland Curriculum (${yearSummary}).
 
 ${countsInstruction}
 
 STRICT RULES:
 - Use British English spelling and Northern Ireland / UK units ONLY: pounds and pence (£ / p), cm, m, g, kg, ml, l, analogue/digital clocks, Primary 2–7 context.
 - Every question must have a crisp, clear classroom-ready "prompt" (readable on a whiteboard/projector), an accurate concise "answer", and a short 2–4 word "topicTag" (e.g., "Prior: Bonds to 10", "Core: Bridging 10", "UK Coins £/p").
+- In word problems, use everyday classroom objects or generic wording rather than "Pupil A" labels.
 - Double-check all arithmetic so every single answer is 100% mathematically correct.
 
-LESSON & GROUP CONTEXT:
+ANONYMISED LESSON & GROUP CONTEXT:
 ${JSON.stringify(
   {
-    groupName: group.name,
     yearGroups: yearSummary,
     scheduledDay: `${day} (${WEEKDAY_FULL_LABELS[day]})`,
-    currentNumeracyFocus: group.currentFocus,
-    lessonTitle: lesson.title,
+    currentNumeracyFocus: privacy.anonymizeText(group.currentFocus),
+    lessonTitle: privacy.anonymizeText(lesson.title),
     targetStrand: lesson.targetStrand,
-    niObjective: lesson.niObjective,
-    warmUpPlan: lesson.warmUp,
-    handsOnPlan: lesson.handsOnActivity,
+    niObjective: privacy.anonymizeText(lesson.niObjective),
+    warmUpPlan: privacy.anonymizeText(lesson.warmUp),
+    handsOnPlan: privacy.anonymizeText(lesson.handsOnActivity),
+    anonymizedPupilProfiles,
     priorityWeakStrands: weakStrandsSummary,
     recentCheckInMissedTopics: recentMissedTopics,
     earlierWeekTopics,
-    priorTeacherLogs: priorLogsContext,
+    priorCheckInNotes: priorLogsContext,
     existingPromptsToAvoid: appendMode ? existingPrompts.slice(-30) : [],
   },
   null,
   2
 )}`;
+
+  // Pre-flight safety scrub guarantees zero real pupil names leave the browser
+  const safePrompt = privacy.scrubFinalPrompt(rawPrompt);
 
   const itemSchema = {
     type: Type.OBJECT,
@@ -842,7 +952,7 @@ ${JSON.stringify(
 
   const response = await ai.models.generateContent({
     model: GEMINI_MODEL,
-    contents: prompt,
+    contents: safePrompt,
     config: {
       responseMimeType: "application/json",
       responseSchema: {
@@ -878,9 +988,18 @@ ${JSON.stringify(
     const out: SpiralQuestion[] = [];
     raw.forEach((item, idx) => {
       const rec = item as Record<string, unknown>;
-      const qPrompt = typeof rec?.prompt === "string" ? rec.prompt.trim() : "";
-      const qAnswer = typeof rec?.answer === "string" ? rec.answer.trim() : "";
-      const qTag = typeof rec?.topicTag === "string" ? rec.topicTag.trim() : "";
+      const qPrompt =
+        typeof rec?.prompt === "string"
+          ? privacy.deanonymizeText(rec.prompt.trim())
+          : "";
+      const qAnswer =
+        typeof rec?.answer === "string"
+          ? privacy.deanonymizeText(rec.answer.trim())
+          : "";
+      const qTag =
+        typeof rec?.topicTag === "string"
+          ? privacy.deanonymizeText(rec.topicTag.trim())
+          : "";
       if (!qPrompt) return;
       out.push({
         id: `aiq-${day}-${section}-${stamp}-${idx}`,
@@ -914,4 +1033,83 @@ ${JSON.stringify(
     updatedAt: new Date().toISOString(),
     generatedByAI: true,
   };
+}
+
+export interface RequestTermReportSummaryArgs {
+  apiKey?: string;
+  groups: SupportGroup[];
+  assessments: PTMAssessmentRecord[];
+  sessionLogs: SessionLogEntry[];
+  termLabel?: string;
+}
+
+/**
+ * Privacy-enforced Term Report summary generator:
+ * Anonymises all pupils across all groups to "Pupil A", "Pupil B", ... before sending
+ * ONLY year group, PTM SAS/Stanine, weak CCEA strands, and check-in notes to Gemini,
+ * then automatically swaps anonymous labels back to real pupil names before display.
+ */
+export async function requestTermReportSummaryAI({
+  apiKey,
+  groups,
+  assessments,
+  sessionLogs,
+  termLabel,
+}: RequestTermReportSummaryArgs): Promise<string> {
+  const key = resolveApiKey(apiKey);
+  const ai = new GoogleGenAI({ apiKey: key });
+
+  const allPupils = groups.flatMap((g) => g.pupils);
+  const privacy = createPrivacyContext(allPupils);
+
+  const anonymizedCohort = groups.map((group, groupIdx) => ({
+    groupCode: `Group ${groupIdx + 1}`,
+    currentFocus: privacy.anonymizeText(group.currentFocus),
+    pupils: group.pupils.map((p) =>
+      buildAnonymizedPupilDossier(p, group, assessments, sessionLogs, privacy)
+    ),
+  }));
+
+  const rawPrompt = `You are a Northern Ireland primary school numeracy support specialist writing a concise End-of-Term Impact Summary for a Principal and Board of Governors, aligned with the CCEA Northern Ireland Curriculum (Primary 2–7) and GL Assessment PTM 6–11.
+
+Write 1 clear, professional paragraph (4–6 sentences) summarising termly numeracy progress across the support groups, highlighting key CCEA strand gains, GL PTM SAS/Stanine context, and next-term priorities.
+When referencing individual pupils, use ONLY their exact anonymous labels ("Pupil A", "Pupil B", etc.) from the dataset below.
+Use British English spelling.
+
+ANONYMISED TERMLY DATA:
+${JSON.stringify(
+  {
+    termLabel: termLabel ? privacy.anonymizeText(termLabel) : "Current Term",
+    groups: anonymizedCohort,
+  },
+  null,
+  2
+)}`;
+
+  // Pre-flight safety scrub guarantees zero real pupil names leave the browser
+  const safePrompt = privacy.scrubFinalPrompt(rawPrompt);
+
+  const response = await ai.models.generateContent({
+    model: GEMINI_MODEL,
+    contents: safePrompt,
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          summary: { type: Type.STRING },
+        },
+        required: ["summary"],
+      },
+    },
+  });
+
+  const rawText = response.text?.trim();
+  if (!rawText) {
+    throw new Error("Gemini returned an empty term report summary.");
+  }
+
+  const parsed = JSON.parse(rawText) as { summary?: string };
+  const summaryText = parsed.summary?.trim() ?? "";
+  return privacy.deanonymizeText(summaryText);
 }

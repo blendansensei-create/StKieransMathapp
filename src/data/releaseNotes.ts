@@ -19,6 +19,12 @@ export const RELEASE_NOTES: ReleaseVersionEntry[] = [
     items: [
       {
         whatChanged:
+          "Added an automatic pupil privacy layer to every Gemini (gemini-3.5-flash-lite) call: real pupil names are replaced with anonymous labels (Pupil A, Pupil B, Pupil C...) before leaving the browser—sending only the anonymous label, year group, PTM SAS/Stanine, weak CCEA strands, and scrubbed check-in notes—and automatically restored to real names before displaying in the Planner, Pupil Snapshot, or Term Report.",
+        whereToFind:
+          "Runs automatically in the background whenever you click Generate / Refresh Week's Lessons, Refresh Snapshot, Generate More Questions, or update lessons from Teacher Log / PTM Check-in.",
+      },
+      {
+        whatChanged:
           "Updated the pupil-facing Lesson Projector tab and active Pupil Check-In Kiosk screen with a bright primary classroom whiteboard theme: warm cream board cards (#FFFBEB / #FEF9E7), soft-sky pastel maths doodle frame, crisp dark navy text (#1E293B), colour-coded CCEA strand buttons (Number Amber, Measures Teal, Shape & Space Coral Orange, Handling Data Purple), rounded lesson phase pills, and a friendly green timer Play button—while keeping all teacher tabs unchanged.",
         whereToFind:
           "Projector tab (colour-coded CCEA strand buttons, rounded timer pills, and warm cream board) and PTM Check-in tab → click Launch Check-In for any pupil.",
