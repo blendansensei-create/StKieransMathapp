@@ -6,9 +6,12 @@ import {
   Award,
   CheckCircle2,
   ClipboardCheck,
+  History,
   Loader2,
   Play,
   Star,
+  Tablet,
+  Upload,
 } from "lucide-react";
 import { PTM_QUESTION_BANK, PTMQuestion } from "../data/questionBank";
 import {
@@ -30,6 +33,11 @@ import {
   getRagStatus,
 } from "../utils/analytics";
 import { TAB_THEMES } from "../utils/tabThemes";
+import {
+  buildAssessmentRecordFromIpadCode,
+  loadIpadSafetyLog,
+  parseIpadResultCodes,
+} from "../utils/ipadCheckIn";
 import ClassroomBackdrop from "./ClassroomBackdrop";
 import QuestionVisualAid from "./QuestionVisualAid";
 
@@ -47,6 +55,8 @@ interface AssessmentTabProps {
     record: PTMAssessmentRecord,
     groupId: string
   ) => Promise<{ aiUpdated: boolean; updatedDays?: Weekday[]; aiError?: string }>;
+  onImportIpadAssessments: (records: PTMAssessmentRecord[]) => void;
+  onEnterIpadMode: () => void;
   onNavigateToPlanner: (groupId: string, day?: Weekday) => void;
 }
 
@@ -91,6 +101,8 @@ export default function AssessmentTab({
   groups,
   assessments,
   onCompleteAssessment,
+  onImportIpadAssessments,
+  onEnterIpadMode,
   onNavigateToPlanner,
 }: AssessmentTabProps) {
   const [selectedGroupId, setSelectedGroupId] = useState<string>(groups[0]?.id ?? "");
@@ -128,6 +140,77 @@ export default function AssessmentTab({
     () => (activePupil ? getPupilAssessments(activePupil.id, assessments) : []),
     [activePupil, assessments]
   );
+
+  // Teacher iPad Result Code Importer state
+  const [ipadCodesInput, setIpadCodesInput] = useState<string>("");
+  const [ipadImportType, setIpadImportType] = useState<AssessmentType>("Monthly");
+  const [manualPupilOverrides, setManualPupilOverrides] = useState<
+    Record<string, string>
+  >({});
+  const [ipadImportNotice, setIpadImportNotice] = useState<string | null>(null);
+
+  const allRosterPupils = useMemo(
+    () =>
+      groups.flatMap((g) =>
+        g.pupils.map((p) => ({
+          pupil: p,
+          group: g,
+        }))
+      ),
+    [groups]
+  );
+
+  const parsedIpadRows = useMemo(
+    () => parseIpadResultCodes(ipadCodesInput, groups),
+    [ipadCodesInput, groups]
+  );
+
+  const localIpadSafetyLogCount = useMemo(() => loadIpadSafetyLog().length, [
+    ipadCodesInput,
+    ipadImportNotice,
+  ]);
+
+  function handleLoadLocalIpadCodes() {
+    const saved = loadIpadSafetyLog();
+    if (saved.length === 0) return;
+    setIpadCodesInput(saved.map((e) => e.detailedCode).join("\n"));
+    setIpadImportNotice(null);
+  }
+
+  function handleImportIpadCodes() {
+    const recordsToImport: PTMAssessmentRecord[] = [];
+    parsedIpadRows.forEach((row, idx) => {
+      if (row.error) return;
+      const chosenPupilId = manualPupilOverrides[row.rowKey] ?? row.matchedPupilId;
+      if (!chosenPupilId) return;
+      const found = allRosterPupils.find((item) => item.pupil.id === chosenPupilId);
+      if (!found) return;
+      recordsToImport.push(
+        buildAssessmentRecordFromIpadCode({
+          row,
+          pupil: found.pupil,
+          assessmentType: ipadImportType,
+          indexOffset: idx,
+        })
+      );
+    });
+
+    if (recordsToImport.length === 0) return;
+    onImportIpadAssessments(recordsToImport);
+    setIpadCodesInput("");
+    setManualPupilOverrides({});
+    setIpadImportNotice(
+      `Imported ${recordsToImport.length} iPad ${ipadImportType} check-in ${
+        recordsToImport.length === 1 ? "result" : "results"
+      } into your class file.`
+    );
+  }
+
+  const readyToImportCount = parsedIpadRows.filter((row) => {
+    if (row.error) return false;
+    const chosenId = manualPupilOverrides[row.rowKey] ?? row.matchedPupilId;
+    return Boolean(chosenId);
+  }).length;
 
   function startCheckIn() {
     if (!activePupil) return;
@@ -259,11 +342,19 @@ export default function AssessmentTab({
 
   if (!activeGroup) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-10 text-center max-w-xl mx-auto">
-        <h2 className="text-xl font-bold text-slate-900 mb-2">No Support Groups Found</h2>
+      <div className="bg-white border border-slate-200 rounded-xl p-10 text-center max-w-xl mx-auto space-y-4">
+        <h2 className="text-xl font-bold text-slate-900">No Support Groups Found</h2>
         <p className="text-sm text-slate-600">
-          Add a group and pupils in the Planner tab first to run Baseline or Monthly PTM-style check-ins.
+          Add a group and pupils in the Planner tab first to run Baseline or Monthly PTM-style check-ins, or launch Pupil iPad Mode directly on a classroom iPad.
         </p>
+        <button
+          type="button"
+          onClick={onEnterIpadMode}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-600 text-white text-sm font-bold hover:bg-amber-700"
+        >
+          <Tablet className="w-4 h-4" />
+          Pupil iPad Mode
+        </button>
       </div>
     );
   }
@@ -523,13 +614,27 @@ export default function AssessmentTab({
   return (
     <div className="space-y-8">
       {/* Warm Amber / Ochre Workspace Header Banner */}
-      <div className={`rounded-2xl p-5 sm:p-6 ${theme.bannerClasses}`}>
-        <p className={`text-xs font-semibold mb-1 ${theme.bannerKicker}`}>
-          GL Assessment PTM 6–11 Structure · Baseline &amp; Monthly Progress Check-Ins Only
-        </p>
-        <h1 className={`text-2xl sm:text-3xl font-bold tracking-tight ${theme.bannerTitle}`}>
-          PTM-Style Adaptive Assessment
-        </h1>
+      <div
+        className={`rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${theme.bannerClasses}`}
+      >
+        <div>
+          <p className={`text-xs font-semibold mb-1 ${theme.bannerKicker}`}>
+            GL Assessment PTM 6–11 Structure · Baseline &amp; Monthly Progress Check-Ins Only
+          </p>
+          <h1 className={`text-2xl sm:text-3xl font-bold tracking-tight ${theme.bannerTitle}`}>
+            PTM-Style Adaptive Assessment
+          </h1>
+        </div>
+
+        <button
+          type="button"
+          onClick={onEnterIpadMode}
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white text-amber-950 font-display font-bold text-sm hover:bg-amber-50 shadow-sm transition-colors whitespace-nowrap shrink-0"
+          title="Lock this iPad into Pupil iPad Mode (hides all teacher tabs, records, and AI controls behind Teacher PIN 1234)"
+        >
+          <Tablet className="w-4 h-4 text-amber-700" />
+          Pupil iPad Mode
+        </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -709,6 +814,181 @@ export default function AssessmentTab({
           )}
         </aside>
       </div>
+
+      {/* ================================================================= */}
+      {/* PASTE / ENTER IPAD RESULT CODES (MULTI-IPAD SESSION IMPORT)       */}
+      {/* ================================================================= */}
+      <section className="bg-white border border-amber-200/80 rounded-xl p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <Tablet className="w-5 h-5 text-amber-700" />
+              <h2 className="text-lg font-bold text-slate-900">
+                Paste / Enter iPad Result Codes
+              </h2>
+            </div>
+            <p className="text-sm text-slate-600 mt-1">
+              Finished a multi-iPad check-in session? Type or paste the Result Codes from your 4–5 classroom iPads (one per line, e.g.{" "}
+              <code className="font-mono text-xs bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 text-amber-950">
+                CONOR-9/12-20261216
+              </code>
+              ) to update your main class file in seconds.
+            </p>
+          </div>
+
+          {localIpadSafetyLogCount > 0 && (
+            <button
+              type="button"
+              onClick={handleLoadLocalIpadCodes}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-950 hover:bg-amber-100 whitespace-nowrap shrink-0"
+            >
+              <History className="w-3.5 h-3.5 text-amber-700" />
+              Load Saved Codes from This iPad ({localIpadSafetyLogCount})
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div className="lg:col-span-5 space-y-3">
+            <textarea
+              rows={5}
+              value={ipadCodesInput}
+              onChange={(e) => {
+                setIpadCodesInput(e.target.value);
+                setIpadImportNotice(null);
+              }}
+              placeholder={`AOIFE-9/12-20261216\nRORY-7/12-20261216\nNIAMH-10/12-20261216\nCALLUM-8/12-20261216`}
+              className="w-full p-3.5 rounded-xl border border-slate-300 bg-slate-50/50 font-mono text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-600 focus:bg-white"
+              aria-label="Paste or enter iPad Result Codes"
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                <span>Save as:</span>
+                {(["Monthly", "Baseline"] as AssessmentType[]).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setIpadImportType(t)}
+                    className={`px-2.5 py-1 rounded-lg border text-xs font-bold transition-colors ${
+                      ipadImportType === t
+                        ? "bg-amber-800 text-white border-amber-800"
+                        : "bg-white text-slate-700 border-slate-300 hover:bg-amber-50"
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                disabled={readyToImportCount === 0}
+                onClick={handleImportIpadCodes}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 disabled:opacity-50 transition-colors"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                Import {readyToImportCount > 0 ? `${readyToImportCount} ` : ""}iPad{" "}
+                {readyToImportCount === 1 ? "Result" : "Results"}
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7">
+            {ipadImportNotice && (
+              <div className="mb-3 px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{ipadImportNotice}</span>
+              </div>
+            )}
+
+            {parsedIpadRows.length === 0 ? (
+              <div className="p-6 rounded-xl border border-dashed border-amber-300/80 bg-amber-50/30 text-center text-xs text-slate-500">
+                Entered codes will preview here with automatic pupil matching. Accepts short codes like{" "}
+                <span className="font-mono font-bold text-slate-700">
+                  CONOR-8/10-20261216
+                </span>{" "}
+                or full strand codes like{" "}
+                <span className="font-mono font-bold text-slate-700">
+                  AOIFE-9/12-20261216-N3M2S2D2
+                </span>
+                .
+              </div>
+            ) : (
+              <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                    <tr>
+                      <th className="py-2 px-3 font-bold">Code</th>
+                      <th className="py-2 px-3 font-bold">Pupil Match</th>
+                      <th className="py-2 px-3 font-bold">Score</th>
+                      <th className="py-2 px-3 font-bold">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {parsedIpadRows.map((row) => {
+                      const selectedId =
+                        manualPupilOverrides[row.rowKey] ?? row.matchedPupilId ?? "";
+                      return (
+                        <tr key={row.rowKey} className="bg-white">
+                          <td className="py-2 px-3 font-mono font-bold text-slate-900">
+                            {row.rawInput}
+                            {row.error && (
+                              <div className="font-sans text-[11px] font-medium text-red-600 mt-0.5">
+                                {row.error}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2 px-3">
+                            {row.error ? (
+                              <span className="text-red-600 font-semibold">Invalid</span>
+                            ) : (
+                              <select
+                                value={selectedId}
+                                onChange={(e) =>
+                                  setManualPupilOverrides((prev) => ({
+                                    ...prev,
+                                    [row.rowKey]: e.target.value,
+                                  }))
+                                }
+                                className={`w-full px-2 py-1 rounded-lg border text-xs font-semibold ${
+                                  selectedId
+                                    ? "border-emerald-300 bg-emerald-50/50 text-emerald-950"
+                                    : "border-amber-400 bg-amber-50 text-amber-950"
+                                }`}
+                                aria-label={`Match pupil for ${row.rawInput}`}
+                              >
+                                <option value="">
+                                  {row.ambiguousCandidateIds.length > 1
+                                    ? "Multiple matches — pick pupil..."
+                                    : "Select pupil..."}
+                                </option>
+                                {allRosterPupils.map(({ pupil, group }) => (
+                                  <option key={pupil.id} value={pupil.id}>
+                                    {pupil.name} ({group.name})
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 font-mono font-bold tabular-nums text-slate-800 whitespace-nowrap">
+                            {row.error
+                              ? "—"
+                              : `${row.correctCount}/${row.totalQuestions} (${row.accuracyPct}%)`}
+                          </td>
+                          <td className="py-2 px-3 font-mono text-slate-600 whitespace-nowrap">
+                            {row.error ? "—" : formatUKDate(row.dateIso)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

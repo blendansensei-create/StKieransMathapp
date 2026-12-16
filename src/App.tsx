@@ -14,6 +14,7 @@ import {
   MonitorPlay,
   RotateCcw,
   Sparkles,
+  Tablet,
   Trash2,
   Upload,
   X,
@@ -24,6 +25,7 @@ import PlannerTab from "./components/PlannerTab";
 import PrincipalReportTab from "./components/PrincipalReportTab";
 import ProgressTab from "./components/ProgressTab";
 import ProjectorTab from "./components/ProjectorTab";
+import PupilIpadMode, { SafeIpadGroupOption } from "./components/PupilIpadMode";
 import PupilProfileCard from "./components/PupilProfileCard";
 import SchoolBadge from "./components/SchoolBadge";
 import TeacherLogTab from "./components/TeacherLogTab";
@@ -65,6 +67,11 @@ import {
   pickAutoBackupFile,
   writeAutoBackupFile,
 } from "./utils/fileBackup";
+import {
+  loadFrozenIpadResult,
+  loadIpadModeActive,
+  saveIpadModeActive,
+} from "./utils/ipadCheckIn";
 import { TAB_THEMES } from "./utils/tabThemes";
 
 const STORAGE_KEY = "ni_numeracy_hub_v1";
@@ -248,6 +255,35 @@ export default function App() {
   const [toast, setToast] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showLoadSampleConfirm, setShowLoadSampleConfirm] = useState(false);
+
+  // Locked Pupil iPad Mode (persists across accidental Safari refreshes if locked)
+  const [ipadModeActive, setIpadModeActive] = useState<boolean>(
+    () => loadIpadModeActive() || Boolean(loadFrozenIpadResult())
+  );
+
+  function handleEnterIpadMode() {
+    saveIpadModeActive(true);
+    setIpadModeActive(true);
+  }
+
+  function handleExitIpadMode() {
+    saveIpadModeActive(false);
+    setIpadModeActive(false);
+  }
+
+  function handleImportIpadAssessments(records: PTMAssessmentRecord[]) {
+    if (records.length === 0) return;
+    setHubState((prev) => ({
+      ...prev,
+      assessments: [...prev.assessments, ...records],
+    }));
+    showToast(
+      "ok",
+      `Imported ${records.length} iPad check-in ${
+        records.length === 1 ? "result" : "results"
+      } into your main class file.`
+    );
+  }
 
   // What's New & Release Notes modal (auto-opens once when a new version deploys)
   const [showWhatsNew, setShowWhatsNew] = useState<boolean>(() => {
@@ -1018,7 +1054,27 @@ export default function App() {
     return computePupilAnalytics(pup, grp, hubState.assessments, hubState.sessionLogs);
   }, [profileCardTarget, hubState.groups, hubState.assessments, hubState.sessionLogs]);
 
+  // Safe non-identifiable group code options passed to Pupil iPad Mode (zero pupil names/records)
+  const safeIpadGroupOptions: SafeIpadGroupOption[] = useMemo(
+    () =>
+      hubState.groups.map((g) => ({
+        code: g.name.split("(")[0].trim(),
+        yearGroup: g.pupils[0]?.yearGroup ?? "P4",
+      })),
+    [hubState.groups]
+  );
+
   const activeTheme = TAB_THEMES[activeTab];
+
+  // When Pupil iPad Mode is active, hide all 6 tabs, teacher records, and Gemini buttons completely
+  if (ipadModeActive) {
+    return (
+      <PupilIpadMode
+        groupOptions={safeIpadGroupOptions}
+        onExitIpadMode={handleExitIpadMode}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
@@ -1063,8 +1119,18 @@ export default function App() {
               </button>
             </div>
 
-            {/* Gemini Key + Auto-Backup File Linking + JSON Export/Import + Demo Data */}
+            {/* Pupil iPad Mode + Gemini Key + Auto-Backup File Linking + JSON Export/Import + Sample Data */}
             <div className="flex items-center gap-2 overflow-x-auto">
+              <button
+                type="button"
+                onClick={handleEnterIpadMode}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-950 hover:bg-amber-100 transition-colors whitespace-nowrap shrink-0"
+                title="Lock this iPad into Pupil iPad Mode (hides all 6 tabs, teacher records, and Gemini API buttons behind Teacher PIN 1234)"
+              >
+                <Tablet className="w-3.5 h-3.5 text-amber-700" />
+                Pupil iPad Mode
+              </button>
+
               <button
                 type="button"
                 onClick={openGeminiKeyModal}
@@ -1305,6 +1371,8 @@ export default function App() {
               groups={hubState.groups}
               assessments={hubState.assessments}
               onCompleteAssessment={handleCompleteAssessment}
+              onImportIpadAssessments={handleImportIpadAssessments}
+              onEnterIpadMode={handleEnterIpadMode}
               onNavigateToPlanner={(groupId, day) => {
                 setSelectedGroupId(groupId);
                 if (day) setSelectedDay(day);

@@ -19,6 +19,12 @@ export const RELEASE_NOTES: ReleaseVersionEntry[] = [
     items: [
       {
         whatChanged:
+          "Added locked Pupil iPad Mode for simultaneous multi-iPad check-ins (zero Gemini API calls): hides the 6-tab bar, teacher records, and AI controls; freezes on a giant Result Code screen (e.g. CONOR-9/12-20261216) that cannot be dismissed without the 4-digit Teacher PIN (default 1234); automatically logs every finished code to that iPad's Safety Log; and adds a Paste / Enter iPad Result Codes box to update your main class file in seconds.",
+        whereToFind:
+          "Top header utility bar or PTM Check-in tab banner → click Pupil iPad Mode. To import codes after a session: PTM Check-in tab → Paste / Enter iPad Result Codes.",
+      },
+      {
+        whatChanged:
           "Added an automatic pupil privacy layer to every Gemini (gemini-3.5-flash-lite) call: real pupil names are replaced with anonymous labels (Pupil A, Pupil B, Pupil C...) before leaving the browser—sending only the anonymous label, year group, PTM SAS/Stanine, weak CCEA strands, and scrubbed check-in notes—and automatically restored to real names before displaying in the Planner, Pupil Snapshot, or Term Report.",
         whereToFind:
           "Runs automatically in the background whenever you click Generate / Refresh Week's Lessons, Refresh Snapshot, Generate More Questions, or update lessons from Teacher Log / PTM Check-in.",
