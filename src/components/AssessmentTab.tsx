@@ -4,14 +4,18 @@ import {
   ArrowLeft,
   ArrowRight,
   Award,
+  Check,
   CheckCircle2,
   ClipboardCheck,
+  Copy,
   History,
   Loader2,
   Play,
   Star,
   Tablet,
   Upload,
+  Users,
+  X,
 } from "lucide-react";
 import { PTM_QUESTION_BANK, PTMQuestion } from "../data/questionBank";
 import {
@@ -35,6 +39,7 @@ import {
 import { TAB_THEMES } from "../utils/tabThemes";
 import {
   buildAssessmentRecordFromIpadCode,
+  buildGroupJoinCodes,
   loadIpadSafetyLog,
   parseIpadResultCodes,
 } from "../utils/ipadCheckIn";
@@ -141,6 +146,27 @@ export default function AssessmentTab({
     [activePupil, assessments]
   );
 
+  // Whole-Group Classroom iPad Join Codes whiteboard display modal
+  const [showGroupJoinBoard, setShowGroupJoinBoard] = useState<boolean>(false);
+  const [copiedJoinBoard, setCopiedJoinBoard] = useState<boolean>(false);
+
+  const groupJoinCodes = useMemo(
+    () => (activeGroup ? buildGroupJoinCodes(activeGroup.pupils, checkInType) : []),
+    [activeGroup, checkInType]
+  );
+
+  function handleCopyAllJoinCodes() {
+    if (groupJoinCodes.length === 0) return;
+    const text = groupJoinCodes
+      .map(({ pupil, joinCode }) => `${pupil.name}: ${joinCode}`)
+      .join("\n");
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+    setCopiedJoinBoard(true);
+    window.setTimeout(() => setCopiedJoinBoard(false), 2000);
+  }
+
   // Teacher iPad Result Code Importer state
   const [ipadCodesInput, setIpadCodesInput] = useState<string>("");
   const [ipadImportType, setIpadImportType] = useState<AssessmentType>("Monthly");
@@ -165,15 +191,15 @@ export default function AssessmentTab({
     [ipadCodesInput, groups]
   );
 
-  const localIpadSafetyLogCount = useMemo(() => loadIpadSafetyLog().length, [
-    ipadCodesInput,
-    ipadImportNotice,
-  ]);
+  const localIpadSafetyLogCount = useMemo(
+    () => loadIpadSafetyLog().length,
+    [ipadCodesInput, ipadImportNotice]
+  );
 
   function handleLoadLocalIpadCodes() {
     const saved = loadIpadSafetyLog();
     if (saved.length === 0) return;
-    setIpadCodesInput(saved.map((e) => e.detailedCode).join("\n"));
+    setIpadCodesInput(saved.map((e) => e.code).join("\n"));
     setIpadImportNotice(null);
   }
 
@@ -189,7 +215,7 @@ export default function AssessmentTab({
         buildAssessmentRecordFromIpadCode({
           row,
           pupil: found.pupil,
-          assessmentType: ipadImportType,
+          fallbackAssessmentType: ipadImportType,
           indexOffset: idx,
         })
       );
@@ -199,8 +225,18 @@ export default function AssessmentTab({
     onImportIpadAssessments(recordsToImport);
     setIpadCodesInput("");
     setManualPupilOverrides({});
+
+    const baselineCount = recordsToImport.filter((r) => r.type === "Baseline").length;
+    const monthlyCount = recordsToImport.filter((r) => r.type === "Monthly").length;
+    const periodSummary =
+      baselineCount > 0 && monthlyCount > 0
+        ? `(${baselineCount} Baseline, ${monthlyCount} Monthly)`
+        : baselineCount > 0
+          ? "Baseline"
+          : "Monthly";
+
     setIpadImportNotice(
-      `Imported ${recordsToImport.length} iPad ${ipadImportType} check-in ${
+      `Imported ${recordsToImport.length} iPad ${periodSummary} check-in ${
         recordsToImport.length === 1 ? "result" : "results"
       } into your class file.`
     );
@@ -739,15 +775,31 @@ export default function AssessmentTab({
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={!activePupil}
-            onClick={startCheckIn}
-            className="w-full inline-flex items-center justify-center gap-2.5 py-4 px-6 rounded-xl bg-amber-600 text-white font-display font-bold text-lg hover:bg-amber-700 disabled:opacity-50 transition-colors"
-          >
-            <Play className="w-5 h-5 fill-current" />
-            Launch {checkInType} Check-In for {activePupil?.name ?? "Pupil"}
-          </button>
+          <div className="space-y-3 pt-1">
+            {/* Whole-Group Multi-iPad Session Launcher */}
+            <button
+              type="button"
+              disabled={activeGroup.pupils.length === 0}
+              onClick={() => setShowGroupJoinBoard(true)}
+              className="w-full inline-flex items-center justify-center gap-2.5 py-4 px-6 rounded-xl bg-amber-600 text-white font-display font-bold text-lg hover:bg-amber-700 disabled:opacity-50 transition-colors shadow-xs"
+            >
+              <Users className="w-5 h-5" />
+              Launch Group iPad Session ({activeGroup.name} · {activeGroup.pupils.length}{" "}
+              {activeGroup.pupils.length === 1 ? "Pupil" : "Pupils"} ·{" "}
+              {checkInType === "Baseline" ? "Baseline" : "Monthly"})
+            </button>
+
+            {/* Single-Pupil On-Screen Launcher */}
+            <button
+              type="button"
+              disabled={!activePupil}
+              onClick={startCheckIn}
+              className="w-full inline-flex items-center justify-center gap-2.5 py-3 px-5 rounded-xl border-2 border-amber-300 bg-amber-50/70 text-amber-950 font-display font-bold text-sm sm:text-base hover:bg-amber-100 disabled:opacity-50 transition-colors"
+            >
+              <Play className="w-4 h-4 fill-current text-amber-700" />
+              Or Run 1-to-1 Check-In Here for {activePupil?.name ?? "Pupil"}
+            </button>
+          </div>
         </div>
 
         {/* Right: Selected Pupil Check-In History */}
@@ -828,11 +880,11 @@ export default function AssessmentTab({
               </h2>
             </div>
             <p className="text-sm text-slate-600 mt-1">
-              Finished a multi-iPad check-in session? Type or paste the Result Codes from your 4–5 classroom iPads (one per line, e.g.{" "}
+              Finished a whole-group iPad session? Paste all 7–10 single-line Result Codes below (one per line, e.g.{" "}
               <code className="font-mono text-xs bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 text-amber-950">
-                CONOR-9/12-20261216
+                CALLUM-R-8/12-P4M-N2M2S2D2
               </code>
-              ) to update your main class file in seconds.
+              ). Each pupil (including last initial) and their exact Baseline or Monthly period is matched automatically.
             </p>
           </div>
 
@@ -851,20 +903,22 @@ export default function AssessmentTab({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <div className="lg:col-span-5 space-y-3">
             <textarea
-              rows={5}
+              rows={6}
               value={ipadCodesInput}
               onChange={(e) => {
                 setIpadCodesInput(e.target.value);
                 setIpadImportNotice(null);
               }}
-              placeholder={`AOIFE-9/12-20261216\nRORY-7/12-20261216\nNIAMH-10/12-20261216\nCALLUM-8/12-20261216`}
+              placeholder={`CALLUM-R-8/12-P4M-N2M2S2D2\nAOIFE-D-10/12-P4M-N3M2S3D2\nNIAMH-C-9/12-P4M-N2M3S2D2\nRORY-M-7/12-P4B-N2M1S2D2`}
               className="w-full p-3.5 rounded-xl border border-slate-300 bg-slate-50/50 font-mono text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-600 focus:bg-white"
               aria-label="Paste or enter iPad Result Codes"
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                <span>Save as:</span>
+                <span title="Used only for legacy codes that do not include P4B / P4M">
+                  Fallback period:
+                </span>
                 {(["Monthly", "Baseline"] as AssessmentType[]).map((t) => (
                   <button
                     key={t}
@@ -904,42 +958,47 @@ export default function AssessmentTab({
 
             {parsedIpadRows.length === 0 ? (
               <div className="p-6 rounded-xl border border-dashed border-amber-300/80 bg-amber-50/30 text-center text-xs text-slate-500">
-                Entered codes will preview here with automatic pupil matching. Accepts short codes like{" "}
+                Entered codes will preview here with automatic pupil matching (first name + last initial) and automatic{" "}
+                <span className="font-semibold text-slate-700">Baseline (B) / Monthly (M)</span>{" "}
+                period detection. Example:{" "}
                 <span className="font-mono font-bold text-slate-700">
-                  CONOR-8/10-20261216
-                </span>{" "}
-                or full strand codes like{" "}
-                <span className="font-mono font-bold text-slate-700">
-                  AOIFE-9/12-20261216-N3M2S2D2
+                  CALLUM-R-8/12-P4M-N2M2S2D2
                 </span>
                 .
               </div>
             ) : (
-              <div className="border border-slate-200 rounded-xl overflow-hidden">
+              <div className="border border-slate-200 rounded-xl overflow-x-auto">
                 <table className="w-full text-xs text-left">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                     <tr>
-                      <th className="py-2 px-3 font-bold">Code</th>
+                      <th className="py-2 px-3 font-bold">Result Code</th>
                       <th className="py-2 px-3 font-bold">Pupil Match</th>
+                      <th className="py-2 px-3 font-bold">Period</th>
                       <th className="py-2 px-3 font-bold">Score</th>
-                      <th className="py-2 px-3 font-bold">Date</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {parsedIpadRows.map((row) => {
                       const selectedId =
                         manualPupilOverrides[row.rowKey] ?? row.matchedPupilId ?? "";
+                      const effectiveType = row.detectedAssessmentType ?? ipadImportType;
                       return (
                         <tr key={row.rowKey} className="bg-white">
-                          <td className="py-2 px-3 font-mono font-bold text-slate-900">
-                            {row.rawInput}
+                          <td className="py-2 px-3 font-mono font-bold text-slate-900 whitespace-nowrap">
+                            <div>{row.rawInput}</div>
+                            {row.strandCounts && !row.error && (
+                              <div className="font-mono text-[10px] font-semibold text-slate-500 mt-0.5">
+                                N:{row.strandCounts.N} · M:{row.strandCounts.M} · S:
+                                {row.strandCounts.S} · D:{row.strandCounts.D}
+                              </div>
+                            )}
                             {row.error && (
-                              <div className="font-sans text-[11px] font-medium text-red-600 mt-0.5">
+                              <div className="font-sans text-[11px] font-medium text-red-600 mt-0.5 whitespace-normal">
                                 {row.error}
                               </div>
                             )}
                           </td>
-                          <td className="py-2 px-3">
+                          <td className="py-2 px-3 min-w-[175px]">
                             {row.error ? (
                               <span className="text-red-600 font-semibold">Invalid</span>
                             ) : (
@@ -971,13 +1030,33 @@ export default function AssessmentTab({
                               </select>
                             )}
                           </td>
+                          <td className="py-2 px-3 whitespace-nowrap">
+                            {row.error ? (
+                              "—"
+                            ) : (
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                  effectiveType === "Baseline"
+                                    ? "bg-indigo-50 text-indigo-800 border border-indigo-200"
+                                    : "bg-amber-50 text-amber-900 border border-amber-200"
+                                }`}
+                                title={
+                                  row.detectedAssessmentType
+                                    ? "Automatically read from the Result Code"
+                                    : "Using selected fallback period"
+                                }
+                              >
+                                {effectiveType}
+                                {row.detectedAssessmentType && (
+                                  <span className="text-[9px] opacity-75">✓</span>
+                                )}
+                              </span>
+                            )}
+                          </td>
                           <td className="py-2 px-3 font-mono font-bold tabular-nums text-slate-800 whitespace-nowrap">
                             {row.error
                               ? "—"
                               : `${row.correctCount}/${row.totalQuestions} (${row.accuracyPct}%)`}
-                          </td>
-                          <td className="py-2 px-3 font-mono text-slate-600 whitespace-nowrap">
-                            {row.error ? "—" : formatUKDate(row.dateIso)}
                           </td>
                         </tr>
                       );
@@ -989,6 +1068,133 @@ export default function AssessmentTab({
           </div>
         </div>
       </section>
+
+      {/* ================================================================= */}
+      {/* CLASSROOM IPAD JOIN CODES WHITEBOARD DISPLAY (2-COLUMN GRID)      */}
+      {/* ================================================================= */}
+      {showGroupJoinBoard && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+          <div className="bg-[#FFFBEB] border-4 border-amber-400 rounded-3xl max-w-5xl w-full shadow-2xl overflow-hidden text-[#1E293B] my-auto">
+            {/* High-Contrast Whiteboard Banner */}
+            <div className="px-6 py-5 sm:px-8 sm:py-6 bg-[#1E293B] text-white flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                  <Tablet className="w-4 h-4" />
+                  <span>
+                    {activeGroup.name} ·{" "}
+                    {checkInType === "Baseline"
+                      ? "Baseline Test (B)"
+                      : "Monthly Progress Check (M)"}
+                  </span>
+                </div>
+                <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight">
+                  Classroom iPad Join Codes
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-300">
+                  Open <span className="font-bold text-white">Pupil iPad Mode</span> on each classroom iPad and ask pupils to type their unique Join Code below.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Quick Baseline / Monthly toggle right on the whiteboard */}
+                <div className="inline-flex rounded-xl bg-slate-800 p-1 border border-slate-700">
+                  {(["Baseline", "Monthly"] as AssessmentType[]).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setCheckInType(t)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                        checkInType === t
+                          ? "bg-amber-500 text-slate-950"
+                          : "text-slate-300 hover:text-white"
+                      }`}
+                    >
+                      {t === "Baseline" ? "Baseline (B)" : "Monthly (M)"}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowGroupJoinBoard(false)}
+                  className="p-2 rounded-xl bg-slate-800 text-slate-200 hover:bg-slate-700 hover:text-white"
+                  aria-label="Close Classroom iPad Join Codes"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Clean 2-Column Whiteboard Grid (Scannable from the back of the classroom) */}
+            <div className="p-5 sm:p-8 max-h-[65vh] overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                {groupJoinCodes.map(({ pupil, joinCode }) => (
+                  <div
+                    key={pupil.id}
+                    className="bg-white border-2 border-slate-200 rounded-2xl px-5 py-4 flex items-center justify-between gap-4 shadow-sm"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-display text-lg sm:text-xl font-extrabold text-[#1E293B] truncate">
+                        {pupil.name}
+                      </div>
+                      <div className="text-xs font-bold text-slate-500">
+                        {YEAR_GROUP_META[pupil.yearGroup].label}
+                      </div>
+                    </div>
+
+                    <div className="px-4 py-2 rounded-xl bg-amber-50 border-2 border-amber-400 font-mono text-lg sm:text-2xl font-extrabold tracking-wider text-slate-950 whitespace-nowrap shrink-0 select-all">
+                      {joinCode}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Whiteboard Footer Actions */}
+            <div className="px-6 py-4 sm:px-8 bg-white border-t border-amber-200 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleCopyAllJoinCodes}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800 hover:bg-slate-100"
+                >
+                  {copiedJoinBoard ? (
+                    <>
+                      <Check className="w-4 h-4 text-emerald-600" />
+                      Copied All {groupJoinCodes.length} Codes
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4" />
+                      Copy All Join Codes
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowGroupJoinBoard(false);
+                    onEnterIpadMode();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 text-white text-xs sm:text-sm font-bold hover:bg-emerald-800"
+                >
+                  <Tablet className="w-4 h-4" />
+                  Open Pupil iPad Mode on This Device
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowGroupJoinBoard(false)}
+                className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-bold hover:bg-slate-800"
+              >
+                Close Board
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

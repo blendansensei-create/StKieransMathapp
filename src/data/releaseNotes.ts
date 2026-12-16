@@ -19,9 +19,9 @@ export const RELEASE_NOTES: ReleaseVersionEntry[] = [
     items: [
       {
         whatChanged:
-          "Added locked Pupil iPad Mode for simultaneous multi-iPad check-ins (zero Gemini API calls): hides the 6-tab bar, teacher records, and AI controls; freezes on a giant Result Code screen (e.g. CONOR-9/12-20261216) that cannot be dismissed without the 4-digit Teacher PIN (default 1234); automatically logs every finished code to that iPad's Safety Log; and adds a Paste / Enter iPad Result Codes box to update your main class file in seconds.",
+          "Added Whole-Group Pupil iPad Mode with Classroom Join Codes for simultaneous check-ins (up to 8–10 iPads, zero Gemini API calls): click Launch Group iPad Session to display a 2-column Classroom iPad Join Codes whiteboard (e.g. CALLUM-R-P4M, AOIFE-D-P4M) using first name + last initial so identical first names never collide; pupils type their Join Code on the iPad (zero class roster stored on the pupil screen) to automatically set their name, year group, and Baseline/Monthly period; freezes on a single-line Result Code (e.g. CALLUM-R-8/12-P4M-N2M2S2D2) locked behind Teacher PIN 1234 and saved to the iPad's Safety Log; and automatically matches every pupil (with last initial) and Baseline/Monthly period when pasted back into the Teacher Dashboard.",
         whereToFind:
-          "Top header utility bar or PTM Check-in tab banner → click Pupil iPad Mode. To import codes after a session: PTM Check-in tab → Paste / Enter iPad Result Codes.",
+          "PTM Check-in tab → select a group & Baseline/Monthly period → click Launch Group iPad Session (for the 2-column whiteboard Join Codes), click Pupil iPad Mode on each classroom iPad, and afterwards paste all codes into PTM Check-in → Paste / Enter iPad Result Codes.",
       },
       {
         whatChanged:

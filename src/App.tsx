@@ -25,7 +25,7 @@ import PlannerTab from "./components/PlannerTab";
 import PrincipalReportTab from "./components/PrincipalReportTab";
 import ProgressTab from "./components/ProgressTab";
 import ProjectorTab from "./components/ProjectorTab";
-import PupilIpadMode, { SafeIpadGroupOption } from "./components/PupilIpadMode";
+import PupilIpadMode from "./components/PupilIpadMode";
 import PupilProfileCard from "./components/PupilProfileCard";
 import SchoolBadge from "./components/SchoolBadge";
 import TeacherLogTab from "./components/TeacherLogTab";
@@ -1054,26 +1054,12 @@ export default function App() {
     return computePupilAnalytics(pup, grp, hubState.assessments, hubState.sessionLogs);
   }, [profileCardTarget, hubState.groups, hubState.assessments, hubState.sessionLogs]);
 
-  // Safe non-identifiable group code options passed to Pupil iPad Mode (zero pupil names/records)
-  const safeIpadGroupOptions: SafeIpadGroupOption[] = useMemo(
-    () =>
-      hubState.groups.map((g) => ({
-        code: g.name.split("(")[0].trim(),
-        yearGroup: g.pupils[0]?.yearGroup ?? "P4",
-      })),
-    [hubState.groups]
-  );
-
   const activeTheme = TAB_THEMES[activeTab];
 
   // When Pupil iPad Mode is active, hide all 6 tabs, teacher records, and Gemini buttons completely
+  // (Zero class roster or group data is passed to the public pupil screen)
   if (ipadModeActive) {
-    return (
-      <PupilIpadMode
-        groupOptions={safeIpadGroupOptions}
-        onExitIpadMode={handleExitIpadMode}
-      />
-    );
+    return <PupilIpadMode onExitIpadMode={handleExitIpadMode} />;
   }
 
   return (

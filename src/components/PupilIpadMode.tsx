@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Check,
   CheckCircle2,
@@ -6,6 +6,7 @@ import {
   Copy,
   Delete,
   History,
+  KeyRound,
   Lock,
   LogOut,
   Play,
@@ -16,14 +17,16 @@ import {
   X,
 } from "lucide-react";
 import { PTM_QUESTION_BANK, PTMQuestion } from "../data/questionBank";
-import { NIStrand, StrandScores, YEAR_GROUP_META, YearGroup } from "../types";
+import { NIStrand, StrandScores, YEAR_GROUP_META } from "../types";
 import { formatUKDate } from "../utils/analytics";
 import {
   IpadSafetyLogEntry,
+  ParsedJoinCode,
   appendIpadSafetyLog,
   buildIpadResultCodes,
   loadFrozenIpadResult,
   loadIpadSafetyLog,
+  parsePupilJoinCode,
   saveFrozenIpadResult,
   verifyTeacherPin,
 } from "../utils/ipadCheckIn";
@@ -31,13 +34,7 @@ import ClassroomBackdrop from "./ClassroomBackdrop";
 import QuestionVisualAid from "./QuestionVisualAid";
 import SchoolBadge from "./SchoolBadge";
 
-export interface SafeIpadGroupOption {
-  code: string;
-  yearGroup: YearGroup;
-}
-
 interface PupilIpadModeProps {
-  groupOptions: SafeIpadGroupOption[];
   onExitIpadMode: () => void;
 }
 
@@ -48,7 +45,6 @@ const STRAND_CYCLE: NIStrand[] = [
   "Shape & Space",
   "Handling Data",
 ];
-const ALL_YEAR_GROUPS: YearGroup[] = ["P2", "P3", "P4", "P5", "P6", "P7"];
 
 const STRAND_PILL_STYLES: Record<NIStrand, string> = {
   Number: "bg-[#F59E0B] text-white",
@@ -85,27 +81,24 @@ function pickNextStaticQuestion(
 
 type PinPurpose = "controls" | "history";
 
-export default function PupilIpadMode({
-  groupOptions,
-  onExitIpadMode,
-}: PupilIpadModeProps) {
+export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
   // Restore frozen result immediately if Safari was refreshed/reopened before Teacher PIN unlock
   const [frozenResult, setFrozenResult] = useState<IpadSafetyLogEntry | null>(
     loadFrozenIpadResult
   );
   const [safetyLog, setSafetyLog] = useState<IpadSafetyLogEntry[]>(loadIpadSafetyLog);
 
-  // Entry screen fields (zero teacher pupil rosters shown)
-  const [pupilFirstName, setPupilFirstName] = useState<string>("");
-  const [selectedYearGroup, setSelectedYearGroup] = useState<YearGroup>(
-    groupOptions[0]?.yearGroup ?? "P4"
-  );
-  const [selectedGroupCode, setSelectedGroupCode] = useState<string>(
-    groupOptions[0]?.code ?? "P4"
-  );
-  const [nameError, setNameError] = useState<string | null>(null);
+  // Join-Code-Only Entry Screen (ZERO class roster stored or shown on public pupil screen)
+  const [joinCodeInput, setJoinCodeInput] = useState<string>("");
+  const [joinCodeError, setJoinCodeError] = useState<string | null>(null);
+  const [activeJoin, setActiveJoin] = useState<ParsedJoinCode | null>(null);
 
-  // Active static check-in state (zero Gemini API calls)
+  const parsedJoinPreview = useMemo(
+    () => parsePupilJoinCode(joinCodeInput),
+    [joinCodeInput]
+  );
+
+  // Active static check-in state (ZERO Gemini API calls)
   const [screen, setScreen] = useState<"entry" | "quiz" | "frozen">(() =>
     loadFrozenIpadResult() ? "frozen" : "entry"
   );
@@ -188,14 +181,18 @@ export default function PupilIpadMode({
 
   function handleStartQuiz(e: React.FormEvent) {
     e.preventDefault();
-    const cleaned = pupilFirstName.trim();
-    if (!cleaned) {
-      setNameError("Please type your first name before starting.");
+    const parsed = parsePupilJoinCode(joinCodeInput);
+    if (!parsed) {
+      setJoinCodeError(
+        'Check the whiteboard for your full Pupil Join Code, like "CALLUM-R-P4M" or "AOIFE-D-P5B".'
+      );
       return;
     }
-    setNameError(null);
 
-    const startLvl = YEAR_GROUP_META[selectedYearGroup].startDifficulty;
+    setJoinCodeError(null);
+    setActiveJoin(parsed);
+
+    const startLvl = YEAR_GROUP_META[parsed.yearGroup].startDifficulty;
     const firstQ = pickNextStaticQuestion(startLvl, STRAND_CYCLE[0], new Set());
 
     setCurrentDifficulty(startLvl);
@@ -210,7 +207,7 @@ export default function PupilIpadMode({
   }
 
   function handleAnswerTap(optionIndex: number) {
-    if (!currentQuestion || tappedIdx !== null) return;
+    if (!currentQuestion || !activeJoin || tappedIdx !== null) return;
     setTappedIdx(optionIndex);
 
     const isCorrect = optionIndex === currentQuestion.correctIndex;
@@ -240,7 +237,7 @@ export default function PupilIpadMode({
 
       if (nextAnswered.length >= TOTAL_QUESTIONS) {
         // Compute local static check-in results (ZERO Gemini API calls)
-        const startLvl = YEAR_GROUP_META[selectedYearGroup].startDifficulty;
+        const startLvl = YEAR_GROUP_META[activeJoin.yearGroup].startDifficulty;
         const correctCount = nextAnswered.filter((a) => a.correct).length;
         const avgAttemptedLevel =
           nextAnswered.reduce((s, a) => s + a.question.level, 0) / nextAnswered.length;
@@ -287,12 +284,12 @@ export default function PupilIpadMode({
         };
 
         const dateIso = new Date().toISOString().slice(0, 10);
-        const cleanFirstName = pupilFirstName.trim() || "Pupil";
         const { code, detailedCode } = buildIpadResultCodes({
-          pupilFirstName: cleanFirstName,
+          nameToken: activeJoin.nameToken,
           correctCount,
           totalQuestions: TOTAL_QUESTIONS,
-          dateIso,
+          yearGroup: activeJoin.yearGroup,
+          assessmentType: activeJoin.assessmentType,
           strandCounts,
         });
 
@@ -300,9 +297,11 @@ export default function PupilIpadMode({
           id: `ipad-${Date.now()}`,
           code,
           detailedCode,
-          pupilFirstName: cleanFirstName,
-          groupCode: selectedGroupCode,
-          yearGroup: selectedYearGroup,
+          joinCode: activeJoin.joinCode,
+          pupilFirstName: activeJoin.displayName,
+          groupCode: activeJoin.periodTag,
+          yearGroup: activeJoin.yearGroup,
+          assessmentType: activeJoin.assessmentType,
           correctCount,
           totalQuestions: TOTAL_QUESTIONS,
           dateIso,
@@ -337,7 +336,9 @@ export default function PupilIpadMode({
   function handleTeacherResetForNextPupil() {
     saveFrozenIpadResult(null);
     setFrozenResult(null);
-    setPupilFirstName("");
+    setJoinCodeInput("");
+    setJoinCodeError(null);
+    setActiveJoin(null);
     setAnswered([]);
     setCurrentQuestion(null);
     setTappedIdx(null);
@@ -362,7 +363,7 @@ export default function PupilIpadMode({
     }, 2000);
   }
 
-  const allCodesText = safetyLog.map((e) => e.detailedCode).join("\n");
+  const allCodesText = safetyLog.map((e) => e.code).join("\n");
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#E6F4FE] via-[#F0F9FF] to-[#FEF9E7] text-[#1E293B] flex flex-col p-3 sm:p-6">
@@ -409,127 +410,97 @@ export default function PupilIpadMode({
       {/* Main Pupil Stage */}
       <main className="flex-1 flex items-center justify-center">
         {/* =============================================================== */}
-        {/* 1. PUPIL NAME & GROUP CODE ENTRY SCREEN                         */}
+        {/* 1. PUPIL JOIN CODE ENTRY SCREEN (ZERO ROSTER ON PUBLIC SCREEN)  */}
         {/* =============================================================== */}
         {screen === "entry" && (
           <ClassroomBackdrop className="max-w-2xl w-full p-4 sm:p-7">
             <form
               onSubmit={handleStartQuiz}
-              className="bg-[#FFFBEB] border-2 border-amber-200/90 rounded-3xl p-6 sm:p-9 shadow-md space-y-6 text-[#1E293B]"
+              className="bg-[#FFFBEB] border-2 border-amber-200/90 rounded-3xl p-6 sm:p-10 shadow-md space-y-6 text-[#1E293B]"
             >
-              <div className="text-center space-y-1.5">
+              <div className="text-center space-y-2">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-100 text-[#0F766E] text-xs font-extrabold border border-teal-200">
                   <SparkleBadge />
                   12 Visual Maths Puzzles
                 </div>
                 <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1E293B]">
-                  Ready for Your Maths Check-In?
+                  Enter Your Pupil Join Code
                 </h1>
-                <p className="text-sm text-slate-600 font-medium">
-                  Type your first name and pick your group code, then tap the green button to start.
+                <p className="text-sm sm:text-base text-slate-600 font-medium max-w-md mx-auto">
+                  Find your name on the whiteboard and type your Pupil Join Code below, then tap the green button to begin.
                 </p>
               </div>
 
-              {/* First Name Input */}
-              <div className="space-y-2">
+              {/* Single Pupil Join Code Input */}
+              <div className="space-y-3">
                 <label
-                  htmlFor="ipad-pupil-first-name"
-                  className="block text-sm font-extrabold text-[#1E293B]"
+                  htmlFor="ipad-pupil-join-code"
+                  className="flex items-center gap-2 text-sm font-extrabold text-[#1E293B]"
                 >
-                  1. What is your first name?
+                  <KeyRound className="w-4 h-4 text-[#0F766E]" />
+                  <span>Your Pupil Join Code from the Whiteboard</span>
                 </label>
+
                 <input
-                  id="ipad-pupil-first-name"
+                  id="ipad-pupil-join-code"
                   type="text"
                   autoComplete="off"
                   autoCorrect="off"
-                  value={pupilFirstName}
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  value={joinCodeInput}
                   onChange={(e) => {
-                    setPupilFirstName(e.target.value);
-                    setNameError(null);
+                    setJoinCodeInput(e.target.value.toUpperCase());
+                    setJoinCodeError(null);
                   }}
-                  placeholder="Type your first name (e.g. Conor)"
-                  className="w-full px-5 py-4 rounded-2xl border-2 border-sky-200 bg-white font-display text-xl sm:text-2xl font-bold text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#14B8A6] focus:ring-2 focus:ring-teal-200 shadow-xs"
+                  placeholder="e.g. CALLUM-R-P4M"
+                  className="w-full px-5 py-4 rounded-2xl border-2 border-sky-200 bg-white font-mono text-2xl sm:text-3xl font-extrabold tracking-wider text-center uppercase text-[#1E293B] placeholder:text-slate-300 focus:outline-none focus:border-[#14B8A6] focus:ring-2 focus:ring-teal-200 shadow-xs"
                 />
-                {nameError && (
-                  <p className="text-xs font-bold text-rose-600">{nameError}</p>
-                )}
-              </div>
 
-              {/* Group Code or Year Group Picker (Zero pupil names or teacher records shown) */}
-              <div className="space-y-2.5">
-                <div className="text-sm font-extrabold text-[#1E293B]">
-                  2. Pick your group code or year
-                </div>
-
-                {groupOptions.length > 0 && (
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {groupOptions.map((opt) => {
-                      const active = selectedGroupCode === opt.code;
-                      return (
-                        <button
-                          key={opt.code}
-                          type="button"
-                          onClick={() => {
-                            setSelectedGroupCode(opt.code);
-                            setSelectedYearGroup(opt.yearGroup);
-                          }}
-                          className={`px-4 py-3 rounded-2xl border-2 text-left transition-all shadow-xs ${
-                            active
-                              ? "bg-[#14B8A6] text-white border-[#0D9488] shadow-md"
-                              : "bg-white text-[#1E293B] border-sky-200 hover:bg-sky-50"
-                          }`}
-                        >
-                          <div className="font-display font-extrabold text-sm sm:text-base">
-                            {opt.code}
-                          </div>
-                          <div
-                            className={`text-[11px] font-bold ${
-                              active ? "text-teal-50" : "text-slate-500"
-                            }`}
-                          >
-                            {YEAR_GROUP_META[opt.yearGroup].label}
-                          </div>
-                        </button>
-                      );
-                    })}
+                {/* Live Parsed Code Confirmation (Read purely from the code, zero roster data) */}
+                {parsedJoinPreview ? (
+                  <div className="flex flex-wrap items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-emerald-50 border-2 border-emerald-200 text-emerald-950 text-sm font-extrabold">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                    <span>{parsedJoinPreview.displayName}</span>
+                    <span className="text-emerald-400">·</span>
+                    <span>{YEAR_GROUP_META[parsedJoinPreview.yearGroup].label}</span>
+                    <span className="text-emerald-400">·</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-extrabold">
+                      {parsedJoinPreview.assessmentType === "Baseline"
+                        ? "Baseline Test"
+                        : "Monthly Check-In"}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="text-center text-xs font-semibold text-slate-500">
+                    Example codes:{" "}
+                    <span className="font-mono font-bold text-slate-700">
+                      CALLUM-R-P4M
+                    </span>{" "}
+                    (Monthly) or{" "}
+                    <span className="font-mono font-bold text-slate-700">
+                      AOIFE-D-P5B
+                    </span>{" "}
+                    (Baseline)
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  {ALL_YEAR_GROUPS.map((yg) => {
-                    const active =
-                      selectedYearGroup === yg &&
-                      !groupOptions.some(
-                        (g) => g.code === selectedGroupCode && g.yearGroup === yg
-                      );
-                    return (
-                      <button
-                        key={yg}
-                        type="button"
-                        onClick={() => {
-                          setSelectedYearGroup(yg);
-                          setSelectedGroupCode(yg);
-                        }}
-                        className={`px-3.5 py-2 rounded-xl border-2 text-xs font-extrabold transition-all ${
-                          active
-                            ? "bg-[#F59E0B] text-white border-[#D97706] shadow-sm"
-                            : "bg-white text-[#1E293B] border-amber-200 hover:bg-amber-50"
-                        }`}
-                      >
-                        {yg}
-                      </button>
-                    );
-                  })}
-                </div>
+                {joinCodeError && (
+                  <p className="text-xs sm:text-sm font-bold text-rose-600 text-center">
+                    {joinCodeError}
+                  </p>
+                )}
               </div>
 
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-2.5 py-4 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-display font-extrabold text-xl shadow-md shadow-emerald-200 transition-all active:scale-[0.99]"
+                disabled={!parsedJoinPreview}
+                className="w-full inline-flex items-center justify-center gap-2.5 py-4 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none text-white font-display font-extrabold text-xl shadow-md shadow-emerald-200 transition-all active:scale-[0.99]"
               >
                 <Play className="w-6 h-6 fill-current" />
-                Start My Maths Check-In
+                {parsedJoinPreview
+                  ? `Start ${parsedJoinPreview.displayName}'s Maths Check-In`
+                  : "Enter Join Code to Start"}
               </button>
             </form>
           </ClassroomBackdrop>
@@ -538,18 +509,18 @@ export default function PupilIpadMode({
         {/* =============================================================== */}
         {/* 2. ACTIVE STATIC CHECK-IN QUESTIONS (ZERO GEMINI API CALLS)     */}
         {/* =============================================================== */}
-        {screen === "quiz" && currentQuestion && (
+        {screen === "quiz" && currentQuestion && activeJoin && (
           <ClassroomBackdrop className="max-w-4xl w-full p-4 sm:p-7">
             <div className="bg-[#FFFBEB] border-2 border-amber-200/90 rounded-3xl p-6 sm:p-10 space-y-7 shadow-md text-[#1E293B]">
               {/* Bright Classroom Pupil Header */}
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-2xl bg-[#14B8A6] text-white font-display font-extrabold flex items-center justify-center text-lg shadow-sm">
-                    {pupilFirstName.trim().charAt(0).toUpperCase() || "P"}
+                    {activeJoin.firstName.charAt(0).toUpperCase() || "P"}
                   </div>
                   <div>
                     <div className="font-display font-extrabold text-[#1E293B] text-lg sm:text-xl leading-tight">
-                      {pupilFirstName.trim()}
+                      {activeJoin.displayName}
                     </div>
                     <div className="flex flex-wrap items-center gap-2 mt-0.5">
                       <span className="text-xs font-bold text-slate-600">
@@ -566,9 +537,11 @@ export default function PupilIpadMode({
                   </div>
                 </div>
 
-                <span className="px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-xs font-extrabold text-slate-600 shadow-xs">
-                  {selectedGroupCode}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="px-3 py-1.5 rounded-xl bg-white border border-sky-200 font-mono text-xs font-extrabold text-slate-700 shadow-xs">
+                    {activeJoin.joinCode}
+                  </span>
+                </div>
               </div>
 
               {/* Progress Bar */}
@@ -624,7 +597,7 @@ export default function PupilIpadMode({
         {/* 3. FROZEN RESULT CODE SCREEN (CANNOT DISMISS WITHOUT PIN)       */}
         {/* =============================================================== */}
         {screen === "frozen" && frozenResult && (
-          <ClassroomBackdrop className="max-w-3xl w-full p-5 sm:p-8">
+          <ClassroomBackdrop className="max-w-4xl w-full p-5 sm:p-8">
             <div className="bg-[#FFFBEB] border-2 border-[#F59E0B]/80 rounded-3xl p-7 sm:p-12 text-center space-y-6 shadow-lg text-[#1E293B]">
               <div className="w-24 h-24 mx-auto rounded-full bg-amber-100 border-4 border-[#F59E0B] flex items-center justify-center shadow-sm">
                 <Star className="w-12 h-12 text-[#F59E0B] fill-[#F59E0B]" />
@@ -639,16 +612,18 @@ export default function PupilIpadMode({
                 </p>
               </div>
 
-              {/* Giant High-Contrast Result Code Box */}
-              <div className="bg-white border-4 border-[#14B8A6] rounded-3xl px-5 py-6 sm:px-8 sm:py-8 shadow-md space-y-2">
+              {/* Single-Line High-Contrast Result Code Box (Never wraps awkwardly) */}
+              <div className="bg-white border-4 border-[#14B8A6] rounded-3xl px-4 py-6 sm:px-8 sm:py-8 shadow-md space-y-2.5">
                 <div className="text-xs font-extrabold uppercase tracking-widest text-slate-500">
-                  Teacher Result Code
+                  Teacher Result Code ·{" "}
+                  {frozenResult.assessmentType === "Baseline"
+                    ? "Baseline Test"
+                    : "Monthly Check-In"}
                 </div>
-                <div className="font-mono text-2xl sm:text-4xl md:text-5xl font-extrabold tracking-wide text-[#1E293B] break-all select-all">
-                  {frozenResult.code}
-                </div>
-                <div className="pt-2 text-xs sm:text-sm font-mono font-bold text-slate-500 select-all">
-                  Full strand code: {frozenResult.detailedCode}
+                <div className="overflow-x-auto py-1">
+                  <div className="font-mono text-xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-[#1E293B] whitespace-nowrap select-all">
+                    {frozenResult.code}
+                  </div>
                 </div>
               </div>
 
@@ -712,7 +687,6 @@ export default function PupilIpadMode({
                 ))}
               </div>
 
-              {/* Hidden/accessible keyboard input for desktop or iPad keyboard users */}
               <input
                 type="password"
                 inputMode="numeric"
@@ -796,20 +770,18 @@ export default function PupilIpadMode({
             </div>
 
             {frozenResult && (
-              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 space-y-1.5">
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
                 <div className="text-[11px] font-bold uppercase text-amber-900">
                   Current Pupil Result Code (Saved to iPad Log)
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-base font-extrabold text-slate-900">
+                  <span className="font-mono text-xs sm:text-sm font-extrabold text-slate-900 whitespace-nowrap overflow-x-auto">
                     {frozenResult.code}
                   </span>
                   <button
                     type="button"
-                    onClick={() =>
-                      handleCopyText(frozenResult.detailedCode, frozenResult.id)
-                    }
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-xs font-bold text-amber-950 hover:bg-amber-100"
+                    onClick={() => handleCopyText(frozenResult.code, frozenResult.id)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-xs font-bold text-amber-950 hover:bg-amber-100 shrink-0"
                   >
                     {copiedId === frozenResult.id ? (
                       <>
@@ -819,7 +791,7 @@ export default function PupilIpadMode({
                     ) : (
                       <>
                         <Copy className="w-3.5 h-3.5" />
-                        Copy Code
+                        Copy
                       </>
                     )}
                   </button>
@@ -868,7 +840,7 @@ export default function PupilIpadMode({
       {/* ================================================================= */}
       {showHistoryModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-xl text-[#1E293B]">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-xl text-[#1E293B]">
             <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <ClipboardList className="w-5 h-5 text-emerald-700" />
@@ -901,22 +873,20 @@ export default function PupilIpadMode({
                     key={item.id}
                     className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3"
                   >
-                    <div className="space-y-0.5">
-                      <div className="font-mono text-sm font-extrabold text-slate-950">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="font-mono text-sm font-extrabold text-slate-950 whitespace-nowrap overflow-x-auto">
                         {item.code}
                       </div>
-                      <div className="text-[11px] font-mono text-slate-500">
-                        {item.detailedCode}
-                      </div>
                       <div className="text-[11px] text-slate-600">
-                        {item.pupilFirstName} · {item.groupCode} ({item.yearGroup}) ·{" "}
+                        {item.pupilFirstName} ·{" "}
+                        {item.assessmentType ?? "Monthly"} ({item.yearGroup}) ·{" "}
                         {formatUKDate(item.dateIso)}
                       </div>
                     </div>
                     <button
                       type="button"
-                      onClick={() => handleCopyText(item.detailedCode, item.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800 hover:bg-slate-100"
+                      onClick={() => handleCopyText(item.code, item.id)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800 hover:bg-slate-100 shrink-0"
                     >
                       {copiedId === item.id ? (
                         <>
