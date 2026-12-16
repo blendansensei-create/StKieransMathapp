@@ -1,10 +1,16 @@
-import { HubState } from "../types";
+import {
+  HubState,
+  LessonPlan,
+  PTMAssessmentRecord,
+  SessionLogEntry,
+  SupportGroup,
+} from "../types";
 
 export const EMPTY_HUB_STATE: HubState = {
   version: 1,
   schoolName: "St Kieran's Primary School",
   termLabel: "Autumn Term 2026",
-  teacherName: "Ms. Gallagher",
+  teacherName: "Mrs. McAllister (Numeracy Support)",
   principalSummary: "",
   groups: [],
   assessments: [],
@@ -12,758 +18,2569 @@ export const EMPTY_HUB_STATE: HubState = {
 };
 
 export function createDemoHubState(): HubState {
-  const p3Mon = {
-    day: "Mon" as const,
-    title: "Making 10 Anchors with Double Ten-Frames",
-    status: "Repeat with Scaffolding" as const,
+  // =========================================================================
+  // 1. P4 TRIANGLES (TARGET SUPPORT — 5 PUPILS, SAS 78–88, STANINE 2–3)
+  // =========================================================================
+  const p4Mon: LessonPlan = {
+    day: "Mon",
+    title: "3-Digit Place Value & Zero Placeholders with Base-10",
+    status: "Repeat with Scaffolding",
     statusReason:
-      "Callum R. and Ethan B. struggled to bridge through 10 last week; Monday re-anchors pairs to 10 concretely beforeTuesday's bridging jumps.",
+      "Rory G. (SAS 78) and Callum R. (SAS 80) paused on empty tens columns (e.g. 205) last week; Monday re-anchors H|T|O concretely before bridging 100.",
     niObjective:
-      "CCEA KS1 Number: Recall number bonds to 10 and partition single-digit numbers to bridge through 10.",
-    targetStrand: "Number" as const,
-    recommendedTool: "ten-frames" as const,
-    visualSummary: "Double Ten-Frames · 8 + 5 bridging through 10",
+      "CCEA KS1 Number: Read, write and partition 3-digit numbers using Base-10 blocks, recognising zero as a placeholder.",
+    targetStrand: "Number",
+    recommendedTool: "base-10",
+    visualSummary: "Base-10 H|T|O Mat · Building 206 & exchanging 10 tens for 100",
     visualConfig: {
-      caption: "Model 8 + 5 by sliding 2 yellow counters into the top frame to complete 10 first.",
-      tenFrames: { frameCount: 2 as const, redCount: 8, yellowCount: 5 },
-    },
-    focusReminder:
-      "Keep red/yellow double ten-frames in front of Callum R. (digit check for 3 & 5) and Ethan B. Push Niamh K. and Caoimhe M. to explain the partition aloud.",
-    warmUp:
-      "5-min Flash & Make 10: Flash 6, 7, 8, and 9 on the projector ten-frame. Callum R. and Ethan B. show the missing partner on fingers; Caoimhe M. and Niamh K. write the full subtraction inverse on mini whiteboards.",
-    handsOnActivity:
-      "15-min Fill the Ten First: Pupils model 8 + 5 and 9 + 4 using double ten-frames, physically sliding counters from the second frame to complete 10 first before recording the two-step jump.",
-    showMeCheck:
-      "5-min Whiteboard Show-Me: Everyone solves 8 + 4 (Ethan B. & Callum R. with frame; Caoimhe M. & Niamh K. solve 8 + 7 mentally and show their split) and holds boards up on 3-2-1.",
-    pupilDifferentiation: [
-      {
-        pupilName: "Caoimhe M.",
-        scaffold: "Move from ten-frame to cherry partition jotting (8 + 2 + 5) and verify with 10p/1p coins.",
-        targetNumbers: "8 + 7, 7 + 6, 9 + 5",
-        manipulative: "Mini whiteboard & UK 10p/1p coins",
-      },
-      {
-        pupilName: "Callum R.",
-        scaffold: "Provide digit-strip reference for 3 & 5; physically fill top ten-frame with red counters first.",
-        targetNumbers: "9 + 2, 8 + 3, 9 + 4",
-        manipulative: "Double ten-frame mat & two-colour counters",
-      },
-      {
-        pupilName: "Niamh K.",
-        scaffold: "Explain commutative pairs aloud and generate two ways to partition the second addend.",
-        targetNumbers: "7 + 8, 9 + 8, 6 + 9",
-        manipulative: "Part-whole cherry jotting & coin cards",
-      },
-      {
-        pupilName: "Ethan B.",
-        scaffold: "Use step-by-step cue card ('Fill 10 -> Count extras') with teacher prompting first slide.",
-        targetNumbers: "9 + 3, 8 + 4, 8 + 5",
-        manipulative: "Double ten-frame mat & counters",
-      },
-    ],
-    resourcesNeeded: [
-      "Double ten-frame mats",
-      "Red & yellow counters",
-      "Mini whiteboards & digit-formation strip",
-    ],
-    updatedAt: "2026-11-24T15:10:00.000Z",
-    updatedByAI: false,
-  };
-
-  const p3Tue = {
-    day: "Tue" as const,
-    title: "Bridging Through 10 on Number Lines & Ten-Frames",
-    status: "Consolidate" as const,
-    statusReason:
-      "Builds directly on Monday's ten-frame anchor by linking physical counter slides to two-hop jumps on a 0–20 number line.",
-    niObjective:
-      "CCEA KS1 Number: Add within 20 by bridging through 10 using concrete frames and structured number lines.",
-    targetStrand: "Number" as const,
-    recommendedTool: "part-whole-number-line" as const,
-    visualSummary: "0–20 Number Line & Cherry · Two-hop bridge 8 + 5",
-    visualConfig: {
-      caption: "Show 8 + 5 as two hops: +2 to land on 10, then +3 to reach 13.",
-      partWhole: {
-        viewMode: "cherry" as const,
-        whole: 13,
-        partA: 8,
-        partB: 5,
-        startVal: 8,
-        jump1: 2,
-        jump2: 3,
-        maxRange: 20 as const,
-      },
-    },
-    focusReminder:
-      "Pair Callum R. with Caoimhe M. and Ethan B. with Niamh K. so every jump to 10 is narrated aloud before recording.",
-    warmUp:
-      "5-min Hop to 10: Teacher points to 7, 8, or 9 on the projector number line; Callum R. and Ethan B. call the hop to 10 while Caoimhe M. and Niamh K. name the hop to 20.",
-    handsOnActivity:
-      "15-min Two-Hop Number Line Bridge: Model 7 + 5 and 8 + 6 as a hop to 10 (+3 / +2) plus the leftover hop. Ethan B. and Callum R. keep counters beside their number line; Niamh K. and Caoimhe M. draw open jumps independently.",
-    showMeCheck:
-      "5-min Whiteboard Show-Me: Pupils sketch a two-hop bridge for 9 + 6 (Callum R. & Ethan B. may solve 9 + 4) and circle the '10' landing point.",
-    pupilDifferentiation: [
-      {
-        pupilName: "Caoimhe M.",
-        scaffold: "Draw open number line hops independently without pre-marked ticks.",
-        targetNumbers: "7 + 8, 6 + 7, 8 + 9",
-        manipulative: "Open number line whiteboard",
-      },
-      {
-        pupilName: "Callum R.",
-        scaffold: "Trace pre-marked 0–20 number line with finger; check formation of digits 3 and 5.",
-        targetNumbers: "8 + 4, 9 + 3, 7 + 4",
-        manipulative: "Numbered 0–20 track + ten-frame check",
-      },
-      {
-        pupilName: "Niamh K.",
-        scaffold: "Extend bridging to 2-digit numbers crossing 20 (e.g. 18 + 5).",
-        targetNumbers: "18 + 5, 17 + 6, 19 + 4",
-        manipulative: "Part-whole model & whiteboard",
-      },
-      {
-        pupilName: "Ethan B.",
-        scaffold: "Use colour-coded jump arcs (red to 10, yellow for remainder) matching desk counters.",
-        targetNumbers: "8 + 5, 9 + 5, 7 + 5",
-        manipulative: "Ten-frame alongside 0–20 track",
-      },
-    ],
-    resourcesNeeded: [
-      "Laminated 0–20 number lines",
-      "Double ten-frames & counters",
-      "Mini whiteboards & two-colour pens",
-    ],
-    updatedAt: "2026-11-24T15:10:00.000Z",
-    updatedByAI: false,
-  };
-
-  const p3Wed = {
-    day: "Wed" as const,
-    title: "Making Totals with UK Coins (1p, 2p, 5p, 10p)",
-    status: "Consolidate" as const,
-    statusReason:
-      "Applies Monday/Tuesday bridging fluency to Northern Ireland real-world UK coinage, targeting GL PTM Measures/Money gaps.",
-    niObjective:
-      "CCEA KS1 Number & Measures: Recognise and combine UK coins (1p, 2p, 5p, 10p, 20p) to pay exact amounts up to £1.",
-    targetStrand: "Measures" as const,
-    recommendedTool: "uk-money" as const,
-    visualSummary: "UK Coins (£/p) · St Kieran's Tuck Shop 65p & £1 change",
-    visualConfig: {
-      caption: "Use UK coins to build 65p using the fewest coins and calculate change from £1.00.",
-      ukMoney: {
-        coins: [20, 20, 10, 10, 5],
-        targetPence: 65,
-        paidPence: 100,
-        hideTotal: false,
-        shopItemLabel: "Tuck Shop Snack",
-      },
-    },
-    focusReminder:
-      "Place physical UK coins on the 100-square for Callum R. and Ethan B. so coin values map directly to tens and ones.",
-    warmUp:
-      "5-min Coin Drop Listening: Drop 10p and 2p coins into a tin; pupils count silently and write the pence total (p) on whiteboards.",
-    handsOnActivity:
-      "15-min St Kieran's Tuck Shop: Pupils build exact prices using plastic UK coins. Callum R. & Ethan B. make 14p, 18p, and 25p; Caoimhe M. makes 46p & 64p; Niamh K. finds two ways to pay 78p and change from £1.",
-    showMeCheck:
-      "5-min Whiteboard Show-Me: Draw coins to pay 27p (Callum R. & Ethan B.) or 65p using the fewest coins (Caoimhe M. & Niamh K.).",
-    pupilDifferentiation: [
-      {
-        pupilName: "Caoimhe M.",
-        scaffold: "Group 10p coins first then bridge across tens with 5p and 2p coins.",
-        targetNumbers: "46p, 64p, 72p",
-        manipulative: "UK plastic coins (10p, 5p, 2p, 1p)",
-      },
-      {
-        pupilName: "Callum R.",
-        scaffold: "Place each 10p on the 100-square tens column and tap 1p coins 1:1.",
-        targetNumbers: "14p, 18p, 23p",
-        manipulative: "100-square mat + UK 10p/1p coins",
-      },
-      {
-        pupilName: "Niamh K.",
-        scaffold: "Calculate change from 50p and £1 using a number line count-on.",
-        targetNumbers: "78p, 85p, £1 − 65p",
-        manipulative: "UK coins including 20p & 50p",
-      },
-      {
-        pupilName: "Ethan B.",
-        scaffold: "Swap ten 1p coins for one 10p coin explicitly before counting the total.",
-        targetNumbers: "15p, 19p, 26p",
-        manipulative: "Ten-frame coin tray + 1p/10p coins",
-      },
-    ],
-    resourcesNeeded: [
-      "UK plastic coins (1p, 2p, 5p, 10p, 20p, 50p)",
-      "100-square mats",
-      "Price tag cards & mini whiteboards",
-    ],
-    updatedAt: "2026-11-24T15:10:00.000Z",
-    updatedByAI: false,
-  };
-
-  const p3Thu = {
-    day: "Thu" as const,
-    title: "Subtracting Back Through 10 with Counters & Ten-Frames",
-    status: "Consolidate" as const,
-    statusReason:
-      "Extends bridging to inverse subtraction (e.g., 13 − 5) while reinforcing number bonds to 10.",
-    niObjective:
-      "CCEA KS1 Number: Subtract within 20 by partitioning to reach 10 first and checking with addition.",
-    targetStrand: "Number" as const,
-    recommendedTool: "ten-frames" as const,
-    visualSummary: "Double Ten-Frames · Subtracting back from 13 to 10",
-    visualConfig: {
-      caption: "Start with 13 counters: remove 3 extras first to land cleanly on 10, then remove 2 more.",
-      tenFrames: { frameCount: 2 as const, redCount: 10, yellowCount: 3 },
-    },
-    focusReminder:
-      "Ensure Ethan B. and Callum R. remove the 'extras past 10' first before dipping into the full ten-frame.",
-    warmUp:
-      "5-min Back to 10 Snap: Show 14, 16, 13 on double ten-frames; pupils swipe away the ones to land cleanly on 10.",
-    handsOnActivity:
-      "15-min Clear the Extras First: Pupils solve 13 − 5, 14 − 6, and 15 − 7 by taking away to 10 first, then subtracting the remaining ones. Caoimhe M. and Niamh K. record the inverse addition check.",
-    showMeCheck:
-      "5-min Whiteboard Show-Me: Solve 12 − 5 (Callum R. & Ethan B. with counters) or 15 − 8 with an addition check (Caoimhe M. & Niamh K.).",
-    pupilDifferentiation: [
-      {
-        pupilName: "Caoimhe M.",
-        scaffold: "Write the two-step subtraction and check using the inverse addition fact.",
-        targetNumbers: "14 − 6, 15 − 8, 16 − 9",
-        manipulative: "Mini whiteboard cherry split",
-      },
-      {
-        pupilName: "Callum R.",
-        scaffold: "Physically pull off counters past 10 into a tray, say 'Now I have 10', then remove the rest.",
-        targetNumbers: "12 − 4, 13 − 4, 12 − 5",
-        manipulative: "Double ten-frames & red counters",
-      },
-      {
-        pupilName: "Niamh K.",
-        scaffold: "Solve missing-subtrahend puzzles (e.g. 15 − ___ = 8) and explain strategy.",
-        targetNumbers: "15 − ? = 8, 17 − ? = 9, 23 − 6",
-        manipulative: "Open number line jotting",
-      },
-      {
-        pupilName: "Ethan B.",
-        scaffold: "Use a visual 'Stop at 10' card between the two ten-frames to pace each step.",
-        targetNumbers: "13 − 5, 14 − 5, 12 − 4",
-        manipulative: "Double ten-frames & 'Stop at 10' cue card",
-      },
-    ],
-    resourcesNeeded: [
-      "Double ten-frames & counters",
-      "'Stop at 10' cue cards",
-      "Mini whiteboards & pens",
-    ],
-    updatedAt: "2026-11-24T15:10:00.000Z",
-    updatedByAI: false,
-  };
-
-  const p3Fri = {
-    day: "Fri" as const,
-    title: "Weekly Fluency Transfer: Bridging & UK Coin Word Puzzles",
-    status: "Advance" as const,
-    statusReason:
-      "End-of-week synthesis combining bridging through 10 with short UK coin word problems to check retention across all 4 pupils.",
-    niObjective:
-      "CCEA KS1 Processes in Mathematics: Choose and explain an appropriate mental or concrete strategy for simple addition/subtraction money stories.",
-    targetStrand: "Number" as const,
-    recommendedTool: "part-whole-number-line" as const,
-    visualSummary: "Bar Model & Number Line · 15p − 7p market story",
-    visualConfig: {
-      caption: "Model 15p − 7p on the Bar Model and hop back −5 to 10, then −2 to 8p.",
-      partWhole: {
-        viewMode: "bar-model" as const,
-        whole: 15,
-        partA: 7,
-        partB: 8,
-        startVal: 15,
-        jump1: -5,
-        jump2: -2,
-        maxRange: 20 as const,
-      },
-    },
-    focusReminder:
-      "Celebrate weekly wins; observe whether Ethan B. and Callum R. independently choose a ten-frame or number line without prompt.",
-    warmUp:
-      "5-min Friday Mix-Up: 6 quick-fire whiteboard checks mixing bonds to 10, +10 on a 100-square, and coin values.",
-    handsOnActivity:
-      "15-min Two-Step Story Cards: Pupils solve short Belfast market stall stories (e.g. an apple costs 8p and a banana costs 6p). Pupils choose their own manipulative and justify their answer to the group.",
-    showMeCheck:
-      "5-min Mastery Show-Me: 'I had 15p and spent 7p on a sticker. How much is left?' Hold up boards showing both working and the 'p' unit.",
-    pupilDifferentiation: [
-      {
-        pupilName: "Caoimhe M.",
-        scaffold: "Solve two-item totals and calculate change from 20p or 50p.",
-        targetNumbers: "8p + 7p, 20p − 14p, 50p − 36p",
-        manipulative: "Part-whole diagram & play coins",
-      },
-      {
-        pupilName: "Callum R.",
-        scaffold: "Read story aloud together, highlight the numbers, and act it out with 1p/10p coins on ten-frame.",
-        targetNumbers: "8p + 4p, 12p − 5p, 9p + 3p",
-        manipulative: "Ten-frame + UK 1p & 10p coins",
-      },
-      {
-        pupilName: "Niamh K.",
-        scaffold: "Create a coin word problem of her own for Caoimhe M. to solve and verify the answer.",
-        targetNumbers: "Totals up to 95p & change from £1",
-        manipulative: "Mini whiteboard & coin set",
-      },
-      {
-        pupilName: "Ethan B.",
-        scaffold: "Prompt him to pick his preferred tool (ten-frame or number line) and explain his first jump to 10.",
-        targetNumbers: "9p + 5p, 13p − 5p, 8p + 6p",
-        manipulative: "Pupil-chosen ten-frame or 0–20 track",
-      },
-    ],
-    resourcesNeeded: [
-      "Laminated money story cards",
-      "UK plastic coins",
-      "Ten-frames, 0–20 tracks & whiteboards",
-    ],
-    updatedAt: "2026-11-24T15:10:00.000Z",
-    updatedByAI: false,
-  };
-
-  const p4Mon = {
-    day: "Mon" as const,
-    title: "Exchanging 1 Ten for 10 Ones on Place Value Mats",
-    status: "Consolidate" as const,
-    statusReason:
-      "Group averaged 2.3 Understanding with strong Base-10 setup; Monday consolidates physical exchange before moving to 3-digit numbers.",
-    niObjective:
-      "CCEA KS1 Number: Understand place value in 3-digit numbers and exchange 1 ten for 10 ones in subtraction.",
-    targetStrand: "Number" as const,
-    recommendedTool: "base-10" as const,
-    visualSummary: "Base-10 Mat · Build 143 & exchange 1 ten → 10 ones",
-    visualConfig: {
-      caption: "Exchange 1 ten-rod into 10 unit cubes before subtracting 28 from 143.",
-      base10: { hundreds: 1, tens: 4, ones: 3 },
-    },
-    focusReminder:
-      "Model the exchange aloud for Ollie T. and Rory G. before independent whiteboards. Challenge Saoirse W. and Aoife D. to predict when an exchange is NOT needed.",
-    warmUp:
-      "5-min Build It Quick: Call out 3-digit numbers (142, 207, 135). Pupils stamp Base-10 rods/cubes on desk mats and show the value of the underlined digit.",
-    handsOnActivity:
-      "15-min Bank the Ten Exchange: Use Base-10 place value mats to solve 52 − 17 and 143 − 28. Pupils physically swap 1 ten-rod for 10 unit cubes before taking away, narrating each step with their partner.",
-    showMeCheck:
-      "5-min Whiteboard Show-Me: Display 63 − 25 on the projector. Pupils draw a quick H|T|O jotting showing the exchange and circle the final answer.",
-    pupilDifferentiation: [
-      {
-        pupilName: "Aoife D.",
-        scaffold: "Link physical Base-10 swap directly to neat column jotting with crossing-out notation.",
-        targetNumbers: "63 − 25, 143 − 28, 162 − 37",
-        manipulative: "Base-10 blocks + H|T|O column grid",
-      },
-      {
-        pupilName: "Ollie T.",
-        scaffold: "Check 'Do I have enough ones?' aloud before every subtraction to prevent flipping digits (e.g. 8 − 2).",
-        targetNumbers: "42 − 17, 53 − 18, 61 − 24",
-        manipulative: "Base-10 rods/cubes + 'Check Ones First' prompt",
-      },
-      {
-        pupilName: "Saoirse W.",
-        scaffold: "Sort 4 subtractions into 'Exchange Needed' vs 'No Exchange' and solve a 3-digit double-check.",
-        targetNumbers: "254 − 128, 341 − 116, 205 − 42",
-        manipulative: "Abstract H|T|O jotting + Base-10 verify",
-      },
-      {
-        pupilName: "Rory G.",
-        scaffold: "Use colour-coded T|O mat and swap 1 ten-rod for a pre-counted cup of 10 cubes with partner check.",
-        targetNumbers: "34 − 16, 42 − 15, 51 − 17",
-        manipulative: "Colour-coded T|O mat + Base-10 set",
-      },
-    ],
-    resourcesNeeded: [
-      "Base-10 (Dienes) flats, rods & cubes",
-      "Laminated H|T|O place value mats",
-      "Mini whiteboards & pens",
-    ],
-    updatedAt: "2026-11-23T14:30:00.000Z",
-    updatedByAI: false,
-  };
-
-  const p4Tue = {
-    day: "Tue" as const,
-    title: "3-Digit Zero Placeholders & 10 More / 10 Less Jumps",
-    status: "Consolidate" as const,
-    statusReason:
-      "Targets Ollie T.'s pause on zero placeholders (205) and builds mental 10/100 jumps across boundaries.",
-    niObjective:
-      "CCEA KS1 Number: Read, write and partition 3-digit numbers including zero as a placeholder; add/subtract 10 and 100 mentally.",
-    targetStrand: "Number" as const,
-    recommendedTool: "base-10" as const,
-    visualSummary: "Base-10 Mat · 206 zero placeholder & +10 jumps",
-    visualConfig: {
-      caption: "2 hundreds, 0 tens, 6 ones = 206. Discuss why the zero holds the empty tens place.",
+      caption:
+        "Build 206 on the H|T|O mat: 2 flats, 0 rods, 6 cubes. Ask why writing 26 changes the value.",
       base10: { hundreds: 2, tens: 0, ones: 6 },
     },
     focusReminder:
-      "Highlight empty tens columns explicitly for Ollie T. and Rory G. using physical Base-10 flats and unit cubes.",
+      "Place a physical '0' placeholder card on empty tens columns for Rory G. and Callum R. Challenge Niamh K. and Aoife D. to predict +10 boundary swaps.",
     warmUp:
-      "5-min Mystery 3-Digit Build: Projector displays 2 flats and 6 cubes; pupils write 206 on whiteboards and explain why 26 is wrong.",
+      "5-min Build It Fast: Call out 134, 206, and 109. Rory G. and Callum R. stamp flats/cubes on H|T|O mats; Aoife D., Ollie T., and Niamh K. record expanded form (200 + 0 + 6) on mini whiteboards.",
     handsOnActivity:
-      "15-min Zero-Hero & Boundary Jumps: Build 205, 308, and 194 with Base-10; then add 10 and subtract 10, watching when 10 tens exchange into a hundred-flat.",
+      "15-min Zero-Hero Place Value Exchange: Build 96, 108, and 205 with Base-10. Pupils add 10 physically, trading 10 ten-rods for 1 hundred-flat whenever crossing a hundred boundary.",
     showMeCheck:
-      "5-min Whiteboard Show-Me: Write 10 more than 196 and 10 less than 204, underlining the digit that changed.",
+      "5-min Whiteboard Show-Me: Projector shows 2 flats and 4 cubes. Pupils write the 3-digit number, then write 10 more on 3-2-1.",
     pupilDifferentiation: [
       {
         pupilName: "Aoife D.",
-        scaffold: "Record expanded form (200 + 0 + 7) alongside Base-10 model.",
-        targetNumbers: "207 + 10, 304 − 10, 195 + 10",
-        manipulative: "H|T|O mat & place value arrow cards",
+        scaffold: "Link Base-10 builds straight to H|T|O column jottings and +10/−10 jumps.",
+        targetNumbers: "194 + 10, 206 − 10, 305 + 20",
+        manipulative: "Base-10 blocks + H|T|O whiteboard grid",
       },
       {
         pupilName: "Ollie T.",
-        scaffold: "Place a large '0' card in any empty tens column before reading the number aloud.",
-        targetNumbers: "105, 208, 302, 205 − 10",
-        manipulative: "Base-10 + place value zero placeholder card",
-      },
-      {
-        pupilName: "Saoirse W.",
-        scaffold: "Tackle crossing-hundred jumps (+20, −30 across 200 and 300).",
-        targetNumbers: "194 + 20, 312 − 30, 405 − 15",
-        manipulative: "Open number line jotting",
+        scaffold: "Say each column value aloud ('two hundreds, zero tens, six ones') before writing digits.",
+        targetNumbers: "105, 208, 195 + 10",
+        manipulative: "Base-10 + place value arrow cards",
       },
       {
         pupilName: "Rory G.",
-        scaffold: "Use arrow cards stacked together to verify 100s, 10s, and 1s when a column is empty.",
-        targetNumbers: "104, 109, 203, 190 + 10",
-        manipulative: "Place value arrow cards + Base-10",
+        scaffold: "Use colour-coded H|T|O mat with a physical '0' card whenever a column has no rods.",
+        targetNumbers: "95 + 10, 104, 109, 203",
+        manipulative: "Colour-coded H|T|O mat + zero card",
+      },
+      {
+        pupilName: "Niamh K.",
+        scaffold: "Explain why 206 and 260 differ and solve missing-digit place value riddles.",
+        targetNumbers: "206 vs 260, 294 + 10, 302 − 10",
+        manipulative: "Place value arrow cards & whiteboard",
+      },
+      {
+        pupilName: "Callum R.",
+        scaffold: "Keep digit formation strip visible; trade 10 ten-rods for 1 flat with partner verification.",
+        targetNumbers: "92 + 10, 106, 114 − 10",
+        manipulative: "Base-10 set & digit-formation strip",
       },
     ],
     resourcesNeeded: [
-      "Base-10 flats, rods & cubes",
-      "Place value arrow cards",
-      "Mini whiteboards",
+      "Base-10 flats, rods & unit cubes",
+      "Colour-coded H|T|O mats & zero cards",
+      "Place value arrow cards & mini whiteboards",
     ],
-    updatedAt: "2026-11-23T14:30:00.000Z",
+    updatedAt: "2026-11-24T15:00:00.000Z",
     updatedByAI: false,
   };
 
-  const p4Thu = {
-    day: "Thu" as const,
-    title: "Quarter-Past, Quarter-To & 5-Minute Time Intervals",
-    status: "Consolidate" as const,
+  const p4Tue: LessonPlan = {
+    day: "Tue",
+    title: "Bridging Through 100 on Bar Models & Number Lines",
+    status: "Consolidate",
     statusReason:
-      "Addresses Measures priority gap for Rory G. (48%) and Ollie T. (62%) while stretching Saoirse W. on 5-minute intervals.",
+      "Builds on Monday's 10-tens-make-100 trade by visualising two-hop additions across 100 (e.g., 86 + 24).",
     niObjective:
-      "CCEA KS1 Measures: Read analogue and digital clocks to quarter-past, quarter-to, and 5-minute intervals; calculate simple durations.",
-    targetStrand: "Measures" as const,
-    recommendedTool: "clock" as const,
-    visualSummary: "Analogue & Digital Clock · 10:45 (+15 min break)",
+      "CCEA KS1 Number: Add and subtract 2-digit numbers by bridging through 100 using part-whole models and number lines.",
+    targetStrand: "Number",
+    recommendedTool: "part-whole-number-line",
+    visualSummary: "Bar Model & Number Line · Bridging 86 + 24 across 100",
     visualConfig: {
-      caption: "Set the clock to quarter to 11 (10:45) and step forward 15 minutes to find when break ends.",
-      clock: {
-        hours: 10,
-        minutes: 45,
-        stepMode: 5 as const,
-        showDigital: true,
-        showPastTo: true,
-        elapsedPrompt: "Break starts at 10:45 and lasts 15 minutes. What time does it end?",
+      caption: "Split 24 into +14 to reach 100 cleanly, then +10 to land on 110.",
+      partWhole: {
+        viewMode: "bar-model",
+        whole: 110,
+        partA: 86,
+        partB: 24,
+        startVal: 86,
+        jump1: 14,
+        jump2: 10,
+        maxRange: 100,
       },
     },
     focusReminder:
-      "Use geared teaching clocks alongside a 0–60 minute number line on the projector so pupils see 15 minutes as one quarter-turn.",
+      "Model landing on 100 first for Rory G. and Callum R. before adding the leftover jump. Ask Ollie T. and Aoife D. to check complements to 100.",
     warmUp:
-      "5-min Count in 5s Around the Clock: Tap around a 60-minute number line in 5s; link 15, 30, 45, and 60 to quarter-turns.",
+      "5-min Complements to 100 Snap: Teacher calls 70, 85, 92, 65; pupils hold up the partner needed to reach 100.",
     handsOnActivity:
-      "15-min Bus Timetable Clocks: Set geared clocks to school-day times (09:15, 10:45, 11:20). Rory G. & Ollie T. match analogue to digital quarter-hours; Aoife D. & Saoirse W. calculate 25-minute and 35-minute durations on a time line.",
+      "15-min Stop at 100 Jumps: Pupils draw two-hop bridges for 85 + 25, 94 + 18, and 86 + 24 using laminated number lines and bar model strips.",
     showMeCheck:
-      "5-min Whiteboard Show-Me: 'Break starts at 10:45 and lasts 15 minutes. What time does it end?' Pupils write the digital time and show their jump.",
+      "5-min Whiteboard Show-Me: Solve 92 + 15 (Rory G. & Callum R.) or 87 + 26 (Aoife D., Ollie T., Niamh K.), circling the 100 landing mark.",
     pupilDifferentiation: [
       {
         pupilName: "Aoife D.",
-        scaffold: "Match quarter-to times to the approaching hour carefully (e.g. 2:45 = quarter to 3).",
-        targetNumbers: "2:45, 4:15, +20 min from 10:35",
-        manipulative: "Geared analogue clock & time number line",
+        scaffold: "Partition the second addend independently into 'to 100' + 'remainder'.",
+        targetNumbers: "87 + 26, 78 + 34, 112 − 25",
+        manipulative: "Open number line on mini whiteboard",
       },
       {
         pupilName: "Ollie T.",
-        scaffold: "Use colour-coded 'past' (right) and 'to' (left) clock overlay to distinguish quarter past vs quarter to.",
-        targetNumbers: "9:15, 9:45, 11:15, 11:45",
-        manipulative: "Two-tone quarter-hour teaching clock",
-      },
-      {
-        pupilName: "Saoirse W.",
-        scaffold: "Calculate multi-jump durations crossing the hour (e.g. 10:40 to 11:15).",
-        targetNumbers: "10:40 -> 11:15, 1:50 + 35 mins",
-        manipulative: "Empty time number line on whiteboard",
+        scaffold: "Use a 100-square complement strip to verify the first hop to 100.",
+        targetNumbers: "85 + 23, 93 + 18, 108 − 15",
+        manipulative: "Bar model strip + 100-square",
       },
       {
         pupilName: "Rory G.",
-        scaffold: "Start with o'clock, half-past, and quarter-past matches before introducing quarter-to with partner support.",
+        scaffold: "Jump by tens first then ones on a pre-marked 80–120 track with teacher prompt.",
+        targetNumbers: "90 + 16, 95 + 12, 92 + 15",
+        manipulative: "Pre-marked 80–120 track & Base-10",
+      },
+      {
+        pupilName: "Niamh K.",
+        scaffold: "Solve inverse missing-part bar models bridging 100 (e.g. 84 + ___ = 112).",
+        targetNumbers: "84 + ? = 112, 125 − 38",
+        manipulative: "Bar model whiteboard",
+      },
+      {
+        pupilName: "Callum R.",
+        scaffold: "Use colour-coded arcs (green to 100, blue for extras) paired with Base-10 ten-rods.",
+        targetNumbers: "94 + 12, 95 + 15, 92 + 15",
+        manipulative: "Two-colour pens & Base-10 rods",
+      },
+    ],
+    resourcesNeeded: [
+      "Laminated 80–120 number tracks",
+      "Bar model strips & two-colour dry-wipe pens",
+      "Base-10 ten-rods",
+    ],
+    updatedAt: "2026-11-24T15:00:00.000Z",
+    updatedByAI: false,
+  };
+
+  const p4Thu: LessonPlan = {
+    day: "Thu",
+    title: "Telling Time: Half-Past, Quarter-Past & Quarter-To",
+    status: "Consolidate",
+    statusReason:
+      "Targets practical Measures time goals for all 5 P4 Triangles, linking quarter-turns directly to 15, 30, and 45 minutes.",
+    niObjective:
+      "CCEA KS1 Measures: Read and set analogue and digital clocks to o'clock, half-past, quarter-past, and quarter-to.",
+    targetStrand: "Measures",
+    recommendedTool: "clock",
+    visualSummary: "Analogue & Digital Clock · Quarter-past & quarter-to school timetable",
+    visualConfig: {
+      caption:
+        "Show 10:45 (quarter to 11) with the Past/To colour overlay and step forward 15 minutes to break end.",
+      clock: {
+        hours: 10,
+        minutes: 45,
+        stepMode: 5,
+        showDigital: true,
+        showPastTo: true,
+        elapsedPrompt: "Break starts at quarter to 11 (10:45) and lasts 15 minutes. When does it end?",
+      },
+    },
+    focusReminder:
+      "Keep the Past (right) / To (left) colour-coded face visible while Rory G. and Callum R. practise reading the approaching hour on quarter-to.",
+    warmUp:
+      "5-min Quarter-Turn Clocks: Pupils point minute hands to 12, 3, 6, and 9 in rhythm, chanting o'clock, quarter past, half past, quarter to.",
+    handsOnActivity:
+      "15-min St Kieran's School Day Clocks: Set geared clocks for Assembly (09:15), Break (10:45), Lunch (12:30), and Home Time (14:45). Pupils match analogue faces to digital cards.",
+    showMeCheck:
+      "5-min Whiteboard Show-Me: Hide the digital display on 2:45. Pupils write both the words ('quarter to 3') and digital time ('2:45').",
+    pupilDifferentiation: [
+      {
+        pupilName: "Aoife D.",
+        scaffold: "Match quarter-to times to digital equivalents and add 15-minute durations.",
+        targetNumbers: "9:45, 2:45, 10:30 + 15m",
+        manipulative: "Geared clock & matching digital cards",
+      },
+      {
+        pupilName: "Ollie T.",
+        scaffold: "Check whether the hour hand is almost at the next number on quarter-to times.",
+        targetNumbers: "10:15, 10:45, 1:45",
+        manipulative: "Two-tone Past/To teaching clock",
+      },
+      {
+        pupilName: "Rory G.",
+        scaffold: "Secure o'clock, half-past, and quarter-past first before guided quarter-to matches.",
         targetNumbers: "9:00, 9:30, 9:15, 10:45",
-        manipulative: "Geared student clock + matching digital cards",
+        manipulative: "Geared student clock + picture schedule",
+      },
+      {
+        pupilName: "Niamh K.",
+        scaffold: "Calculate 30-minute and 45-minute durations crossing the hour.",
+        targetNumbers: "10:45 + 30m, 1:30 + 45m",
+        manipulative: "Empty time number line",
+      },
+      {
+        pupilName: "Callum R.",
+        scaffold: "Trace the 5-minute jumps around the clock face to verify 15, 30, and 45.",
+        targetNumbers: "8:30, 9:15, 11:45",
+        manipulative: "Numbered-minute geared clock",
       },
     ],
     resourcesNeeded: [
       "Geared student analogue clocks",
-      "Digital/analogue time matching cards",
-      "Mini whiteboards",
+      "Analogue/digital matching cards",
+      "Mini whiteboards & pens",
     ],
-    updatedAt: "2026-11-23T14:30:00.000Z",
+    updatedAt: "2026-11-24T15:00:00.000Z",
     updatedByAI: false,
   };
 
-  const p4Fri = {
-    day: "Fri" as const,
-    title: "Applied Place Value & Time Word Problem Reasoning",
-    status: "Advance" as const,
+  const p4Fri: LessonPlan = {
+    day: "Fri",
+    title: "Decoding Pictograms (Key = 2 & Half-Symbols)",
+    status: "Consolidate",
     statusReason:
-      "Friday integrates the week's Base-10 subtraction exchange and Measures time skills into short PTM-style reasoning checks.",
+      "Directly addresses Handling Data priority gaps across all 5 P4 Triangles (44%–62% on September/November check-ins).",
     niObjective:
-      "CCEA KS1 Processes: Select a concrete or visual representation to solve one- and two-step Number and Measures problems.",
-    targetStrand: "Number" as const,
-    recommendedTool: "base-10" as const,
-    visualSummary: "Base-10 Mat · 74 − 29 subtraction exchange",
+      "CCEA KS1 Handling Data: Interpret pictograms where one symbol represents 2 items (including half-symbols) to find totals and differences.",
+    targetStrand: "Handling Data",
+    recommendedTool: "data-visualizer",
+    visualSummary: "Pictogram (Key: 1 apple = 2) · P4 Healthy Break Survey with half-symbols",
     visualConfig: {
-      caption: "Build 74 on the mat, exchange 1 ten for 10 ones, and subtract 29.",
-      base10: { hundreds: 0, tens: 7, ones: 4 },
+      caption:
+        "Use the key (1 apple = 2 pupils, half apple = 1 pupil) to count each row and find 'how many more' chose Apples than Pears.",
+      dataVisualizer: {
+        chartType: "pictogram",
+        title: "P4 Healthy Break Favourite Fruit",
+        pictogramKey: 2,
+        pictogramSymbol: "apple",
+        axisStep: 2,
+        categories: [
+          { label: "Apples", value: 11, color: "#DC2626" },
+          { label: "Bananas", value: 8, color: "#D97706" },
+          { label: "Grapes", value: 14, color: "#7C3AED" },
+          { label: "Pears", value: 5, color: "#059669" },
+        ],
+      },
     },
     focusReminder:
-      "Check if Ollie T. and Rory G. self-check exchanges independently; let Aoife D. and Saoirse W. model a 'spot the mistake' problem.",
+      "Have Rory G. and Callum R. write '2' above every full symbol and '1' above every half-symbol before totalling.",
     warmUp:
-      "5-min Spot the Teacher's Mistake: Projector shows 52 − 18 = 46 (digits flipped). Pupils hold up corrections and explain why.",
+      "5-min Count in 2s & Add 1: Flash 3 full apples + 1 half apple on the board; pupils chant 2, 4, 6 + 1 = 7.",
     handsOnActivity:
-      "15-min Friday Reasoning Stations: Pairs solve 3 short Northern Ireland school-trip problems mixing 3-digit ticket counts (145 − 28) and bus arrival times (+25 mins from 10:45).",
+      "15-min Healthy Break Data Detectives: Pupils decode the P4 Pictogram (Key = 2), record the frequency beside each row, and answer 'most popular', 'least popular', and 'how many more' questions.",
     showMeCheck:
-      "5-min Whiteboard Show-Me: Solve 74 − 29 showing the exchange step clearly, then write 15 minutes after 1:45.",
+      "5-min Whiteboard Show-Me: How many more pupils chose Grapes (14) than Pears (5)? Hold up both the subtraction and answer.",
     pupilDifferentiation: [
       {
         pupilName: "Aoife D.",
-        scaffold: "Solve both steps independently and verify subtraction using inverse addition.",
-        targetNumbers: "145 − 28, 74 − 29, 1:45 + 25m",
-        manipulative: "H|T|O whiteboard grid",
+        scaffold: "Solve two-category totals (Apples + Pears) and 'how many fewer' differences.",
+        targetNumbers: "11 + 5, 14 − 5, total pupils",
+        manipulative: "Pictogram card & whiteboard",
       },
       {
         pupilName: "Ollie T.",
-        scaffold: "Verbalise the 'enough ones?' rule and use Base-10 for the first subtraction before jotting the second.",
-        targetNumbers: "54 − 18, 74 − 29, 1:45 + 15m",
-        manipulative: "Base-10 mat & geared clock",
-      },
-      {
-        pupilName: "Saoirse W.",
-        scaffold: "Tackle a two-step problem (185 − 47, then add 25) and explain working to the group.",
-        targetNumbers: "185 − 47 + 25, 2:35 + 40m",
-        manipulative: "Part-whole bar sketch on whiteboard",
+        scaffold: "Double-check half-symbols represent 1 (not 0.5) when the key is 2.",
+        targetNumbers: "5 full + 1 half = 11, 14 − 8",
+        manipulative: "Counters in pairs + pictogram",
       },
       {
         pupilName: "Rory G.",
-        scaffold: "Highlight key words in the word problem first and pair with Aoife D. to check exchange set-out.",
-        targetNumbers: "43 − 17, 62 − 25, 1:45 + 15m",
-        manipulative: "Base-10 blocks + laminated T|O template",
+        scaffold: "Place 2 counters on each full apple and 1 counter on each half apple, then count in 2s.",
+        targetNumbers: "8, 5, 11, 8 − 5",
+        manipulative: "2-counter stacks & 100-square",
+      },
+      {
+        pupilName: "Niamh K.",
+        scaffold: "Switch the projector key to 5 and predict how the chart changes.",
+        targetNumbers: "Total 38 pupils, 14 − 5, key = 5 test",
+        manipulative: "Mini whiteboard",
+      },
+      {
+        pupilName: "Callum R.",
+        scaffold: "Tap each symbol counting in 2s with a partner and write the row total beside the label first.",
+        targetNumbers: "11, 8, 14, 5",
+        manipulative: "Counting-in-2s strip & counters",
       },
     ],
     resourcesNeeded: [
-      "Base-10 sets & H|T|O mats",
-      "Geared clocks",
-      "Friday reasoning prompt cards & whiteboards",
+      "Printed P4 Healthy Break pictogram cards",
+      "Counters & 100-squares",
+      "Mini whiteboards & pens",
     ],
-    updatedAt: "2026-11-23T14:30:00.000Z",
+    updatedAt: "2026-11-24T15:00:00.000Z",
     updatedByAI: false,
   };
 
-  const p5Mon = {
-    day: "Mon" as const,
-    title: "Part-Whole Reasoning with Metric Measures (ml / l & g / kg)",
-    status: "Advance" as const,
+  // =========================================================================
+  // 2. P5 PENTAGONS (BELOW POTENTIAL — 5 PUPILS, SAS 92–102, STANINE 4–5)
+  // =========================================================================
+  const p5Mon: LessonPlan = {
+    day: "Mon",
+    title: "Unmarked Metric Jug Scales & Two-Step Capacity Reasoning",
+    status: "Advance",
     statusReason:
-      "All four pupils scored 3/3 Understanding in last session; Monday opens the 3x/week cycle with two-step ml/l and g/kg conversions.",
+      "Capable P5 group (SAS 92–102 vs 108+ potential) with strong procedural calculation; Monday sharpens unmarked scale reasoning and ml/l conversion fluency.",
     niObjective:
-      "CCEA KS2 Measures & Processes: Convert between standard metric units (cm/m, g/kg, ml/l) and solve two-step problems using part-whole representations.",
-    targetStrand: "Measures" as const,
-    recommendedTool: "jug-scales" as const,
-    visualSummary: "Measuring Jug (1 l) · 650 ml squash & complement to 1 l",
+      "CCEA KS2 Measures & Processes: Read unmarked metric divisions (ml/l) and solve two-step capacity reasoning problems mentally.",
+    targetStrand: "Measures",
+    recommendedTool: "jug-scales",
+    visualSummary: "Measuring Jug (1 l) · Mystery 650 ml unmarked scale & 2-step complement",
     visualConfig: {
-      caption: "A 1-litre jug holds 650 ml of orange squash. Read the unmarked 50 ml marks and find how much more fills 1 litre.",
+      caption:
+        "Hide/Reveal Mystery Reading: Count the gaps between labelled 100 ml marks, read the level (650 ml), and find how many 50 ml cups fill the remaining space to 1 litre.",
       jugScales: {
-        mode: "jug" as const,
-        capacityMax: 1000 as const,
+        mode: "jug",
+        capacityMax: 1000,
         value: 650,
         step: 50,
-        hideReading: false,
+        hideReading: true,
       },
     },
     focusReminder:
-      "Build a quick 3-minute retrieval warm-up for the 3x/week schedule. Remind Fionn C. to underline units (ml vs l) and let Erin L. lead the first cherry diagram.",
+      "Push all 5 pupils to justify their mental strategy aloud rather than rushing to an estimate; require unit labels (ml / l) on every whiteboard.",
     warmUp:
-      "5-min Metric Match Retrieval: Rapid whiteboard conversions (1.5 m = ___ cm, 250 ml + ___ ml = 1 l, 1 kg − 350 g = ___ g).",
+      "5-min Rapid Mental Metric Complements: Quick-fire complements to 1000 (1000 − 650, 1000 − 375, 2.4 l = ___ ml) with zero written scaffolding.",
     handsOnActivity:
-      "15-min Cherry Diagram Measure Challenges: Using the projector Part-Whole model and number line jumps, pupils solve school fair problems involving 1 litre jugs, 500 g flour bags, and 2 m bunting lengths.",
+      "15-min Mystery Jug Reasoning Challenges: Reveal unmarked jug levels (350 ml, 650 ml, 1.45 l) on the projector. Pairs calculate multi-step pours (e.g. 'Pour three 175 ml glasses from 1.2 l — how much remains?').",
     showMeCheck:
-      "5-min Whiteboard Show-Me: A 1 litre jug holds 650 ml of orange squash. Sketch a part-whole diagram showing how much more squash fills the jug.",
+      "5-min Whiteboard Show-Me: A 2 litre bottle is 650 ml empty, then 475 ml more is poured out. How many ml are left? Show your mental partition.",
     pupilDifferentiation: [
       {
         pupilName: "Grace H.",
-        scaffold: "Read unmarked 50 ml / 100 ml scale intervals on jug cards before entering values into the part-whole model.",
-        targetNumbers: "1 l − 650 ml, 1 l − 350 ml, 250 ml × 3",
-        manipulative: "Measuring jug scale cards & part-whole diagram",
+        scaffold: "Articulate 'interval ÷ gaps = step size' before calculating two-step capacity differences.",
+        targetNumbers: "1 l − 650 ml, 1.5 l − (3 × 225 ml)",
+        manipulative: "Projector mystery jug & mental jotting",
       },
       {
         pupilName: "Jude P.",
-        scaffold: "Use a cm/m conversion strip (100 cm = 1 m) to prevent decimal shifts when converting lengths.",
-        targetNumbers: "1.4 m = 140 cm, 2 m − 135 cm, 1 kg − 450 g",
-        manipulative: "Metre-to-cm conversion strip & number line",
+        scaffold: "Use decimal-to-ml anchor (0.1 l = 100 ml) to stop place-value slip-ups on 1.4 l vs 1.04 l.",
+        targetNumbers: "1.4 l − 650 ml, 2 l − 1.35 l",
+        manipulative: "Metric conversion strip & open number line",
       },
       {
         pupilName: "Fionn C.",
-        scaffold: "Underline the unit in both steps of each word problem before calculating; solve a two-step capacity challenge.",
-        targetNumbers: "2 l − (650 ml + 475 ml), 1.5 kg − 680 g",
-        manipulative: "Part-whole bar model on whiteboard",
+        scaffold: "Slow down reading with a 2-step underline check; attempt inverse reasoning ('What was poured in?').",
+        targetNumbers: "2 l − (650 ml + 475 ml), 3 × 375 ml",
+        manipulative: "2-step bar model sketch",
       },
       {
         pupilName: "Erin L.",
-        scaffold: "Lead the group cherry model on the board; keep a 1000-complement prompt card (e.g. 650 + 350) to hand.",
-        targetNumbers: "1000 ml − 650 ml, 1000 g − 400 g, 500 g + 250 g",
-        manipulative: "Part-whole cherry template & 100-square",
+        scaffold: "Bridge mentally to the next hundred (650 -> 700 -> 1000) to build speed and confidence.",
+        targetNumbers: "1000 − 650, 1000 − 425, 1.5 l − 750 ml",
+        manipulative: "Open number line & jug card",
+      },
+      {
+        pupilName: "Cormac B.",
+        scaffold: "Challenge with multi-unit comparison problems (mixing 1.25 l, 850 ml, and 0.4 l) and verbal proof.",
+        targetNumbers: "1.25 l + 850 ml − 0.4 l",
+        manipulative: "Mental working & reasoning justification",
       },
     ],
     resourcesNeeded: [
       "Mini whiteboards & pens",
-      "Measuring jug scale cards (ml / l)",
-      "Metric conversion strips (cm/m, g/kg, ml/l)",
+      "Metric conversion strips (ml/l, g/kg)",
+      "Multi-step capacity reasoning cards",
     ],
-    updatedAt: "2026-11-22T15:00:00.000Z",
+    updatedAt: "2026-11-24T15:00:00.000Z",
     updatedByAI: false,
   };
 
-  const p5Wed = {
-    day: "Wed" as const,
-    title: "Reading Unmarked Metric Scales & Multi-Step £ / p Change",
-    status: "Consolidate" as const,
+  const p5Tue: LessonPlan = {
+    day: "Tue",
+    title: "Equivalent Fractions & Mental Fractions of 3-Digit Amounts",
+    status: "Consolidate",
     statusReason:
-      "Bridges the Mon–Wed gap with targeted unmarked-scale reading for Grace H. and metric/money two-step reasoning for Fionn C. and Jude P.",
+      "Links times-table fluency (x3, x4, x6, x8) to visual fraction bars so pupils stop relying on slow repeated subtraction.",
     niObjective:
-      "CCEA KS2 Measures & Number: Read scales with unmarked divisions (g, ml, cm) and calculate change from £5 and £10.",
-    targetStrand: "Measures" as const,
-    recommendedTool: "jug-scales" as const,
-    visualSummary: "Weighing Scales (1 kg) · Unmarked 50 g mystery reading",
+      "CCEA KS2 Number: Recognise equivalent fractions and calculate unit and non-unit fractions of 2- and 3-digit quantities mentally.",
+    targetStrand: "Number",
+    recommendedTool: "fraction-visual",
+    visualSummary: "Fraction Bars · Equivalence (3/4 = 6/8) & fractions of £120",
     visualConfig: {
-      caption: "Count the intervals between labelled marks on the 1 kg kitchen scale to uncover the mystery mass in grams.",
+      caption:
+        "Compare 3/4 and 6/8 on the Fraction Bars, then connect bar parts to finding 3/4 of 120 and 5/8 of 160.",
+      fractions: {
+        mode: "bars",
+        numeratorA: 3,
+        denominatorA: 4,
+        numeratorB: 6,
+        denominatorB: 8,
+        compareMode: true,
+      },
+    },
+    focusReminder:
+      "Connect 'divide by the denominator, multiply by the numerator' directly to the shaded bar parts; check Jude P. and Erin L. on 6x/8x table recall.",
+    warmUp:
+      "5-min Mental Tables Sprint: 48 ÷ 4, 72 ÷ 8, 120 ÷ 4, 180 ÷ 6 — pupils write answers and the linked multiplication fact.",
+    handsOnActivity:
+      "15-min Bar-to-Mental Fraction Challenge: Use projector Fraction Bars to verify equivalences (2/3 = 4/6 = 8/12), then solve 'Which is larger: 3/4 of £120 or 5/8 of £160?'",
+    showMeCheck:
+      "5-min Whiteboard Show-Me: Find 3/5 of 150 g and explain your two mental steps in one sentence.",
+    pupilDifferentiation: [
+      {
+        pupilName: "Grace H.",
+        scaffold: "Sketch a quick bar split into denominator parts before computing non-unit fractions.",
+        targetNumbers: "3/4 of 120, 3/5 of 150, 2/3 of 90",
+        manipulative: "Fraction bar sketch on whiteboard",
+      },
+      {
+        pupilName: "Jude P.",
+        scaffold: "Keep a 6x/7x/8x key facts card visible while tackling 5/8 and 5/6 calculations.",
+        targetNumbers: "3/4 of 80, 5/8 of 160, 2/6 of 120",
+        manipulative: "Times-table anchor strip & bar model",
+      },
+      {
+        pupilName: "Fionn C.",
+        scaffold: "Solve comparison reasoning ('How much larger is 5/8 of 160 than 3/4 of 120?') with full working.",
+        targetNumbers: "5/8 of 160 vs 3/4 of 120, 4/7 of 140",
+        manipulative: "Mini whiteboard",
+      },
+      {
+        pupilName: "Erin L.",
+        scaffold: "Find the unit fraction first (1/5 of 150 = 30), circle it, then multiply for 3/5.",
+        targetNumbers: "1/4 -> 3/4 of 100, 1/5 -> 3/5 of 150",
+        manipulative: "Two-step fraction frame",
+      },
+      {
+        pupilName: "Cormac B.",
+        scaffold: "Work backwards from a non-unit fraction ('3/4 of a number is 90 — what is the whole?').",
+        targetNumbers: "3/4 of ? = 90, 2/5 of ? = 48",
+        manipulative: "Bar model inverse reasoning",
+      },
+    ],
+    resourcesNeeded: [
+      "Fraction wall reference cards",
+      "Mini whiteboards & pens",
+      "Comparison reasoning cards",
+    ],
+    updatedAt: "2026-11-24T15:00:00.000Z",
+    updatedByAI: false,
+  };
+
+  const p5Thu: LessonPlan = {
+    day: "Thu",
+    title: "Weighing Scales (g / kg) & Mental Multiplication Scaling",
+    status: "Advance",
+    statusReason:
+      "Targets P5 Pentagons' Measures & Mental Maths gaps by combining mystery scale readings with scaling recipes (×3, ×4, ÷2).",
+    niObjective:
+      "CCEA KS2 Measures & Number: Read mass on metric scales (g/kg) and use mental multiplication/division to scale quantities.",
+    targetStrand: "Measures",
+    recommendedTool: "jug-scales",
+    visualSummary: "Weighing Scales (1 kg) · Mystery 750 g dial & recipe scaling",
+    visualConfig: {
+      caption:
+        "Reveal the mystery mass on the 1 kg dial (750 g), convert to kg (0.75 kg), and scale mentally for 3 batches.",
       jugScales: {
-        mode: "scales" as const,
-        capacityMax: 1000 as const,
+        mode: "scales",
+        capacityMax: 1000,
         value: 750,
         step: 50,
         hideReading: true,
       },
     },
     focusReminder:
-      "Model 'count the gaps, divide the interval' explicitly for Grace H. and Erin L. before independent scale reading.",
+      "Encourage mental partitioning for 3-digit × 1-digit (e.g. 750 × 3 = 700 × 3 + 50 × 3) rather than falling back to repeated addition.",
     warmUp:
-      "5-min Find the Step Size: Projector number line from 0 to 500 with 5 equal jumps — pupils find each mark (100, 200...) and then try 0 to 200 in 4 jumps (50s).",
+      "5-min Partition & Multiply: Mentally calculate 240 × 3, 350 × 4, and 125 × 6 using hundred-ten-one splits.",
     handsOnActivity:
-      "15-min Bake-Sale Measure & Money Trail: Pupils read mass on unmarked kitchen scale cards (g), combine ingredients, and calculate £5 change on an open number line.",
+      "15-min St Kieran's Bakery Scaling: Read mystery masses on the projector weighing scales (350 g, 750 g, 425 g) and scale ingredients for 2, 3, and 4 trays, expressing totals in kg and g.",
     showMeCheck:
-      "5-min Whiteboard Show-Me: Flour costs £1.45 and butter costs £1.80. Show number-line hops to find the change from £5.00.",
+      "5-min Whiteboard Show-Me: One cake needs 375 g of flour. How much flour is needed for 4 cakes? Give your answer in kg.",
     pupilDifferentiation: [
       {
         pupilName: "Grace H.",
-        scaffold: "Count the intervals between labelled marks aloud (e.g. 4 gaps between 0 and 200 = 50 ml each).",
-        targetNumbers: "0–500 ml (50 ml steps), £5 − £3.25",
-        manipulative: "Zoomed scale cards + number line",
+        scaffold: "Partition 375 into 300 + 70 + 5, multiply each by 4, and convert 1500 g to 1.5 kg.",
+        targetNumbers: "350 g × 3, 375 g × 4, 750 g × 2",
+        manipulative: "Grid-method mental jotting",
       },
       {
         pupilName: "Jude P.",
-        scaffold: "Convert £ and p to pence cleanly when bridging across £1 boundaries on the number line.",
-        targetNumbers: "1.75 m + 45 cm, £5 − £2.65",
-        manipulative: "Open number line & play UK notes/coins",
+        scaffold: "Use doubling twice (×2 then ×2) for ×4 scaling and check g-to-kg conversion.",
+        targetNumbers: "250 g × 4, 375 g × 4, 450 g × 3",
+        manipulative: "Doubling chain whiteboard",
       },
       {
         pupilName: "Fionn C.",
-        scaffold: "Write a 2-step checklist (Step 1: Total cost, Step 2: Change from £10) to slow down reading.",
-        targetNumbers: "3 items from £10 (£1.45 + £1.80 + £2.35)",
-        manipulative: "Structured 2-step whiteboard frame",
+        scaffold: "Calculate total mass of 3 ingredients and find how much remains from a 2.5 kg sack.",
+        targetNumbers: "2.5 kg − (375 g × 4 + 450 g)",
+        manipulative: "2-step reasoning grid",
       },
       {
         pupilName: "Erin L.",
-        scaffold: "Bridge to the next pound first (+20p to £2, then +£3 to £5) using colour-coded number line arcs.",
-        targetNumbers: "£5 − £1.80, £5 − £3.25, 250 ml steps",
-        manipulative: "Open number line & £1/10p visual aid",
+        scaffold: "Double-check dial step size (50 g per tick) before multiplying.",
+        targetNumbers: "300 g × 4, 350 g × 3, 750 g × 2",
+        manipulative: "Projector dial + conversion strip",
+      },
+      {
+        pupilName: "Cormac B.",
+        scaffold: "Solve inverse scaling ('4 identical parcels weigh 1.8 kg — what does 1 parcel weigh in grams?').",
+        targetNumbers: "1.8 kg ÷ 4, 2.25 kg ÷ 3",
+        manipulative: "Mental halving & reasoning",
       },
     ],
     resourcesNeeded: [
-      "Unmarked scale cards (g / ml)",
-      "Play UK £5 notes & coins",
-      "Mini whiteboards & two-colour pens",
+      "Bakery scaling challenge cards",
+      "Mini whiteboards & pens",
+      "Metric g/kg conversion strips",
     ],
-    updatedAt: "2026-11-22T15:00:00.000Z",
+    updatedAt: "2026-11-24T15:00:00.000Z",
     updatedByAI: false,
   };
 
-  const p5Fri = {
-    day: "Fri" as const,
-    title: "Handling Data Bar Charts & Metric Comparison Reasoning",
-    status: "Advance" as const,
+  const p5Fri: LessonPlan = {
+    day: "Fri",
+    title: "Broken-Ruler Precision (cm / mm) & Mental Difference Fluency",
+    status: "Advance",
     statusReason:
-      "Consolidates Erin L.'s Handling Data progress while stretching all four P5 pupils to interpret scaled bar charts (steps of 5 and 10) with reasoning questions.",
+      "Exposes the classic PTM trap of reading the right-hand ruler mark instead of subtracting the starting offset.",
     niObjective:
-      "CCEA KS2 Handling Data & Processes: Interpret bar charts with scaled axes (2, 5, 10) to calculate totals and 'how many more/fewer' differences.",
-    targetStrand: "Handling Data" as const,
-    recommendedTool: "data-visualizer" as const,
-    visualSummary: "Scaled Bar Chart (step 10) · St Kieran's Eco-Club Recycling kg",
+      "CCEA KS2 Measures: Measure and calculate lengths in cm and mm accurately, including non-zero starting points and perimeter reasoning.",
+    targetStrand: "Measures",
+    recommendedTool: "ruler",
+    visualSummary: "30 cm Interactive Ruler · Broken-ruler 4.0 cm offset challenge (cm & mm)",
     visualConfig: {
-      caption: "Drag the horizontal ruler guide line across the bars (y-axis in 10s) to compare P3, P4, P5, and P6 recycling totals.",
-      dataVisualizer: {
-        chartType: "bar" as const,
-        title: "St Kieran's Eco-Club Recycling (kg)",
-        yAxisLabel: "Mass (kg)",
-        axisStep: 10 as const,
-        guideValue: 48,
-        pictogramKey: 10 as const,
-        pictogramSymbol: "leaf" as const,
-        categories: [
-          { label: "P3", value: 35, color: "#0D9488" },
-          { label: "P4", value: 48, color: "#2563EB" },
-          { label: "P5", value: 65, color: "#D97706" },
-          { label: "P6", value: 55, color: "#7C3AED" },
+      caption:
+        "The pencil starts at 4.0 cm instead of 0 cm! Calculate its true length in both cm and mm before revealing the answer.",
+      ruler: {
+        objectType: "pencil",
+        lengthCm: 13.5,
+        startOffsetCm: 4,
+        hideReading: true,
+      },
+    },
+    focusReminder:
+      "Ask Cormac B. and Fionn C. to spot the common PTM mistake (reading 17.5 cm directly) and explain the subtraction check.",
+    warmUp:
+      "5-min Mental cm ↔ mm Conversions: 13.5 cm = ___ mm, 84 mm = ___ cm, 1.45 m = ___ cm.",
+    handsOnActivity:
+      "15-min Broken Ruler & Perimeter Fluency: Use the projector ruler at varied offsets (3 cm, 4.5 cm, 6 cm) to find true lengths in cm/mm, then compute perimeters of rectangles using mental doubling.",
+    showMeCheck:
+      "5-min Whiteboard Show-Me: A ribbon runs from 3.5 cm to 16.0 cm on a ruler. Write its true length in cm AND mm.",
+    pupilDifferentiation: [
+      {
+        pupilName: "Grace H.",
+        scaffold: "Record 'End − Start' explicitly and convert 0.5 cm steps into 5 mm.",
+        targetNumbers: "17.5 − 4.0, 16.0 − 3.5",
+        manipulative: "Projector ruler & number line",
+      },
+      {
+        pupilName: "Jude P.",
+        scaffold: "Count on from 3.5 to 4.0 (+0.5) then to 16.0 (+12.0) to build mental subtraction fluency.",
+        targetNumbers: "3.5 -> 16.0, 4.5 -> 13.0",
+        manipulative: "Count-on number line",
+      },
+      {
+        pupilName: "Fionn C.",
+        scaffold: "Calculate the perimeter of a rectangle with sides 13.5 cm and 8.5 cm in both cm and mm.",
+        targetNumbers: "2 × (13.5 + 8.5) cm",
+        manipulative: "Mini whiteboard",
+      },
+      {
+        pupilName: "Erin L.",
+        scaffold: "Use the projector zoom ticks to count whole cm jumps first, then half-cm / mm ticks.",
+        targetNumbers: "4.0 -> 17.5, 2.0 -> 11.5",
+        manipulative: "Ruler visual & whiteboard",
+      },
+      {
+        pupilName: "Cormac B.",
+        scaffold: "Work backwards: 'A rectangle has perimeter 46 cm and length 14.5 cm — find its width in mm.'",
+        targetNumbers: "(46 − 29) ÷ 2 = 8.5 cm (85 mm)",
+        manipulative: "Mental algebra sketch",
+      },
+    ],
+    resourcesNeeded: [
+      "30 cm classroom rulers",
+      "Mini whiteboards & pens",
+      "Perimeter reasoning cards",
+    ],
+    updatedAt: "2026-11-24T15:00:00.000Z",
+    updatedByAI: false,
+  };
+
+  // =========================================================================
+  // 3. P6 HEXAGONS (TARGETED SUPPORT — 5 PUPILS, SAS 80–89, STANINE 3)
+  // =========================================================================
+  const p6Mon: LessonPlan = {
+    day: "Mon",
+    title: "Linking Fractions, Decimals & Percentages with Visual Bars",
+    status: "Consolidate",
+    statusReason:
+      "Targets P6 Hexagons' primary GL PTM gap (Fractions & Decimals, SAS 80–89) by anchoring 1/4, 1/5, 3/4, and tenths visually before abstract conversion.",
+    niObjective:
+      "CCEA KS2 Number: Understand equivalence between simple fractions, decimals (tenths/hundredths), and percentages (25%, 50%, 75%, 20%, 10%).",
+    targetStrand: "Number",
+    recommendedTool: "fraction-visual",
+    visualSummary: "Fraction Bars & Circles · 3/5 vs 5/8 & FDP equivalence (60% = 0.6)",
+    visualConfig: {
+      caption:
+        "Compare 3/5 (0.6 = 60%) against 5/8 (0.625) visually on the Fraction Bars to prove why comparing numerators alone misleads.",
+      fractions: {
+        mode: "both",
+        numeratorA: 3,
+        denominatorA: 5,
+        numeratorB: 5,
+        denominatorB: 8,
+        compareMode: true,
+      },
+    },
+    focusReminder:
+      "Keep a benchmark FDP card (1/2 = 0.5 = 50%, 1/4 = 0.25 = 25%, 1/5 = 0.2 = 20%) on desk for Tiernan W. and Dara O. Watch for the '0.45 > 0.6' misconception.",
+    warmUp:
+      "5-min FDP Benchmark Flash: Call 1/4, 3/4, 1/5, 3/10; pupils hold up both decimal and percentage equivalents on whiteboards.",
+    handsOnActivity:
+      "15-min FDP Matching & Ordering: Using the projector Fraction Bars and Circles, pupils compare 3/5 vs 5/8 and order mixed sets (0.4, 3/4, 50%, 0.65) on a 0–1 line.",
+    showMeCheck:
+      "5-min Whiteboard Show-Me: Which is larger, 0.45 or 3/5? Write both as percentages to prove your answer.",
+    pupilDifferentiation: [
+      {
+        pupilName: "Clodagh M.",
+        scaffold: "Convert fifths and quarters into hundredths/percentages to compare mixed FDP sets.",
+        targetNumbers: "3/5 = 60%, 3/4 = 75%, 0.65 vs 3/5",
+        manipulative: "100-square decimal/percentage grid",
+      },
+      {
+        pupilName: "Dara O.",
+        scaffold: "Shade tenths and hundredths on a 100-square to see why 0.6 (60/100) beats 0.45 (45/100).",
+        targetNumbers: "0.6 vs 0.45, 2/5 = 40%, 1/4 = 25%",
+        manipulative: "100-square grid & fraction bars",
+      },
+      {
+        pupilName: "Maeve S.",
+        scaffold: "Calculate 20%, 25%, and 75% of £80 and £120 using linked fraction division.",
+        targetNumbers: "25% of £80, 20% of £150, 75% of 60",
+        manipulative: "Bar model sketch on whiteboard",
+      },
+      {
+        pupilName: "Tiernan W.",
+        scaffold: "Use colour-coded FDP anchor strips for halves, quarters, and tenths before ordering.",
+        targetNumbers: "1/2, 1/4, 3/4, 0.5, 0.25, 50%",
+        manipulative: "FDP anchor strip & fraction bars",
+      },
+      {
+        pupilName: "Cara L.",
+        scaffold: "Pair each fraction bar with its decimal and percentage card and explain one comparison aloud.",
+        targetNumbers: "1/5 = 0.2 = 20%, 3/5 = 0.6 = 60%",
+        manipulative: "Fraction bars & FDP sorting cards",
+      },
+    ],
+    resourcesNeeded: [
+      "Laminated 100-square percentage grids",
+      "FDP matching & sorting cards",
+      "Mini whiteboards & pens",
+    ],
+    updatedAt: "2026-11-24T15:00:00.000Z",
+    updatedByAI: false,
+  };
+
+  const p6Wed: LessonPlan = {
+    day: "Wed",
+    title: "2D/3D Shape Properties, Faces/Edges & Unfolding 3D Nets",
+    status: "Consolidate",
+    statusReason:
+      "Addresses Shape & Space gaps across P6 Hexagons (48%–62% on check-ins) using interactive 3D solids and live net unfolding.",
+    niObjective:
+      "CCEA KS2 Shape & Space: Identify properties of 2D polygons and 3D prisms/pyramids (faces, edges, vertices) and match 3D solids to their nets.",
+    targetStrand: "Shape & Space",
+    recommendedTool: "shape-explorer",
+    visualSummary: "3D Shape Explorer · Triangular Prism faces, edges, vertices & unfolded net",
+    visualConfig: {
+      caption:
+        "Inspect the Triangular Prism (5 faces, 9 edges, 6 vertices), then toggle 'Show 3D Net' to count the 2 triangular and 3 rectangular faces.",
+      shapeExplorer: {
+        dimension: "3D",
+        shapeId: "triangular-prism",
+        showLabels: true,
+        showRightAngles: true,
+        showNet: true,
+      },
+    },
+    focusReminder:
+      "Have Tiernan W. and Cara L. count faces physically on wooden 3D solids alongside the unfolded projector net so flat shapes map to 3D faces.",
+    warmUp:
+      "5-min Property Riddle: 'I have 5 faces, 9 edges, and 6 vertices. Two faces are triangles.' Pupils sketch or name the solid on whiteboards.",
+    handsOnActivity:
+      "15-min Net-to-Solid Detective: Switch between Cube, Cuboid, Triangular Prism, and Square-Based Pyramid on the projector Shape Explorer. Pupils record F, E, V tables and spot invalid nets.",
+    showMeCheck:
+      "5-min Whiteboard Show-Me: How many edges and vertices does a square-based pyramid have? Sketch the base shape and side triangles.",
+    pupilDifferentiation: [
+      {
+        pupilName: "Clodagh M.",
+        scaffold: "Compare prism vs pyramid face patterns (rectangular vs triangular lateral faces).",
+        targetNumbers: "Triangular prism, pentagonal prism, pyramid",
+        manipulative: "3D wooden solids + net cards",
+      },
+      {
+        pupilName: "Dara O.",
+        scaffold: "Mark counted edges with a dry-wipe dot on plastic solids so no edge is double-counted.",
+        targetNumbers: "Cube, cuboid, triangular prism (F/E/V)",
+        manipulative: "Dry-wipe 3D solids & checklist table",
+      },
+      {
+        pupilName: "Maeve S.",
+        scaffold: "Test Euler's pattern (F + V − E = 2) across 4 solids and predict a hexagonal prism's edges.",
+        targetNumbers: "Hexagonal prism (8 F, 18 E, 12 V)",
+        manipulative: "Property table on whiteboard",
+      },
+      {
+        pupilName: "Tiernan W.",
+        scaffold: "Match physical fold-out Polydron nets to the projector 3D Net view step-by-step.",
+        targetNumbers: "Cube, cuboid, square-based pyramid",
+        manipulative: "Polydron magnetic nets",
+      },
+      {
+        pupilName: "Cara L.",
+        scaffold: "Use a vocabulary prompt card (Face = flat surface, Edge = line, Vertex = corner).",
+        targetNumbers: "Triangular prism & square-based pyramid",
+        manipulative: "Vocabulary card + 3D solids",
+      },
+    ],
+    resourcesNeeded: [
+      "Wooden/plastic 3D geometric solids",
+      "Polydron fold-out net pieces",
+      "Mini whiteboards & F/E/V tables",
+    ],
+    updatedAt: "2026-11-24T15:00:00.000Z",
+    updatedByAI: false,
+  };
+
+  const p6Fri: LessonPlan = {
+    day: "Fri",
+    title: "Classifying Angles & 2-Digit Division with Remainders",
+    status: "Consolidate",
+    statusReason:
+      "Pairs Shape & Space angle estimation (acute/right/obtuse) with P6 core calculation fluency (2-digit multiplication & division with remainders).",
+    niObjective:
+      "CCEA KS2 Shape & Space / Number: Estimate and classify acute, right, and obtuse angles; multiply and divide 2-digit numbers interpreting remainders in context.",
+    targetStrand: "Shape & Space",
+    recommendedTool: "angle-comparer",
+    visualSummary: "Angle Comparer · 135° obtuse mystery angle + 90° right-angle corner tester",
+    visualConfig: {
+      caption:
+        "Use the 90° Right-Angle Corner Tester to decide whether the mystery angle is acute or obtuse, then estimate to the nearest 10° before revealing.",
+      angleComparer: {
+        angleDeg: 135,
+        showRightAngleTester: true,
+        hideReading: true,
+      },
+    },
+    focusReminder:
+      "Reinforce interpreting remainders in context (round up for minibuses vs round down for full packs) during the final 10-minute numeracy fluency bridge.",
+    warmUp:
+      "5-min Right-Angle Benchmark Flash: Flash 45°, 90°, 120°, 155° with reading hidden; pupils show 'Acute / Right / Obtuse' + closest 10° estimate.",
+    handsOnActivity:
+      "15-min Angle Tester + Remainder Context Problems: First classify 5 mystery angles using the 90° tester; then solve 2-digit × 1-digit and division-with-remainder trip problems (e.g. '74 pupils in 6-seat cars — how many cars?').",
+    showMeCheck:
+      "5-min Whiteboard Show-Me: Solve 75 ÷ 4 showing the remainder, then write what answer you need if 75 pupils are sharing 4-seat tables.",
+    pupilDifferentiation: [
+      {
+        pupilName: "Clodagh M.",
+        scaffold: "Estimate obtuse angles by adding onto 90° (e.g. 90° + 45° = 135°) and solve 2-digit × 14.",
+        targetNumbers: "135°, 75 ÷ 4, 24 × 13",
+        manipulative: "Grid multiplication frame & whiteboard",
+      },
+      {
+        pupilName: "Dara O.",
+        scaffold: "Use a multiples-of-4/6 ladder on the margin of his whiteboard for short division.",
+        targetNumbers: "65 ÷ 4, 75 ÷ 4, 23 × 12",
+        manipulative: "Multiples ladder strip & whiteboard",
+      },
+      {
+        pupilName: "Maeve S.",
+        scaffold: "Express remainders both as a remainder AND as a fraction/decimal (75 ÷ 4 = 18 r3 = 18.75).",
+        targetNumbers: "75 ÷ 4 = 18.75, 34 × 16",
+        manipulative: "Mini whiteboard",
+      },
+      {
+        pupilName: "Tiernan W.",
+        scaffold: "Hold a paper right-angle corner tester to check acute vs obtuse; chunk division in 10× steps.",
+        targetNumbers: "50 ÷ 4, 75 ÷ 4, 18 × 6",
+        manipulative: "Cardboard 90° corner tester & chunking frame",
+      },
+      {
+        pupilName: "Cara L.",
+        scaffold: "Check whether the word problem asks to round the remainder UP or DOWN before writing final answer.",
+        targetNumbers: "74 ÷ 6 cars, 50p ÷ 8p sweets",
+        manipulative: "Remainder context prompt card",
+      },
+    ],
+    resourcesNeeded: [
+      "Cardboard 90° corner testers & protractors",
+      "Grid multiplication & chunking frames",
+      "Mini whiteboards & pens",
+    ],
+    updatedAt: "2026-11-24T15:00:00.000Z",
+    updatedByAI: false,
+  };
+
+  // =========================================================================
+  // 4. P7 OCTAGONS (UPPER-POTENTIAL / POST-PRIMARY BRIDGING — 5 PUPILS, SAS 98–106)
+  // =========================================================================
+  const p7Mon: LessonPlan = {
+    day: "Mon",
+    title: "1st-Quadrant Coordinates, Polygon Vertices & 8-Point Compass Turns",
+    status: "Advance",
+    statusReason:
+      "High-potential P7 group (SAS 98–106, target 112+ for Post-Primary transition); Monday sharpens spatial reasoning and clockwise/anticlockwise turns.",
+    niObjective:
+      "CCEA KS2→KS3 Shape & Space: Plot and deduce missing polygon vertices in the 1st quadrant and execute 45°/90°/135°/180° compass turns accurately.",
+    targetStrand: "Shape & Space",
+    recommendedTool: "coord-compass",
+    visualSummary: "Coordinate & 8-Point Compass Grid · Parallelogram vertices & 135° CW turns",
+    visualConfig: {
+      caption:
+        "Plot A(1,1), B(5,1), C(6,4) on the 0–8 grid and deduce vertex D to complete a parallelogram, then switch to 8-Point Compass for 135° turns.",
+      coordCompass: {
+        mode: "coordinates",
+        gridMax: 8,
+        points: [
+          { x: 1, y: 1, label: "A" },
+          { x: 5, y: 1, label: "B" },
+          { x: 6, y: 4, label: "C" },
+        ],
+        connectPolygon: true,
+        startFacing: "NE",
+        targetInstruction: "Facing NE, turn 135° clockwise. Which compass point do you face?",
+      },
+    },
+    focusReminder:
+      "Challenge all 5 pupils to verify missing coordinates algebraically (x-shift / y-shift) before plotting; watch Eoin G. and Conall H. on CW vs ACW.",
+    warmUp:
+      "5-min Rapid Compass Turns: Start facing SW; turn 135° clockwise, then 90° anticlockwise. Hold up final bearing on whiteboards.",
+    handsOnActivity:
+      "15-min Missing-Vertex & Translation Proofs: Given three vertices of a parallelogram/isosceles trapezium on the projector grid, pupils deduce the 4th coordinate, translate the shape (+2 right, −1 down), and prove side lengths.",
+    showMeCheck:
+      "5-min Whiteboard Show-Me: A square has opposite corners at (2, 1) and (6, 5). Write the other two vertices and the centre coordinate.",
+    pupilDifferentiation: [
+      {
+        pupilName: "Orlaith F.",
+        scaffold: "Deduce the midpoint and translate the completed polygon by (−1, +2) without plotting intermediate steps.",
+        targetNumbers: "Opposite corners (2,1) & (6,5) -> midpoint (4,3)",
+        manipulative: "Mini whiteboard coordinate sketch",
+      },
+      {
+        pupilName: "Conall H.",
+        scaffold: "Write the (x, y) horizontal-then-vertical check and trace 45° compass sectors explicitly.",
+        targetNumbers: "NE + 135° CW = S, 4th vertex (2,4)",
+        manipulative: "8-point compass dial & 0–8 grid",
+      },
+      {
+        pupilName: "Ciara N.",
+        scaffold: "Calculate the area and perimeter of the plotted parallelogram/rectangle and justify both.",
+        targetNumbers: "Base 4 × height 3 = 12 sq units",
+        manipulative: "Coordinate grid & algebraic working",
+      },
+      {
+        pupilName: "Eoin G.",
+        scaffold: "Sketch a quick CW arrow loop beside every turn question to stop CW/ACW reversals under time pressure.",
+        targetNumbers: "NW + 135° ACW, 225° CW turns",
+        manipulative: "Compass prompt card & whiteboard",
+      },
+      {
+        pupilName: "Bláithín R.",
+        scaffold: "Verify symmetry of plotted shapes and explain how coordinates shift under horizontal translation.",
+        targetNumbers: "Translate A(1,1), B(5,1), C(6,4) by (+2, +2)",
+        manipulative: "0–8 coordinate grid",
+      },
+    ],
+    resourcesNeeded: [
+      "Laminated 0–8 coordinate grids",
+      "8-point compass rose cards",
+      "Mini whiteboards & pens",
+    ],
+    updatedAt: "2026-11-24T15:00:00.000Z",
+    updatedByAI: false,
+  };
+
+  const p7Wed: LessonPlan = {
+    day: "Wed",
+    title: "Diagonal Mirror Symmetry & Ratio / Percentage Transition Challenges",
+    status: "Advance",
+    statusReason:
+      "Diagonal symmetry and percentage-change word problems are classic P7 Post-Primary transition differentiators where capable pupils drop marks.",
+    niObjective:
+      "CCEA KS2→KS3 Shape & Space / Number: Reflect complex patterns across vertical, horizontal, and diagonal mirror lines; apply percentages and simple ratios.",
+    targetStrand: "Shape & Space",
+    recommendedTool: "symmetry-grid",
+    visualSummary: "Symmetry Mirror Grid · Diagonal reflection challenge (10×10 grid)",
+    visualConfig: {
+      caption:
+        "Pupil Challenge Mode: Reflect the coloured pattern accurately across the diagonal mirror line, checking perpendicular distance from the mirror.",
+      symmetry: {
+        gridSize: 8,
+        axis: "diagonal",
+        challengeMode: true,
+        cells: [
+          { r: 0, c: 2, color: "#0D9488" },
+          { r: 1, c: 3, color: "#0D9488" },
+          { r: 1, c: 4, color: "#2563EB" },
+          { r: 2, c: 4, color: "#2563EB" },
+          { r: 2, c: 5, color: "#D97706" },
         ],
       },
     },
     focusReminder:
-      "Connect scaled bar-chart axes back to Wednesday's unmarked scale strategy; ask Jude P. and Grace H. to justify difference calculations.",
+      "Warn pupils against sliding horizontally across a diagonal mirror — model swapping (row, col) → (col, row) coordinates!",
     warmUp:
-      "5-min Scaled Axis Rapid Read: Read halfway marks on axes going up in 10s and 20s (e.g., halfway between 30 and 40 = 35).",
+      "5-min Mental Percentage & Ratio Blitz: 15% of £240, 35% of £80, and share £72 in the ratio 5 : 3.",
     handsOnActivity:
-      "15-min St Kieran's Eco-Club Data Challenge: Pairs analyse a bar chart of rainfall (ml) and recycling mass (kg) across 4 classes, answering 'how many more', 'total of two classes', and 'difference from target' questions.",
+      "15-min Diagonal Symmetry Proof + Post-Primary Ratio Trail: Complete the diagonal reflection challenge on the projector Symmetry Mirror Grid (checking with Check Symmetry), then solve 4 timed percentage-discount & ratio cards.",
     showMeCheck:
-      "5-min Whiteboard Show-Me: Class P5 collected 65 kg and P4 collected 48 kg. Show the difference using a number line or column check.",
+      "5-min Whiteboard Show-Me: A jacket costs £64 and is reduced by 15% in a Belfast sale. Show your 10% + 5% mental split and sale price.",
     pupilDifferentiation: [
       {
-        pupilName: "Grace H.",
-        scaffold: "Check halfway marks on the 10-step y-axis explicitly before calculating bar totals.",
-        targetNumbers: "Axis in 10s (35, 65, 45), 65 − 48",
-        manipulative: "Ruler guide on bar chart + whiteboard",
+        pupilName: "Orlaith F.",
+        scaffold: "Connect diagonal reflection to swapping (r, c) coordinates and solve reverse-percentage problems.",
+        targetNumbers: "£64 − 15% = £54.40, 20% off -> £48 original?",
+        manipulative: "Mini whiteboard",
       },
       {
-        pupilName: "Jude P.",
-        scaffold: "Convert total bar values from cm to m or g to kg on the final reasoning question.",
-        targetNumbers: "45 cm + 75 cm = 1.2 m, 65 − 48",
-        manipulative: "Conversion strip + bar chart sheet",
+        pupilName: "Conall H.",
+        scaffold: "Count perpendicular diagonal half-squares to the mirror line; show 10% and 5% steps clearly.",
+        targetNumbers: "15% of £64, £72 in ratio 5 : 3",
+        manipulative: "Mirror grid & percentage bar",
       },
       {
-        pupilName: "Fionn C.",
-        scaffold: "Solve a two-step comparison ('How much more did P5 & P6 collect combined than P4?') showing both steps.",
-        targetNumbers: "(65 + 55) − 48, rainfall difference in ml",
-        manipulative: "Part-whole comparison bar on whiteboard",
+        pupilName: "Ciara N.",
+        scaffold: "Solve multi-step ratio & percentage combos (e.g. 'After a 15% discount, apply a £5 voucher').",
+        targetNumbers: "15% of £64, 17.5% of £120, ratio 4 : 3 : 2",
+        manipulative: "Algebraic bar model",
       },
       {
-        pupilName: "Erin L.",
-        scaffold: "Trace across from bar top to y-axis with a ruler and write each bar's value on top before answering questions.",
-        targetNumbers: "Axis in 5s & 10s, 65 − 48 via count-on",
-        manipulative: "Ruler, 100-square & bar chart card",
+        pupilName: "Eoin G.",
+        scaffold: "Check every reflected cell by rotating the paper 45° so the diagonal mirror runs vertically.",
+        targetNumbers: "Diagonal reflection + 15% of £80 & £64",
+        manipulative: "Rotatable mirror grid sheet",
+      },
+      {
+        pupilName: "Bláithín R.",
+        scaffold: "Draw a 8-part ratio bar for 5 : 3 (£72) to verify unit value (£9) before multiplying.",
+        targetNumbers: "£72 in 5 : 3, 15% of £64",
+        manipulative: "Bar model whiteboard",
       },
     ],
     resourcesNeeded: [
-      "Eco-Club scaled bar chart cards",
-      "Rulers & 100-squares",
+      "Squared symmetry grids & mirrors",
+      "Post-Primary transition ratio/percentage cards",
       "Mini whiteboards & pens",
     ],
-    updatedAt: "2026-11-22T15:00:00.000Z",
+    updatedAt: "2026-11-24T15:00:00.000Z",
     updatedByAI: false,
   };
+
+  const p7Fri: LessonPlan = {
+    day: "Fri",
+    title: "Multi-Step Scaled Data Interpretation: Mean, Range & Percentage Share",
+    status: "Advance",
+    statusReason:
+      "Bridges Handling Data and Number fluency for KS3 readiness — calculating mean, range, and fractional/percentage differences from scaled bar charts.",
+    niObjective:
+      "CCEA KS2→KS3 Handling Data & Processes: Interpret scaled bar charts (steps of 20) to compute totals, mean average, range, and multi-step comparisons.",
+    targetStrand: "Handling Data",
+    recommendedTool: "data-visualizer",
+    visualSummary: "Scaled Bar Chart (step 20) · St Kieran's Sponsored Walk (km) — Mean & Range",
+    visualConfig: {
+      caption:
+        "Use the draggable horizontal ruler guide (y-axis in 20s) to read each year group's Sponsored Walk distance (km), then calculate the Mean and Range.",
+      dataVisualizer: {
+        chartType: "bar",
+        title: "St Kieran's Sponsored Walk Distance (km)",
+        yAxisLabel: "Distance (km)",
+        axisStep: 20,
+        guideValue: 95,
+        categories: [
+          { label: "P4", value: 65, color: "#0D9488" },
+          { label: "P5", value: 85, color: "#2563EB" },
+          { label: "P6", value: 115, color: "#D97706" },
+          { label: "P7", value: 135, color: "#7C3AED" },
+        ],
+      },
+    },
+    focusReminder:
+      "Insist pupils verify the total (400 km) before dividing by 4 for the Mean (100 km), and show how P7's 135 km compares as a percentage/difference.",
+    warmUp:
+      "5-min Mean & Range Rapid Check: Find the mean and range of {18, 24, 30, 28} and {65, 85, 115, 135} mentally.",
+    handsOnActivity:
+      "15-min Post-Primary Data Briefing: Slide the horizontal ruler guide on the Sponsored Walk chart to verify values (65, 85, 115, 135). Groups calculate total distance (400 km), Mean (100 km), Range (70 km), and 'What % of total did P7 walk?'",
+    showMeCheck:
+      "5-min Whiteboard Show-Me: If P3 joins the Sponsored Walk so the 5-year Mean drops to 90 km, how many km did P3 walk? Show your inverse working!",
+    pupilDifferentiation: [
+      {
+        pupilName: "Orlaith F.",
+        scaffold: "Solve the inverse mean problem (5 × 90 − 400 = 50 km) and write a general algebraic rule.",
+        targetNumbers: "Mean 100 km, new 5-group mean 90 km -> 50 km",
+        manipulative: "Mini whiteboard algebraic working",
+      },
+      {
+        pupilName: "Conall H.",
+        scaffold: "Check unmarked 5-km intervals between 20-step grid lines carefully using the ruler guide.",
+        targetNumbers: "Total 400 km, Mean 100 km, Range 70 km",
+        manipulative: "Projector ruler guide & whiteboard",
+      },
+      {
+        pupilName: "Ciara N.",
+        scaffold: "Calculate P7's percentage share of 400 km (135 ÷ 4 = 33.75%) and compare against P4+P5.",
+        targetNumbers: "135/400 = 33.75%, inverse mean = 50 km",
+        manipulative: "Mental division & percentage conversion",
+      },
+      {
+        pupilName: "Eoin G.",
+        scaffold: "Write 'Total ÷ Count = Mean' and 'Max − Min = Range' explicitly to avoid mixing up Mean and Range.",
+        targetNumbers: "Total 400, Mean 100, Range 135 − 65 = 70",
+        manipulative: "Formula check card & whiteboard",
+      },
+      {
+        pupilName: "Bláithín R.",
+        scaffold: "Solve the inverse mean problem step-by-step: '5 classes × 90 km = 450 km total needed'.",
+        targetNumbers: "450 − 400 = 50 km, P6+P7 vs P4+P5",
+        manipulative: "2-step bar model",
+      },
+    ],
+    resourcesNeeded: [
+      "Sponsored Walk data briefing cards",
+      "Mini whiteboards & pens",
+      "Rulers",
+    ],
+    updatedAt: "2026-11-24T15:00:00.000Z",
+    updatedByAI: false,
+  };
+
+  // =========================================================================
+  // 4 DISTINCT DEMO GROUPS (20 PUPILS TOTAL ACROSS P4, P5, P6, P7)
+  // =========================================================================
+  const groups: SupportGroup[] = [
+    {
+      id: "grp-p4-triangles",
+      name: "P4 Triangles (Target Support)",
+      schedule: "4x",
+      timeSlot: "09:15 – 09:45",
+      currentFocus:
+        "Fundamental 3-Digit Place Value, Bridging 100, Quarter-Hour Time & Pictograms",
+      pupils: [
+        {
+          id: "pup-p4-1",
+          name: "Aoife D.",
+          yearGroup: "P4",
+          profileNote:
+            "Builds 3-digit numbers accurately with Base-10; consolidating bridging 100 and decoding key-of-2 pictograms.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 86,
+            stanine: 3,
+            weakStrands: [
+              "Number — Place Value",
+              "Handling Data — Charts & Graphs",
+            ],
+            notes:
+              "Accurate concrete setup; dropped marks on 3-digit bridging and half-symbol pictogram questions.",
+            recordedDate: "2026-09-10",
+          },
+          currentSnapshot: {
+            narrative:
+              "Aoife D. entered P4 with a GL Assessment PTM 8 SAS of 86 (Stanine 3), flagging Number place value and Handling Data charts as priorities. Across three adaptive check-ins her accuracy improved from 50% (6/12) to 75% (9/12), lifting Number to 78%. Teacher logs confirm neat H|T|O working and strong focus when transitioning from Base-10 to number-line jumps.",
+            currentStrength: "Builds 3-digit numbers cleanly with Base-10 and shows clear working.",
+            keyStickingPoint: "Handling Data half-symbols (60%) and quarter-to digital conversions.",
+            nextSessionFocus:
+              "Bridge through 100 on open number lines and practise 'how many more' pictogram differences.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+        {
+          id: "pup-p4-2",
+          name: "Ollie T.",
+          yearGroup: "P4",
+          profileNote:
+            "Good practical engagement; needs verbal check on zero placeholders (205) and reading clock 'to' times.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 82,
+            stanine: 3,
+            weakStrands: [
+              "Number — Place Value",
+              "Number — Addition & Subtraction",
+            ],
+            notes:
+              "Confuses empty tens columns (writes 25 for 205) and needs scaffolding bridging across 100.",
+            recordedDate: "2026-09-10",
+          },
+          currentSnapshot: {
+            narrative:
+              "Ollie T. recorded an Autumn 2026 GL Assessment PTM 8 SAS of 82 (Stanine 3), with place value and bridging through 100 identified as target areas. His adaptive check-in accuracy rose from 42% (5/12) to 67% (8/12), though Number (58%) and Handling Data (56%) remain developing. Classroom logs show he self-corrects quickly once a physical zero placeholder card or 100-square is on his desk.",
+            currentStrength: "Strong Shape & Space intuition (78%) and self-corrects happily after prompting.",
+            keyStickingPoint: "Zero placeholders (205) and bridging across 100 without reverting to counting in 1s.",
+            nextSessionFocus:
+              "Use arrow cards for 3-digit zero placeholders and a 100-square complement strip for bridging.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+        {
+          id: "pup-p4-3",
+          name: "Rory G.",
+          yearGroup: "P4",
+          profileNote:
+            "Benefits hugely from colour-coded H|T|O mats and geared student clocks. Keep steps chunked.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 78,
+            stanine: 2,
+            weakStrands: [
+              "Number — Place Value",
+              "Handling Data — Charts & Graphs",
+              "Measures — Time & Clocks",
+            ],
+            notes:
+              "Lowest baseline in group; needs concrete Base-10 rods and guided 2-counter stacks on pictograms.",
+            recordedDate: "2026-09-10",
+          },
+          currentSnapshot: {
+            narrative:
+              "Rory G. began Autumn 2026 with a GL Assessment PTM 8 SAS of 78 (Stanine 2), requiring targeted concrete support across Number, Time, and Handling Data. His 12-question check-ins moved positively from 33% (4/12) to 58% (7/12), showing steady growth in structured routines. Teacher logs highlight much improved focus when using colour-coded H|T|O mats and pre-marked 80–120 tracks.",
+            currentStrength: "Enthusiastic with concrete manipulatives and steady attendance (100%).",
+            keyStickingPoint: "Handling Data (44%) and quarter-to analogue clock readings.",
+            nextSessionFocus:
+              "Keep a physical zero card on H|T|O mats and pair 2-counter stacks onto key-of-2 pictograms.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+        {
+          id: "pup-p4-4",
+          name: "Niamh K.",
+          yearGroup: "P4",
+          profileNote:
+            "Articulate explaining place value aloud; stretches well onto two-step time durations and key-of-5 pictograms.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 88,
+            stanine: 3,
+            weakStrands: [
+              "Handling Data — Charts & Graphs",
+              "Measures — Time & Clocks",
+            ],
+            notes:
+              "Sound mental recall to 20; missed scaled pictogram comparisons and quarter-to digital times.",
+            recordedDate: "2026-09-10",
+          },
+          currentSnapshot: {
+            narrative:
+              "Niamh K. started with a GL Assessment PTM 8 SAS of 88 (Stanine 3), close to national average in fluency but needing support on Handling Data and Time. Her check-in accuracy climbed from 58% (7/12) to 83% (10/12), reaching 82% in Number. Logs consistently note confident verbal explanations and readiness to model bridging 100 for peers.",
+            currentStrength: "Confident explaining aloud; 82% Secure in Number.",
+            keyStickingPoint: "Two-step 'how many fewer' pictogram questions and crossing-hour time jumps.",
+            nextSessionFocus:
+              "Extend with missing-part bar models bridging 100 and 30-minute time durations.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+        {
+          id: "pup-p4-5",
+          name: "Callum R.",
+          yearGroup: "P4",
+          profileNote:
+            "Keep digit-formation strip to hand; thrives when trading 10 ten-rods for a 100-flat with a partner.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 80,
+            stanine: 2,
+            weakStrands: [
+              "Number — Addition & Subtraction",
+              "Handling Data — Charts & Graphs",
+            ],
+            notes:
+              "Hesitant bridging 100 independently; occasional digit reversals when hurried on whiteboards.",
+            recordedDate: "2026-09-10",
+          },
+          currentSnapshot: {
+            narrative:
+              "Callum R. posted an Autumn 2026 GL Assessment PTM 8 SAS of 80 (Stanine 2), flagging Number bridging and Handling Data as priority gaps. His adaptive check-in score progressed from 42% (5/12) to 58% (7/12), with noticeable confidence gains in Base-10 builds. Teacher logs show he succeeds reliably when using colour-coded arcs to stop at 100 before adding extras.",
+            currentStrength: "Accurate 1:1 Base-10 builds and positive partner collaboration.",
+            keyStickingPoint: "Bridging 100 mentally (52% Number) and counting in 2s across pictogram rows.",
+            nextSessionFocus:
+              "Use two-colour 'Stop at 100' jump arcs and a counting-in-2s strip on pictograms.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+      ],
+      nextLesson: p4Mon,
+      weeklyLessons: { Mon: p4Mon, Tue: p4Tue, Thu: p4Thu, Fri: p4Fri },
+    },
+
+    {
+      id: "grp-p5-pentagons",
+      name: "P5 Pentagons (Below Potential)",
+      schedule: "4x",
+      timeSlot: "10:45 – 11:15",
+      currentFocus:
+        "Under-Potential Stretch: 3/4-Digit Mental Fluency, Unmarked Metric Scales & Multi-Step Reasoning",
+      pupils: [
+        {
+          id: "pup-p5-1",
+          name: "Grace H.",
+          yearGroup: "P5",
+          profileNote:
+            "High ability in class discussion (CAT/expected SAS 110+); drops marks on unmarked ml/g scales under timed conditions.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 96,
+            stanine: 4,
+            weakStrands: [
+              "Measures — Metric Units (cm/m/g/kg/ml/l)",
+              "Processes — Mathematical Reasoning",
+            ],
+            notes:
+              "Working below expected potential (SAS 108+). Solid procedural Number, but misreads 50 ml / 50 g unmarked ticks.",
+            recordedDate: "2026-09-11",
+          },
+          currentSnapshot: {
+            narrative:
+              "Grace H. achieved SAS 96 (Stanine 4) on GL Assessment PTM 9 — roughly 12 points below her expected potential of 108+ due to unmarked scale errors and rushed reasoning. Her adaptive check-ins rose strongly from 67% (8/12) to 83% (10/12), lifting Number to 88%. Teacher logs note that once she pauses to calculate interval step sizes, she solves two-step metric problems with ease.",
+            currentStrength: "Strong 3-digit/4-digit procedural fluency (88% Number) and crisp bar sketches.",
+            keyStickingPoint: "Unmarked metric divisions (Measures 68%) and rushing multi-step prompts.",
+            nextSessionFocus:
+              "Practise 'interval ÷ gaps' on mystery jugs/scales and mental 3-digit × 1-digit scaling.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+        {
+          id: "pup-p5-2",
+          name: "Jude P.",
+          yearGroup: "P5",
+          profileNote:
+            "Capable problem-solver (expected SAS 108+); inconsistent 6x/8x recall and decimal metric shifts hold back scores.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 92,
+            stanine: 4,
+            weakStrands: [
+              "Number — Mental Calculation",
+              "Measures — Metric Units (cm/m/g/kg/ml/l)",
+            ],
+            notes:
+              "Working below potential (expected 108+). Writes 1.4 m as 104 cm and slows down on 6x/8x fraction divisions.",
+            recordedDate: "2026-09-11",
+          },
+          currentSnapshot: {
+            narrative:
+              "Jude P. scored SAS 92 (Stanine 4) on Autumn 2026 GL PTM 9, underperforming his classroom reasoning potential (108+) because of mental multiplication hesitation and metric place-value slips. His check-in accuracy improved from 58% (7/12) to 75% (9/12), with Handling Data and Shape already Secure. Classroom logs confirm rapid gains when using mental doubling chains and decimal-to-ml anchors.",
+            currentStrength: "Strong verbal reasoning and 80% mastery in Shape & Space.",
+            keyStickingPoint: "6x/8x mental speed and decimal metric conversions (1.4 l vs 1.04 l).",
+            nextSessionFocus:
+              "Anchor 0.1 l = 100 ml conversions and use doubling chains for mental ×4 recipe scaling.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+        {
+          id: "pup-p5-3",
+          name: "Fionn C.",
+          yearGroup: "P5",
+          profileNote:
+            "Fast mental calculator (expected SAS 112+); loses avoidable marks by stopping after Step 1 in two-step problems.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 101,
+            stanine: 5,
+            weakStrands: [
+              "Processes — Mathematical Reasoning",
+              "Measures — Metric Units (cm/m/g/kg/ml/l)",
+            ],
+            notes:
+              "Capable of SAS 112+; answers Step 1 accurately then forgets the final subtraction or unit conversion.",
+            recordedDate: "2026-09-11",
+          },
+          currentSnapshot: {
+            narrative:
+              "Fionn C. posted SAS 101 (Stanine 5) on GL PTM 9, working noticeably below his 112+ potential due to skipping the second step in worded Measures problems. His adaptive check-in score rose from 67% (8/12) to 83% (10/12), with 90% in Number Fluency. Teacher logs confirm that underlining units and ticking a 2-step checklist immediately eliminates his careless errors.",
+            currentStrength: "Fastest mental arithmetic in group (90% Fluency).",
+            keyStickingPoint: "Stopping after Step 1 on two-step reasoning questions (68% Reasoning).",
+            nextSessionFocus:
+              "Use a 2-step underline checklist on broken-ruler perimeters and multi-step capacity problems.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+        {
+          id: "pup-p5-4",
+          name: "Erin L.",
+          yearGroup: "P5",
+          profileNote:
+            "Methodical and accurate once confident (expected SAS 108+); hesitant trusting mental partitions without writing columns.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 94,
+            stanine: 4,
+            weakStrands: [
+              "Number — Mental Calculation",
+              "Measures — Metric Units (cm/m/g/kg/ml/l)",
+            ],
+            notes:
+              "Working below potential (108+); defaults to slow written columns even for simple mental complements to 1000.",
+            recordedDate: "2026-09-11",
+          },
+          currentSnapshot: {
+            narrative:
+              "Erin L. recorded SAS 94 (Stanine 4) on GL Assessment PTM 9 — below her expected potential of 108+ mainly due to slow pace when over-relying on written algorithms. Her check-in accuracy progressed from 58% (7/12) to 75% (9/12), with high accuracy whenever unhurried. Teacher logs highlight growing confidence bridging mentally to 1000 and finding unit fractions first.",
+            currentStrength: "Careful, methodical accuracy and strong written presentation.",
+            keyStickingPoint: "Mental calculation speed (64% Fluency) and trusting mental partitions.",
+            nextSessionFocus:
+              "Practise mental complements to 1000 and two-step unit-to-non-unit fraction jumps.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+        {
+          id: "pup-p5-5",
+          name: "Cormac B.",
+          yearGroup: "P5",
+          profileNote:
+            "Very sharp conceptual grasp (expected SAS 114+); disengaged by routine drills, thrives on inverse reasoning challenges.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 102,
+            stanine: 5,
+            weakStrands: [
+              "Measures — Metric Units (cm/m/g/kg/ml/l)",
+              "Processes — Mathematical Reasoning",
+            ],
+            notes:
+              "Capable of SAS 114+; misread broken-ruler and mixed-unit (l/ml) questions when rushing through PTM.",
+            recordedDate: "2026-09-11",
+          },
+          currentSnapshot: {
+            narrative:
+              "Cormac B. achieved SAS 102 (Stanine 5) on Autumn 2026 GL PTM 9, underachieving relative to his high mathematical potential (114+). His adaptive check-in climbed from 75% (9/12) to 92% (11/12) once challenged with non-routine problems. Teacher logs note he engages deeply with inverse fraction and broken-ruler proofs when asked to justify solutions aloud.",
+            currentStrength: "High conceptual insight; 92% overall on November check-in.",
+            keyStickingPoint: "Careless unit slips on mixed metric scales when not challenged.",
+            nextSessionFocus:
+              "Stretch with inverse fraction-of-amount puzzles and reverse-perimeter cm/mm challenges.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+      ],
+      nextLesson: p5Mon,
+      weeklyLessons: { Mon: p5Mon, Tue: p5Tue, Thu: p5Thu, Fri: p5Fri },
+    },
+
+    {
+      id: "grp-p6-hexagons",
+      name: "P6 Hexagons (Targeted Concepts)",
+      schedule: "3x",
+      timeSlot: "11:30 – 12:00",
+      currentFocus:
+        "2-Digit Multiplication, Division with Remainders, Fractions/Decimals/Percentages & 3D Shape/Angles",
+      pupils: [
+        {
+          id: "pup-p6-1",
+          name: "Clodagh M.",
+          yearGroup: "P6",
+          profileNote:
+            "Solid grid multiplication; consolidating FDP conversions (fifths/quarters) and 3D prism nets.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 88,
+            stanine: 3,
+            weakStrands: [
+              "Number — Fractions & Decimals",
+              "Shape & Space — 2D/3D Properties & Symmetry",
+            ],
+            notes:
+              "Reliable column addition/subtraction; struggled comparing decimals (0.45 vs 0.6) and visualising 3D nets.",
+            recordedDate: "2026-09-12",
+          },
+          currentSnapshot: {
+            narrative:
+              "Clodagh M. recorded an Autumn 2026 GL Assessment PTM 10 SAS of 88 (Stanine 3), with Fractions/Decimals and Shape & Space highlighted as key targets. Her adaptive check-in improved from 50% (6/12) to 75% (9/12), driven by steady gains in Number. Classroom logs show she excels when converting fifths and quarters onto a 100-square percentage grid.",
+            currentStrength: "Accurate grid multiplication and conscientious whiteboard working.",
+            keyStickingPoint: "Comparing mixed FDP values and distinguishing prism vs pyramid nets (62% Shape).",
+            nextSessionFocus:
+              "Anchor fifths/quarters on 100-square grids and estimate obtuse angles from 90°.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+        {
+          id: "pup-p6-2",
+          name: "Dara O.",
+          yearGroup: "P6",
+          profileNote:
+            "Benefits from a multiples ladder for short division with remainders and shading 100-squares for tenths/hundredths.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 84,
+            stanine: 3,
+            weakStrands: [
+              "Number — Fractions & Decimals",
+              "Number — Multiplication & Division",
+              "Shape & Space — 2D/3D Properties & Symmetry",
+            ],
+            notes:
+              "Thinks 0.45 > 0.6; double-counts edges on 3D solids unless marked systematically.",
+            recordedDate: "2026-09-12",
+          },
+          currentSnapshot: {
+            narrative:
+              "Dara O. began P6 with a GL Assessment PTM 10 SAS of 84 (Stanine 3), identifying decimals, division with remainders, and 3D shape properties as priorities. His check-in accuracy rose from 42% (5/12) to 67% (8/12), though Shape & Space (55%) remains developing. Teacher logs show strong improvement when he writes a quick multiples ladder in the margin and dots counted edges on 3D solids.",
+            currentStrength: "Strong effort (3/3) and steady improvement on division with remainders.",
+            keyStickingPoint: "Decimal place value (0.6 vs 0.45) and systematic 3D edge counting.",
+            nextSessionFocus:
+              "Shade tenths/hundredths on 100-squares and use multiples ladders for 75 ÷ 4.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+        {
+          id: "pup-p6-3",
+          name: "Maeve S.",
+          yearGroup: "P6",
+          profileNote:
+            "Strongest fluency in P6 Hexagons; ready to link remainders to decimals (r3 ÷ 4 = .75) and test Euler's F+V−E=2.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 89,
+            stanine: 3,
+            weakStrands: [
+              "Number — Fractions & Decimals",
+              "Shape & Space — Angles & Direction",
+            ],
+            notes:
+              "Accurate arithmetic; missed percentage-of-amount and obtuse angle estimation questions on PTM 10.",
+            recordedDate: "2026-09-12",
+          },
+          currentSnapshot: {
+            narrative:
+              "Maeve S. started Autumn 2026 with a GL Assessment PTM 10 SAS of 89 (Stanine 3), just below the Stanine 4 threshold with gaps in percentages and angle estimation. Her 12-question check-in rose from 58% (7/12) to 83% (10/12), reaching 84% in Number. Logs note she models multiplication cleanly and is ready to express division remainders as fractions and decimals.",
+            currentStrength: "Confident 2-digit multiplication and 84% Secure in Number.",
+            keyStickingPoint: "Estimating obtuse angles accurately (64% Shape & Space).",
+            nextSessionFocus:
+              "Convert division remainders to decimals (75 ÷ 4 = 18.75) and test Euler's 3D rule.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+        {
+          id: "pup-p6-4",
+          name: "Tiernan W.",
+          yearGroup: "P6",
+          profileNote:
+            "Thrives with hands-on Polydron nets, cardboard 90° corner testers, and chunking division in 10× steps.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 80,
+            stanine: 3,
+            weakStrands: [
+              "Number — Fractions & Decimals",
+              "Shape & Space — 2D/3D Properties & Symmetry",
+              "Number — Multiplication & Division",
+            ],
+            notes:
+              "Needs visual fraction bars for equivalence and physical right-angle tester to separate acute vs obtuse.",
+            recordedDate: "2026-09-12",
+          },
+          currentSnapshot: {
+            narrative:
+              "Tiernan W. posted an Autumn 2026 GL Assessment PTM 10 SAS of 80 (Stanine 3), requiring visual scaffolding across FDP equivalence, chunked division, and 3D nets. His adaptive check-in progressed from 42% (5/12) to 58% (7/12), showing good engagement with tactile tools. Classroom logs confirm he folds Polydron nets accurately and uses his 90° corner tester consistently.",
+            currentStrength: "High hands-on engagement with Polydron nets and fraction bars.",
+            keyStickingPoint: "Fractions/Decimals (48%) and short division without 10× chunking.",
+            nextSessionFocus:
+              "Pair FDP anchor strips with fraction bars and scaffold division via 10× chunking frames.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+        {
+          id: "pup-p6-5",
+          name: "Cara L.",
+          yearGroup: "P6",
+          profileNote:
+            "Careful and thoughtful; uses vocabulary prompt cards for Face/Edge/Vertex and remainder rounding context.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 85,
+            stanine: 3,
+            weakStrands: [
+              "Shape & Space — 2D/3D Properties & Symmetry",
+              "Number — Fractions & Decimals",
+            ],
+            notes:
+              "Mixes up edges and vertices terminology; unsure whether remainders round up or down in word problems.",
+            recordedDate: "2026-09-12",
+          },
+          currentSnapshot: {
+            narrative:
+              "Cara L. achieved SAS 85 (Stanine 3) on GL Assessment PTM 10, with Shape & Space vocabulary and fraction/percentage links identified for support. Her check-in accuracy improved from 50% (6/12) to 67% (8/12), with strong gains in Measures and Data. Teacher logs highlight calm focus and accurate sorting when vocabulary prompt cards are available.",
+            currentStrength: "Steady focus and strong Handling Data reading (76%).",
+            keyStickingPoint: "3D vocabulary (edges vs vertices) and remainder context rounding.",
+            nextSessionFocus:
+              "Use Face/Edge/Vertex cards alongside 3D solids and check 'round up vs round down' remainder cues.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+      ],
+      nextLesson: p6Mon,
+      weeklyLessons: { Mon: p6Mon, Wed: p6Wed, Fri: p6Fri },
+    },
+
+    {
+      id: "grp-p7-octagons",
+      name: "P7 Octagons (Post-Primary Bridging)",
+      schedule: "3x",
+      timeSlot: "13:45 – 14:15",
+      currentFocus:
+        "KS2→KS3 Post-Primary Bridging: Coordinates & Compass Turns, Diagonal Symmetry, Ratios/Percentages & Mean/Range",
+      pupils: [
+        {
+          id: "pup-p7-1",
+          name: "Orlaith F.",
+          yearGroup: "P7",
+          profileNote:
+            "High-potential mathematician (expected SAS 114+); bridging onto inverse mean, reverse percentages, and algebraic generalisations.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 104,
+            stanine: 5,
+            weakStrands: [
+              "Shape & Space — 2D/3D Properties & Symmetry",
+              "Processes — Mathematical Reasoning",
+            ],
+            notes:
+              "Working below high potential (114+); dropped marks on diagonal mirror reflection and multi-step inverse mean items.",
+            recordedDate: "2026-09-14",
+          },
+          currentSnapshot: {
+            narrative:
+              "Orlaith F. recorded SAS 104 (Stanine 5) on GL Assessment PTM 11 — roughly 10 points below her KS3 transition potential of 114+. Her adaptive check-in jumped from 75% (9/12) to 92% (11/12), securing 90%+ in Number. Teacher logs confirm she thrives on algebraic proofs, coordinate midpoints, and reverse-percentage challenges.",
+            currentStrength: "Fluent multi-step Number & Algebra reasoning (92% check-in).",
+            keyStickingPoint: "Diagonal symmetry precision and double-checking multi-step wording.",
+            nextSessionFocus:
+              "Stretch with inverse mean algebra (5 × 90 − 400) and (r, c) diagonal symmetry proofs.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+        {
+          id: "pup-p7-2",
+          name: "Conall H.",
+          yearGroup: "P7",
+          profileNote:
+            "Capable P7 pupil (expected SAS 110+); tightening x-then-y coordinate discipline and 20-step scaled bar readings.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 98,
+            stanine: 5,
+            weakStrands: [
+              "Shape & Space — Angles & Direction",
+              "Handling Data — Charts & Graphs",
+            ],
+            notes:
+              "Working below potential (110+); reversed (x, y) on one coordinate item and misread unmarked 5-unit gaps on 20-step charts.",
+            recordedDate: "2026-09-14",
+          },
+          currentSnapshot: {
+            narrative:
+              "Conall H. posted SAS 98 (Stanine 5) on Autumn 2026 GL PTM 11, working below his Post-Primary potential of 110+ due to avoidable spatial and scale-reading slips. His 12-question check-ins rose from 67% (8/12) to 83% (10/12), with Number climbing to 86%. Teacher logs note strong arithmetic stamina whenever he checks the (x, y) order and uses the horizontal ruler guide.",
+            currentStrength: "Strong calculation stamina and 86% Secure in Number.",
+            keyStickingPoint: "Coordinate order slips and 45°/135° compass turns under pace.",
+            nextSessionFocus:
+              "Reinforce (x, y) horizontal-first checks and 20-step bar chart interpolation.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+        {
+          id: "pup-p7-3",
+          name: "Ciara N.",
+          yearGroup: "P7",
+          profileNote:
+            "Targeting top KS3 Maths band (expected SAS 116+); sharpens multi-step percentage shares and area/perimeter coordinate links.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 106,
+            stanine: 6,
+            weakStrands: [
+              "Handling Data — Charts & Graphs",
+              "Processes — Mathematical Reasoning",
+            ],
+            notes:
+              "Very capable (116+ potential); lost marks on 3-step Handling Data percentage-share and mean-change problems.",
+            recordedDate: "2026-09-14",
+          },
+          currentSnapshot: {
+            narrative:
+              "Ciara N. achieved SAS 106 (Stanine 6) on GL Assessment PTM 11, poised to push into the 115+ band for Post-Primary transition. Her adaptive check-in accuracy climbed from 75% (9/12) to 92% (11/12), with 85%+ across all four CCEA strands. Classroom logs highlight articulate mathematical explanations and rapid mastery of multi-step ratio and percentage shares.",
+            currentStrength: "All four CCEA strands Secure (85%+) with crisp algebraic justification.",
+            keyStickingPoint: "Multi-step Handling Data percentage shares under timed conditions.",
+            nextSessionFocus:
+              "Challenge with 135/400 percentage share calculations and 3-part ratio problems.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+        {
+          id: "pup-p7-4",
+          name: "Eoin G.",
+          yearGroup: "P7",
+          profileNote:
+            "Strong number sense (expected SAS 111+); uses quick CW/ACW arrow loops and Mean vs Range check cards under pace.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 99,
+            stanine: 5,
+            weakStrands: [
+              "Shape & Space — Angles & Direction",
+              "Handling Data — Charts & Graphs",
+            ],
+            notes:
+              "Working below potential (111+); occasionally flips clockwise/anticlockwise turns and confuses Mean with Range.",
+            recordedDate: "2026-09-14",
+          },
+          currentSnapshot: {
+            narrative:
+              "Eoin G. scored SAS 99 (Stanine 5) on Autumn 2026 GL PTM 11 — below his expected Post-Primary potential of 111+ due to directional turn reversals and Mean/Range mix-ups. His adaptive check-in progressed from 67% (8/12) to 83% (10/12). Teacher logs show zero directional errors once he sketches a quick clockwise loop beside compass questions.",
+            currentStrength: "Quick mental percentage splits (10% + 5%) and strong effort.",
+            keyStickingPoint: "CW vs ACW compass reversals and Mean vs Range confusion.",
+            nextSessionFocus:
+              "Sketch CW/ACW loops on 135° turns and write 'Total ÷ Count = Mean' before calculating.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+        {
+          id: "pup-p7-5",
+          name: "Bláithín R.",
+          yearGroup: "P7",
+          profileNote:
+            "Thoughtful visual thinker (expected SAS 114+); excels when translating ratio and inverse-mean problems into bar models.",
+          glPtmBaseline: {
+            assessmentWindow: "Autumn 2026",
+            sas: 103,
+            stanine: 5,
+            weakStrands: [
+              "Processes — Mathematical Reasoning",
+              "Shape & Space — 2D/3D Properties & Symmetry",
+            ],
+            notes:
+              "Capable of SAS 114+; hesitated on non-routine ratio sharing and diagonal reflection questions.",
+            recordedDate: "2026-09-14",
+          },
+          currentSnapshot: {
+            narrative:
+              "Bláithín R. achieved SAS 103 (Stanine 5) on GL Assessment PTM 11, bridging cleanly toward her 114+ Post-Primary target. Her check-in score rose from 75% (9/12) to 83% (10/12), with steady gains in Shape & Space and Reasoning. Teacher logs confirm she solves complex ratio and inverse-mean questions accurately whenever she sketches a quick bar model first.",
+            currentStrength: "Clear bar-model reasoning and consistent 3/3 Understanding in logs.",
+            keyStickingPoint: "Sustaining speed on diagonal symmetry and unfamiliar multi-step prompts.",
+            nextSessionFocus:
+              "Apply bar models to 5 : 3 ratio sharing and 5-class inverse mean problems.",
+            updatedAt: "2026-11-24T15:00:00.000Z",
+            generatedByAI: false,
+          },
+        },
+      ],
+      nextLesson: p7Mon,
+      weeklyLessons: { Mon: p7Mon, Wed: p7Wed, Fri: p7Fri },
+    },
+  ];
+
+  // =========================================================================
+  // REALISTIC 12-QUESTION ADAPTIVE CHECK-IN HISTORY FOR ALL 20 PUPILS
+  // =========================================================================
+  const assessments: PTMAssessmentRecord[] = [
+    // --- P4 TRIANGLES (PTM 8) ---
+    {
+      id: "asm-p4-1-base",
+      pupilId: "pup-p4-1",
+      type: "Baseline",
+      date: "2026-09-15",
+      ptmEquivalent: "PTM 8",
+      scaledScore: 86,
+      secureLevel: 2,
+      correctCount: 6,
+      totalQuestions: 12,
+      strandScores: { Number: 52, Measures: 55, "Shape & Space": 68, "Handling Data": 46 },
+      processScores: { Fluency: 58, Reasoning: 48 },
+      missedTopics: ["Number: Bridging 86 + 24", "Handling Data: Key-of-2 pictogram half-symbol"],
+    },
+    {
+      id: "asm-p4-1-oct",
+      pupilId: "pup-p4-1",
+      type: "Monthly",
+      date: "2026-10-16",
+      ptmEquivalent: "PTM 8",
+      scaledScore: 92,
+      secureLevel: 3,
+      correctCount: 8,
+      totalQuestions: 12,
+      strandScores: { Number: 68, Measures: 64, "Shape & Space": 74, "Handling Data": 54 },
+      processScores: { Fluency: 70, Reasoning: 60 },
+      missedTopics: ["Handling Data: Pictogram difference", "Measures: Quarter-to digital time"],
+    },
+    {
+      id: "asm-p4-1-nov",
+      pupilId: "pup-p4-1",
+      type: "Monthly",
+      date: "2026-11-20",
+      ptmEquivalent: "PTM 8",
+      scaledScore: 98,
+      secureLevel: 3,
+      correctCount: 9,
+      totalQuestions: 12,
+      strandScores: { Number: 78, Measures: 70, "Shape & Space": 80, "Handling Data": 60 },
+      processScores: { Fluency: 80, Reasoning: 68 },
+      missedTopics: ["Handling Data: Two-step pictogram total"],
+    },
+    {
+      id: "asm-p4-2-base",
+      pupilId: "pup-p4-2",
+      type: "Baseline",
+      date: "2026-09-15",
+      ptmEquivalent: "PTM 8",
+      scaledScore: 82,
+      secureLevel: 2,
+      correctCount: 5,
+      totalQuestions: 12,
+      strandScores: { Number: 42, Measures: 50, "Shape & Space": 72, "Handling Data": 44 },
+      processScores: { Fluency: 48, Reasoning: 46 },
+      missedTopics: ["Number: Zero placeholder in 205", "Number: Bridging through 100"],
+    },
+    {
+      id: "asm-p4-2-nov",
+      pupilId: "pup-p4-2",
+      type: "Monthly",
+      date: "2026-11-20",
+      ptmEquivalent: "PTM 8",
+      scaledScore: 91,
+      secureLevel: 3,
+      correctCount: 8,
+      totalQuestions: 12,
+      strandScores: { Number: 58, Measures: 64, "Shape & Space": 78, "Handling Data": 56 },
+      processScores: { Fluency: 66, Reasoning: 62 },
+      missedTopics: ["Number: 195 + 10 crossing hundred", "Handling Data: Half-symbol value"],
+    },
+    {
+      id: "asm-p4-3-base",
+      pupilId: "pup-p4-3",
+      type: "Baseline",
+      date: "2026-09-15",
+      ptmEquivalent: "PTM 8",
+      scaledScore: 78,
+      secureLevel: 2,
+      correctCount: 4,
+      totalQuestions: 12,
+      strandScores: { Number: 38, Measures: 40, "Shape & Space": 54, "Handling Data": 35 },
+      processScores: { Fluency: 40, Reasoning: 36 },
+      missedTopics: ["Number: 3-digit place value", "Measures: Quarter-past & quarter-to", "Handling Data: Pictograms"],
+    },
+    {
+      id: "asm-p4-3-nov",
+      pupilId: "pup-p4-3",
+      type: "Monthly",
+      date: "2026-11-20",
+      ptmEquivalent: "PTM 8",
+      scaledScore: 87,
+      secureLevel: 2,
+      correctCount: 7,
+      totalQuestions: 12,
+      strandScores: { Number: 56, Measures: 52, "Shape & Space": 66, "Handling Data": 44 },
+      processScores: { Fluency: 58, Reasoning: 50 },
+      missedTopics: ["Handling Data: Key-of-2 pictogram", "Measures: Quarter-to analogue face"],
+    },
+    {
+      id: "asm-p4-4-base",
+      pupilId: "pup-p4-4",
+      type: "Baseline",
+      date: "2026-09-15",
+      ptmEquivalent: "PTM 8",
+      scaledScore: 88,
+      secureLevel: 3,
+      correctCount: 7,
+      totalQuestions: 12,
+      strandScores: { Number: 66, Measures: 56, "Shape & Space": 70, "Handling Data": 52 },
+      processScores: { Fluency: 68, Reasoning: 58 },
+      missedTopics: ["Handling Data: How many fewer on pictogram", "Measures: Quarter-to time"],
+    },
+    {
+      id: "asm-p4-4-nov",
+      pupilId: "pup-p4-4",
+      type: "Monthly",
+      date: "2026-11-20",
+      ptmEquivalent: "PTM 8",
+      scaledScore: 100,
+      secureLevel: 3,
+      correctCount: 10,
+      totalQuestions: 12,
+      strandScores: { Number: 82, Measures: 74, "Shape & Space": 84, "Handling Data": 66 },
+      processScores: { Fluency: 84, Reasoning: 74 },
+      missedTopics: ["Handling Data: Key-of-5 pictogram difference"],
+    },
+    {
+      id: "asm-p4-5-base",
+      pupilId: "pup-p4-5",
+      type: "Baseline",
+      date: "2026-09-15",
+      ptmEquivalent: "PTM 8",
+      scaledScore: 80,
+      secureLevel: 2,
+      correctCount: 5,
+      totalQuestions: 12,
+      strandScores: { Number: 40, Measures: 48, "Shape & Space": 60, "Handling Data": 42 },
+      processScores: { Fluency: 46, Reasoning: 40 },
+      missedTopics: ["Number: Bridging 94 + 12", "Handling Data: Counting pictogram symbols in 2s"],
+    },
+    {
+      id: "asm-p4-5-nov",
+      pupilId: "pup-p4-5",
+      type: "Monthly",
+      date: "2026-11-20",
+      ptmEquivalent: "PTM 8",
+      scaledScore: 88,
+      secureLevel: 2,
+      correctCount: 7,
+      totalQuestions: 12,
+      strandScores: { Number: 52, Measures: 58, "Shape & Space": 68, "Handling Data": 50 },
+      processScores: { Fluency: 60, Reasoning: 52 },
+      missedTopics: ["Number: Bridging across 100", "Handling Data: Pictogram difference"],
+    },
+
+    // --- P5 PENTAGONS (PTM 9 — UNDER-POTENTIAL) ---
+    {
+      id: "asm-p5-1-base",
+      pupilId: "pup-p5-1",
+      type: "Baseline",
+      date: "2026-09-17",
+      ptmEquivalent: "PTM 9",
+      scaledScore: 96,
+      secureLevel: 4,
+      correctCount: 8,
+      totalQuestions: 12,
+      strandScores: { Number: 78, Measures: 52, "Shape & Space": 74, "Handling Data": 72 },
+      processScores: { Fluency: 78, Reasoning: 58 },
+      missedTopics: ["Measures: Unmarked 50 ml jug scale", "Reasoning: Two-step capacity word problem"],
+    },
+    {
+      id: "asm-p5-1-nov",
+      pupilId: "pup-p5-1",
+      type: "Monthly",
+      date: "2026-11-21",
+      ptmEquivalent: "PTM 9",
+      scaledScore: 106,
+      secureLevel: 4,
+      correctCount: 10,
+      totalQuestions: 12,
+      strandScores: { Number: 88, Measures: 68, "Shape & Space": 82, "Handling Data": 84 },
+      processScores: { Fluency: 86, Reasoning: 74 },
+      missedTopics: ["Measures: Unmarked 50 g weighing dial"],
+    },
+    {
+      id: "asm-p5-2-base",
+      pupilId: "pup-p5-2",
+      type: "Baseline",
+      date: "2026-09-17",
+      ptmEquivalent: "PTM 9",
+      scaledScore: 92,
+      secureLevel: 4,
+      correctCount: 7,
+      totalQuestions: 12,
+      strandScores: { Number: 64, Measures: 50, "Shape & Space": 76, "Handling Data": 70 },
+      processScores: { Fluency: 60, Reasoning: 64 },
+      missedTopics: ["Measures: Converting 1.4 m to cm", "Number: Mental 6x/8x fraction divisions"],
+    },
+    {
+      id: "asm-p5-2-nov",
+      pupilId: "pup-p5-2",
+      type: "Monthly",
+      date: "2026-11-21",
+      ptmEquivalent: "PTM 9",
+      scaledScore: 101,
+      secureLevel: 4,
+      correctCount: 9,
+      totalQuestions: 12,
+      strandScores: { Number: 76, Measures: 66, "Shape & Space": 80, "Handling Data": 78 },
+      processScores: { Fluency: 74, Reasoning: 76 },
+      missedTopics: ["Measures: 1.45 l to ml subtraction"],
+    },
+    {
+      id: "asm-p5-3-base",
+      pupilId: "pup-p5-3",
+      type: "Baseline",
+      date: "2026-09-17",
+      ptmEquivalent: "PTM 9",
+      scaledScore: 101,
+      secureLevel: 4,
+      correctCount: 8,
+      totalQuestions: 12,
+      strandScores: { Number: 84, Measures: 56, "Shape & Space": 74, "Handling Data": 72 },
+      processScores: { Fluency: 86, Reasoning: 54 },
+      missedTopics: ["Reasoning: Two-step ml/l bottle subtraction", "Measures: Broken ruler reading"],
+    },
+    {
+      id: "asm-p5-3-nov",
+      pupilId: "pup-p5-3",
+      type: "Monthly",
+      date: "2026-11-21",
+      ptmEquivalent: "PTM 9",
+      scaledScore: 109,
+      secureLevel: 5,
+      correctCount: 10,
+      totalQuestions: 12,
+      strandScores: { Number: 90, Measures: 72, "Shape & Space": 82, "Handling Data": 80 },
+      processScores: { Fluency: 90, Reasoning: 68 },
+      missedTopics: ["Reasoning: Multi-step recipe remainder in kg"],
+    },
+    {
+      id: "asm-p5-4-base",
+      pupilId: "pup-p5-4",
+      type: "Baseline",
+      date: "2026-09-17",
+      ptmEquivalent: "PTM 9",
+      scaledScore: 94,
+      secureLevel: 4,
+      correctCount: 7,
+      totalQuestions: 12,
+      strandScores: { Number: 66, Measures: 54, "Shape & Space": 72, "Handling Data": 68 },
+      processScores: { Fluency: 56, Reasoning: 64 },
+      missedTopics: ["Number: Mental complements to 1000", "Measures: Unmarked jug divisions"],
+    },
+    {
+      id: "asm-p5-4-nov",
+      pupilId: "pup-p5-4",
+      type: "Monthly",
+      date: "2026-11-21",
+      ptmEquivalent: "PTM 9",
+      scaledScore: 102,
+      secureLevel: 4,
+      correctCount: 9,
+      totalQuestions: 12,
+      strandScores: { Number: 78, Measures: 68, "Shape & Space": 78, "Handling Data": 76 },
+      processScores: { Fluency: 68, Reasoning: 74 },
+      missedTopics: ["Number: Timed mental 3-digit × 1-digit"],
+    },
+    {
+      id: "asm-p5-5-base",
+      pupilId: "pup-p5-5",
+      type: "Baseline",
+      date: "2026-09-17",
+      ptmEquivalent: "PTM 9",
+      scaledScore: 102,
+      secureLevel: 4,
+      correctCount: 9,
+      totalQuestions: 12,
+      strandScores: { Number: 86, Measures: 62, "Shape & Space": 80, "Handling Data": 78 },
+      processScores: { Fluency: 84, Reasoning: 68 },
+      missedTopics: ["Measures: Broken-ruler starting offset", "Measures: Mixed l/ml conversion"],
+    },
+    {
+      id: "asm-p5-5-nov",
+      pupilId: "pup-p5-5",
+      type: "Monthly",
+      date: "2026-11-21",
+      ptmEquivalent: "PTM 9",
+      scaledScore: 112,
+      secureLevel: 5,
+      correctCount: 11,
+      totalQuestions: 12,
+      strandScores: { Number: 94, Measures: 82, "Shape & Space": 88, "Handling Data": 86 },
+      processScores: { Fluency: 92, Reasoning: 84 },
+      missedTopics: ["Measures: Reverse perimeter in mm"],
+    },
+
+    // --- P6 HEXAGONS (PTM 10 — TARGETED CONCEPTS) ---
+    {
+      id: "asm-p6-1-base",
+      pupilId: "pup-p6-1",
+      type: "Baseline",
+      date: "2026-09-18",
+      ptmEquivalent: "PTM 10",
+      scaledScore: 88,
+      secureLevel: 4,
+      correctCount: 6,
+      totalQuestions: 12,
+      strandScores: { Number: 54, Measures: 66, "Shape & Space": 48, "Handling Data": 64 },
+      processScores: { Fluency: 62, Reasoning: 52 },
+      missedTopics: ["Number: Comparing 3/5 vs 0.65", "Shape & Space: Triangular prism net"],
+    },
+    {
+      id: "asm-p6-1-nov",
+      pupilId: "pup-p6-1",
+      type: "Monthly",
+      date: "2026-11-22",
+      ptmEquivalent: "PTM 10",
+      scaledScore: 96,
+      secureLevel: 4,
+      correctCount: 9,
+      totalQuestions: 12,
+      strandScores: { Number: 74, Measures: 76, "Shape & Space": 62, "Handling Data": 74 },
+      processScores: { Fluency: 78, Reasoning: 66 },
+      missedTopics: ["Shape & Space: Identifying valid 3D pyramid nets"],
+    },
+    {
+      id: "asm-p6-2-base",
+      pupilId: "pup-p6-2",
+      type: "Baseline",
+      date: "2026-09-18",
+      ptmEquivalent: "PTM 10",
+      scaledScore: 84,
+      secureLevel: 3,
+      correctCount: 5,
+      totalQuestions: 12,
+      strandScores: { Number: 46, Measures: 58, "Shape & Space": 42, "Handling Data": 58 },
+      processScores: { Fluency: 52, Reasoning: 44 },
+      missedTopics: ["Number: 0.45 vs 0.6 decimal order", "Number: 75 ÷ 4 remainder", "Shape & Space: 3D edges"],
+    },
+    {
+      id: "asm-p6-2-nov",
+      pupilId: "pup-p6-2",
+      type: "Monthly",
+      date: "2026-11-22",
+      ptmEquivalent: "PTM 10",
+      scaledScore: 92,
+      secureLevel: 4,
+      correctCount: 8,
+      totalQuestions: 12,
+      strandScores: { Number: 66, Measures: 68, "Shape & Space": 55, "Handling Data": 68 },
+      processScores: { Fluency: 68, Reasoning: 58 },
+      missedTopics: ["Shape & Space: Counting edges on prisms"],
+    },
+    {
+      id: "asm-p6-3-base",
+      pupilId: "pup-p6-3",
+      type: "Baseline",
+      date: "2026-09-18",
+      ptmEquivalent: "PTM 10",
+      scaledScore: 89,
+      secureLevel: 4,
+      correctCount: 7,
+      totalQuestions: 12,
+      strandScores: { Number: 64, Measures: 68, "Shape & Space": 52, "Handling Data": 66 },
+      processScores: { Fluency: 70, Reasoning: 56 },
+      missedTopics: ["Number: 20% and 25% of amounts", "Shape & Space: Obtuse angle estimation"],
+    },
+    {
+      id: "asm-p6-3-nov",
+      pupilId: "pup-p6-3",
+      type: "Monthly",
+      date: "2026-11-22",
+      ptmEquivalent: "PTM 10",
+      scaledScore: 99,
+      secureLevel: 5,
+      correctCount: 10,
+      totalQuestions: 12,
+      strandScores: { Number: 84, Measures: 78, "Shape & Space": 64, "Handling Data": 78 },
+      processScores: { Fluency: 84, Reasoning: 72 },
+      missedTopics: ["Shape & Space: Estimating 135° angle"],
+    },
+    {
+      id: "asm-p6-4-base",
+      pupilId: "pup-p6-4",
+      type: "Baseline",
+      date: "2026-09-18",
+      ptmEquivalent: "PTM 10",
+      scaledScore: 80,
+      secureLevel: 3,
+      correctCount: 5,
+      totalQuestions: 12,
+      strandScores: { Number: 40, Measures: 54, "Shape & Space": 44, "Handling Data": 52 },
+      processScores: { Fluency: 46, Reasoning: 42 },
+      missedTopics: ["Number: Equivalent FDP (1/4 = 25%)", "Number: Short division remainders", "Shape & Space: 3D nets"],
+    },
+    {
+      id: "asm-p6-4-nov",
+      pupilId: "pup-p6-4",
+      type: "Monthly",
+      date: "2026-11-22",
+      ptmEquivalent: "PTM 10",
+      scaledScore: 88,
+      secureLevel: 4,
+      correctCount: 7,
+      totalQuestions: 12,
+      strandScores: { Number: 48, Measures: 64, "Shape & Space": 58, "Handling Data": 62 },
+      processScores: { Fluency: 58, Reasoning: 54 },
+      missedTopics: ["Number: Comparing fractions & decimals", "Number: 75 ÷ 4 chunking"],
+    },
+    {
+      id: "asm-p6-5-base",
+      pupilId: "pup-p6-5",
+      type: "Baseline",
+      date: "2026-09-18",
+      ptmEquivalent: "PTM 10",
+      scaledScore: 85,
+      secureLevel: 4,
+      correctCount: 6,
+      totalQuestions: 12,
+      strandScores: { Number: 52, Measures: 62, "Shape & Space": 46, "Handling Data": 68 },
+      processScores: { Fluency: 58, Reasoning: 50 },
+      missedTopics: ["Shape & Space: Edges vs vertices", "Number: Rounding remainders in context"],
+    },
+    {
+      id: "asm-p6-5-nov",
+      pupilId: "pup-p6-5",
+      type: "Monthly",
+      date: "2026-11-22",
+      ptmEquivalent: "PTM 10",
+      scaledScore: 93,
+      secureLevel: 4,
+      correctCount: 8,
+      totalQuestions: 12,
+      strandScores: { Number: 68, Measures: 72, "Shape & Space": 60, "Handling Data": 76 },
+      processScores: { Fluency: 70, Reasoning: 64 },
+      missedTopics: ["Shape & Space: Matching prism nets"],
+    },
+
+    // --- P7 OCTAGONS (PTM 11 — POST-PRIMARY BRIDGING) ---
+    {
+      id: "asm-p7-1-base",
+      pupilId: "pup-p7-1",
+      type: "Baseline",
+      date: "2026-09-19",
+      ptmEquivalent: "PTM 11",
+      scaledScore: 104,
+      secureLevel: 5,
+      correctCount: 9,
+      totalQuestions: 12,
+      strandScores: { Number: 82, Measures: 76, "Shape & Space": 64, "Handling Data": 74 },
+      processScores: { Fluency: 84, Reasoning: 68 },
+      missedTopics: ["Shape & Space: Diagonal mirror reflection", "Handling Data: Inverse mean calculation"],
+    },
+    {
+      id: "asm-p7-1-nov",
+      pupilId: "pup-p7-1",
+      type: "Monthly",
+      date: "2026-11-23",
+      ptmEquivalent: "PTM 11",
+      scaledScore: 114,
+      secureLevel: 5,
+      correctCount: 11,
+      totalQuestions: 12,
+      strandScores: { Number: 92, Measures: 86, "Shape & Space": 82, "Handling Data": 88 },
+      processScores: { Fluency: 92, Reasoning: 86 },
+      missedTopics: ["Shape & Space: Double diagonal reflection"],
+    },
+    {
+      id: "asm-p7-2-base",
+      pupilId: "pup-p7-2",
+      type: "Baseline",
+      date: "2026-09-19",
+      ptmEquivalent: "PTM 11",
+      scaledScore: 98,
+      secureLevel: 5,
+      correctCount: 8,
+      totalQuestions: 12,
+      strandScores: { Number: 76, Measures: 72, "Shape & Space": 60, "Handling Data": 58 },
+      processScores: { Fluency: 78, Reasoning: 62 },
+      missedTopics: ["Shape & Space: 135° compass turn", "Handling Data: 20-step bar chart mean"],
+    },
+    {
+      id: "asm-p7-2-nov",
+      pupilId: "pup-p7-2",
+      type: "Monthly",
+      date: "2026-11-23",
+      ptmEquivalent: "PTM 11",
+      scaledScore: 108,
+      secureLevel: 5,
+      correctCount: 10,
+      totalQuestions: 12,
+      strandScores: { Number: 86, Measures: 82, "Shape & Space": 76, "Handling Data": 78 },
+      processScores: { Fluency: 86, Reasoning: 78 },
+      missedTopics: ["Shape & Space: Polygon translation coordinates"],
+    },
+    {
+      id: "asm-p7-3-base",
+      pupilId: "pup-p7-3",
+      type: "Baseline",
+      date: "2026-09-19",
+      ptmEquivalent: "PTM 11",
+      scaledScore: 106,
+      secureLevel: 5,
+      correctCount: 9,
+      totalQuestions: 12,
+      strandScores: { Number: 86, Measures: 80, "Shape & Space": 78, "Handling Data": 66 },
+      processScores: { Fluency: 88, Reasoning: 70 },
+      missedTopics: ["Handling Data: Percentage share from bar chart", "Reasoning: Inverse mean"],
+    },
+    {
+      id: "asm-p7-3-nov",
+      pupilId: "pup-p7-3",
+      type: "Monthly",
+      date: "2026-11-23",
+      ptmEquivalent: "PTM 11",
+      scaledScore: 116,
+      secureLevel: 5,
+      correctCount: 11,
+      totalQuestions: 12,
+      strandScores: { Number: 94, Measures: 90, "Shape & Space": 88, "Handling Data": 86 },
+      processScores: { Fluency: 94, Reasoning: 88 },
+      missedTopics: ["Handling Data: Combined ratio & percentage share"],
+    },
+    {
+      id: "asm-p7-4-base",
+      pupilId: "pup-p7-4",
+      type: "Baseline",
+      date: "2026-09-19",
+      ptmEquivalent: "PTM 11",
+      scaledScore: 99,
+      secureLevel: 5,
+      correctCount: 8,
+      totalQuestions: 12,
+      strandScores: { Number: 78, Measures: 74, "Shape & Space": 58, "Handling Data": 60 },
+      processScores: { Fluency: 80, Reasoning: 64 },
+      missedTopics: ["Shape & Space: CW vs ACW 135° turn", "Handling Data: Mean vs Range"],
+    },
+    {
+      id: "asm-p7-4-nov",
+      pupilId: "pup-p7-4",
+      type: "Monthly",
+      date: "2026-11-23",
+      ptmEquivalent: "PTM 11",
+      scaledScore: 108,
+      secureLevel: 5,
+      correctCount: 10,
+      totalQuestions: 12,
+      strandScores: { Number: 86, Measures: 82, "Shape & Space": 74, "Handling Data": 78 },
+      processScores: { Fluency: 86, Reasoning: 78 },
+      missedTopics: ["Shape & Space: 225° anticlockwise compass turn"],
+    },
+    {
+      id: "asm-p7-5-base",
+      pupilId: "pup-p7-5",
+      type: "Baseline",
+      date: "2026-09-19",
+      ptmEquivalent: "PTM 11",
+      scaledScore: 103,
+      secureLevel: 5,
+      correctCount: 9,
+      totalQuestions: 12,
+      strandScores: { Number: 80, Measures: 78, "Shape & Space": 66, "Handling Data": 74 },
+      processScores: { Fluency: 80, Reasoning: 70 },
+      missedTopics: ["Shape & Space: Diagonal symmetry reflection", "Reasoning: Ratio sharing 5 : 3"],
+    },
+    {
+      id: "asm-p7-5-nov",
+      pupilId: "pup-p7-5",
+      type: "Monthly",
+      date: "2026-11-23",
+      ptmEquivalent: "PTM 11",
+      scaledScore: 111,
+      secureLevel: 5,
+      correctCount: 10,
+      totalQuestions: 12,
+      strandScores: { Number: 88, Measures: 84, "Shape & Space": 80, "Handling Data": 84 },
+      processScores: { Fluency: 86, Reasoning: 84 },
+      missedTopics: ["Reasoning: Multi-step percentage + voucher discount"],
+    },
+  ];
+
+  // =========================================================================
+  // RECENT TEACHER LOGS FOR ALL 4 GROUPS
+  // =========================================================================
+  const sessionLogs: SessionLogEntry[] = [
+    // P4 Triangles logs
+    {
+      id: "log-p4-1",
+      groupId: "grp-p4-triangles",
+      date: "2026-11-17",
+      sessionDay: "Tue",
+      lessonTitle: "Building 3-Digit Numbers with Base-10",
+      createdAt: "2026-11-17T09:50:00.000Z",
+      pupilLogs: [
+        {
+          pupilId: "pup-p4-1",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Successfully built number with Base-10", "Showed working clearly"],
+          note: "Neat H|T|O layout; ready to bridge 100 on number lines.",
+        },
+        {
+          pupilId: "pup-p4-2",
+          attendance: "Present",
+          effort: 3,
+          understanding: 2,
+          chips: ["Successfully built number with Base-10", "Self-corrected after prompt"],
+          note: "Initially wrote 25 for 205; fixed immediately with arrow cards.",
+        },
+        {
+          pupilId: "pup-p4-3",
+          attendance: "Present",
+          effort: 3,
+          understanding: 2,
+          chips: ["Needed support grouping tens", "High focus throughout"],
+          note: "Colour-coded H|T|O mat made a noticeable difference today.",
+        },
+        {
+          pupilId: "pup-p4-4",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Confident explaining aloud", "Showed working clearly"],
+          note: "Explained clearly why 206 needs a zero in the tens place.",
+        },
+        {
+          pupilId: "pup-p4-5",
+          attendance: "Present",
+          effort: 2,
+          understanding: 2,
+          chips: ["Used counters accurately 1:1", "Reversed digits"],
+          note: "Checked digit 3 with strip; traded 10 tens for 100 accurately.",
+        },
+      ],
+    },
+    {
+      id: "log-p4-2",
+      groupId: "grp-p4-triangles",
+      date: "2026-11-21",
+      sessionDay: "Fri",
+      lessonTitle: "Quarter-Hour Analogue & Digital Clocks",
+      createdAt: "2026-11-21T09:50:00.000Z",
+      pupilLogs: [
+        {
+          pupilId: "pup-p4-1",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Showed working clearly", "High focus throughout"],
+          note: "Matched all quarter-past and quarter-to cards independently.",
+        },
+        {
+          pupilId: "pup-p4-2",
+          attendance: "Present",
+          effort: 3,
+          understanding: 2,
+          chips: ["Self-corrected after prompt"],
+          note: "Used the Past/To face accurately on 10:45.",
+        },
+        {
+          pupilId: "pup-p4-3",
+          attendance: "Present",
+          effort: 3,
+          understanding: 2,
+          chips: ["Needed scaffolding to set out", "High focus throughout"],
+          note: "Secure on half-past and quarter-past; still consolidating quarter-to.",
+        },
+        {
+          pupilId: "pup-p4-4",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Confident explaining aloud", "High focus throughout"],
+          note: "Calculated 30-minute durations crossing the hour cleanly.",
+        },
+        {
+          pupilId: "pup-p4-5",
+          attendance: "Absent",
+          effort: null,
+          understanding: null,
+          chips: [],
+          note: "",
+        },
+      ],
+    },
+
+    // P5 Pentagons logs
+    {
+      id: "log-p5-1",
+      groupId: "grp-p5-pentagons",
+      date: "2026-11-18",
+      sessionDay: "Tue",
+      lessonTitle: "Mental Partitioning & Metric Conversion Sprint",
+      createdAt: "2026-11-18T11:20:00.000Z",
+      pupilLogs: [
+        {
+          pupilId: "pup-p5-1",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Showed working clearly", "High focus throughout"],
+          note: "Calculated 50 ml step sizes cleanly once she paused to count gaps.",
+        },
+        {
+          pupilId: "pup-p5-2",
+          attendance: "Present",
+          effort: 3,
+          understanding: 2,
+          chips: ["Confident explaining aloud", "Self-corrected after prompt"],
+          note: "Caught his own 1.4 l = 1400 ml conversion using the strip.",
+        },
+        {
+          pupilId: "pup-p5-3",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["High focus throughout", "Showed working clearly"],
+          note: "2-step checklist stopped him rushing past the final subtraction.",
+        },
+        {
+          pupilId: "pup-p5-4",
+          attendance: "Present",
+          effort: 3,
+          understanding: 2,
+          chips: ["Showed working clearly", "Hesitant without reassurance"],
+          note: "Trusted mental complements to 1000 on 3 out of 4 items today!",
+        },
+        {
+          pupilId: "pup-p5-5",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Confident explaining aloud", "High focus throughout"],
+          note: "Solved the inverse fraction stretch and justified it clearly to the table.",
+        },
+      ],
+    },
+    {
+      id: "log-p5-2",
+      groupId: "grp-p5-pentagons",
+      date: "2026-11-22",
+      sessionDay: "Fri",
+      lessonTitle: "Broken Ruler & Perimeter Reasoning",
+      createdAt: "2026-11-22T11:20:00.000Z",
+      pupilLogs: [
+        {
+          pupilId: "pup-p5-1",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Showed working clearly", "High focus throughout"],
+          note: "Spot-on subtracting 4.0 cm offset and converting to mm.",
+        },
+        {
+          pupilId: "pup-p5-2",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Confident explaining aloud", "Showed working clearly"],
+          note: "Used count-on strategy from 3.5 cm to 16.0 cm rapidly.",
+        },
+        {
+          pupilId: "pup-p5-3",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Clear number formation", "High focus throughout"],
+          note: "Double-checked cm and mm units before holding up board.",
+        },
+        {
+          pupilId: "pup-p5-4",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Showed working clearly", "High focus throughout"],
+          note: "Huge confidence boost reading 0.5 cm steps independently.",
+        },
+        {
+          pupilId: "pup-p5-5",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Confident explaining aloud", "Showed working clearly"],
+          note: "Solved the reverse-perimeter challenge mentally in under a minute.",
+        },
+      ],
+    },
+
+    // P6 Hexagons logs
+    {
+      id: "log-p6-1",
+      groupId: "grp-p6-hexagons",
+      date: "2026-11-19",
+      sessionDay: "Wed",
+      lessonTitle: "FDP Equivalence on 100-Squares & Fraction Bars",
+      createdAt: "2026-11-19T12:05:00.000Z",
+      pupilLogs: [
+        {
+          pupilId: "pup-p6-1",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Showed working clearly", "High focus throughout"],
+          note: "Converted 3/5 = 60% = 0.6 cleanly on the 100-square.",
+        },
+        {
+          pupilId: "pup-p6-2",
+          attendance: "Present",
+          effort: 3,
+          understanding: 2,
+          chips: ["Self-corrected after prompt", "High focus throughout"],
+          note: "Visual shading finally clicked why 0.6 is greater than 0.45.",
+        },
+        {
+          pupilId: "pup-p6-3",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Confident explaining aloud", "Showed working clearly"],
+          note: "Calculated 20% and 25% of £120 using linked fraction division.",
+        },
+        {
+          pupilId: "pup-p6-4",
+          attendance: "Present",
+          effort: 3,
+          understanding: 2,
+          chips: ["Needed scaffolding to set out", "High focus throughout"],
+          note: "Matched halves, quarters, and tenths accurately with FDP strip.",
+        },
+        {
+          pupilId: "pup-p6-5",
+          attendance: "Present",
+          effort: 3,
+          understanding: 2,
+          chips: ["Showed working clearly"],
+          note: "Explained 1/5 = 20% aloud to Tiernan with fraction bars.",
+        },
+      ],
+    },
+
+    // P7 Octagons logs
+    {
+      id: "log-p7-1",
+      groupId: "grp-p7-octagons",
+      date: "2026-11-20",
+      sessionDay: "Fri",
+      lessonTitle: "Post-Primary Transition: Coordinates, Compass & Inverse Mean",
+      createdAt: "2026-11-20T14:20:00.000Z",
+      pupilLogs: [
+        {
+          pupilId: "pup-p7-1",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Confident explaining aloud", "Showed working clearly", "High focus throughout"],
+          note: "Deduced missing parallelogram vertex and midpoint (4,3) effortlessly.",
+        },
+        {
+          pupilId: "pup-p7-2",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Showed working clearly", "Self-corrected after prompt"],
+          note: "Zero (x, y) reversals today; sharp on 20-step bar chart interpolation.",
+        },
+        {
+          pupilId: "pup-p7-3",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Confident explaining aloud", "High focus throughout"],
+          note: "Computed 135/400 = 33.75% mentally and verified the inverse mean.",
+        },
+        {
+          pupilId: "pup-p7-4",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Showed working clearly", "High focus throughout"],
+          note: "Sketching the CW arrow loop eliminated compass turn slips completely.",
+        },
+        {
+          pupilId: "pup-p7-5",
+          attendance: "Present",
+          effort: 3,
+          understanding: 3,
+          chips: ["Showed working clearly", "Confident explaining aloud"],
+          note: "Used bar models cleanly for 5 : 3 ratio sharing and 5-class inverse mean.",
+        },
+      ],
+    },
+  ];
 
   return {
     version: 1,
@@ -771,1016 +2588,9 @@ export function createDemoHubState(): HubState {
     termLabel: "Autumn Term 2026",
     teacherName: "Mrs. McAllister (Numeracy Support)",
     principalSummary:
-      "Small-group numeracy support across P3, P4, and P5 at St Kieran's Primary School has focused on concrete-to-abstract transitions using Ten-Frames, Base-10 Dienes blocks, and 100-squares. Across all 12 pupils, formal GL Assessment PTM baselines (mean SAS 86.2) guided targeted weekly intervention sequences, and mean 12-question adaptive check-in accuracy rose from 54% at September Baseline to 72% in November. Priority focus for Spring Term remains bridging through 10 in P3 and multi-step metric measures reasoning in P5.",
-    groups: [
-      {
-        id: "grp-p3",
-        name: "P3 Number Builders",
-        schedule: "5x",
-        timeSlot: "09:15 – 09:40",
-        currentFocus: "Bridging through 10 & UK Coins up to £1",
-        pupils: [
-          {
-            id: "pup-p3-1",
-            name: "Caoimhe M.",
-            yearGroup: "P3",
-            profileNote:
-              "Confident counting on with ten-frames. Practise quick recall of pairs that make 10 at home using 1p and 2p coins.",
-            glPtmBaseline: {
-              assessmentWindow: "Autumn 2026",
-              sas: 88,
-              stanine: 4,
-              weakStrands: ["Number — Mental Calculation", "Number — Money (£/p)"],
-              notes: "Accurate counting 1:1; slowed on timed mental bonds across 10 and coin totals past 50p.",
-              recordedDate: "2026-09-10",
-            },
-            currentSnapshot: {
-              narrative:
-                "Caoimhe M. started Autumn 2026 with a GL Assessment PTM 7 SAS of 88 (Stanine 4), showing solid 1:1 counting but slower mental recall across 10. Her 12-question adaptive check-ins rose steadily from 50% (6/12) in September to 75% (9/12) in November, with Number reaching 80%. Classroom logs confirm high focus and clear whiteboard working, signalling she is ready to transition from ten-frames to open mental partitions.",
-              currentStrength: "Ready to move from 10-frame to abstract; 80% mastery in Number.",
-              keyStickingPoint: "Mental speed on mixed coin totals past 50p and Handling Data (67%).",
-              nextSessionFocus: "Bridge through 10 using cherry partition jottings and UK 10p/2p coin extensions.",
-              updatedAt: "2026-11-24T15:10:00.000Z",
-              generatedByAI: false,
-            },
-          },
-          {
-            id: "pup-p3-2",
-            name: "Callum R.",
-            yearGroup: "P3",
-            profileNote:
-              "Making steady progress with 1:1 counting. Needs gentle reminders to check digit direction for 3 and 5 on mini whiteboards.",
-            glPtmBaseline: {
-              assessmentWindow: "Autumn 2026",
-              sas: 80,
-              stanine: 2,
-              weakStrands: ["Number — Addition & Subtraction", "Processes — Mathematical Reasoning"],
-              notes: "Relies on counting all from 1; occasional reversals of digits 3 and 5 under pressure.",
-              recordedDate: "2026-09-10",
-            },
-            currentSnapshot: {
-              narrative:
-                "Callum R. recorded an Autumn 2026 GL Assessment PTM 7 SAS of 80 (Stanine 2), flagging priority gaps in addition/subtraction strategies and reasoning. His 12-question check-in accuracy improved from 42% (5/12) to 58% (7/12), though Number (55%) and Handling Data (48%) remain developing. Teacher logs show he counts accurately 1:1 with support but still reverts to counting all when bridging 10 and occasionally reverses 3 and 5.",
-              currentStrength: "Used counters accurately 1:1 and self-corrects happily after prompting.",
-              keyStickingPoint: "Struggled to bridge through 10 (counts all from 1) and reversed digits 3 & 5.",
-              nextSessionFocus: "Keep double ten-frame mats and a digit strip on his desk for 8 + 4 and 9 + 3.",
-              updatedAt: "2026-11-24T15:10:00.000Z",
-              generatedByAI: false,
-            },
-          },
-          {
-            id: "pup-p3-3",
-            name: "Niamh K.",
-            yearGroup: "P3",
-            profileNote:
-              "Very articulate explaining strategies aloud. Ready to extend coin totals past 50p up to £1.",
-            glPtmBaseline: {
-              assessmentWindow: "Autumn 2026",
-              sas: 92,
-              stanine: 4,
-              weakStrands: ["Number — Money (£/p)", "Measures — Metric Units (cm/m/g/kg/ml/l)"],
-              notes: "Strong verbal reasoning; missed multi-coin total items on formal PTM.",
-              recordedDate: "2026-09-10",
-            },
-            currentSnapshot: {
-              narrative:
-                "Niamh K. began with a GL Assessment PTM 7 SAS of 92 (Stanine 4) and has progressed rapidly to 83% accuracy (10/12) on November's check-in, securing 75%+ across all four CCEA strands. She consistently scores 3/3 for Effort and Understanding in teacher logs and explains commutative strategies clearly aloud. She benefits most from extension challenges involving change from £1 and bridging past 20.",
-              currentStrength: "Confident explaining aloud; all four CCEA strands now Secure (75%+).",
-              keyStickingPoint: "Sustaining precision when combining mixed coins up to £1.",
-              nextSessionFocus: "Extend with bridging past 20 (18 + 5) and finding change from 50p and £1.",
-              updatedAt: "2026-11-24T15:10:00.000Z",
-              generatedByAI: false,
-            },
-          },
-          {
-            id: "pup-p3-4",
-            name: "Ethan B.",
-            yearGroup: "P3",
-            profileNote:
-              "Benefiting greatly from double ten-frames when adding across 10 (e.g., 8 + 5). Keep concrete counters nearby.",
-            glPtmBaseline: {
-              assessmentWindow: "Autumn 2026",
-              sas: 82,
-              stanine: 3,
-              weakStrands: ["Number — Addition & Subtraction", "Number — Place Value"],
-              notes: "Needs concrete visual cues to partition across 10; hesitant without teacher reassurance.",
-              recordedDate: "2026-09-10",
-            },
-            currentSnapshot: {
-              narrative:
-                "Ethan B. scored SAS 82 (Stanine 3) on the Autumn 2026 GL Assessment PTM 7, with Number addition/subtraction and place value identified as priorities. His adaptive check-in accuracy rose from 42% (5/12) to 58% (7/12), though Number remains a Priority Gap at 48%. Recent teacher logs highlight that he settles well with counters but needs a clear visual step-by-step cue to fill the first ten-frame before counting extras.",
-              currentStrength: "Uses counters accurately 1:1 once settled into the routine.",
-              keyStickingPoint: "Struggled to bridge through 10 (48% Number) and hesitant without reassurance.",
-              nextSessionFocus: "Provide a 'Fill 10 -> Count extras' cue card alongside double ten-frames for 8 + 5.",
-              updatedAt: "2026-11-24T15:10:00.000Z",
-              generatedByAI: false,
-            },
-          },
-        ],
-        nextLesson: p3Mon,
-        weeklyLessons: {
-          Mon: p3Mon,
-          Tue: p3Tue,
-          Wed: p3Wed,
-          Thu: p3Thu,
-          Fri: p3Fri,
-        },
-      },
-      {
-        id: "grp-p4",
-        name: "P4 Place Value Explorers",
-        schedule: "4x",
-        timeSlot: "10:45 – 11:15",
-        currentFocus: "3-Digit Place Value, Exchanging Tens & Quarter-Hour Time",
-        pupils: [
-          {
-            id: "pup-p4-1",
-            name: "Aoife D.",
-            yearGroup: "P4",
-            profileNote:
-              "Accurately builds 3-digit numbers with Base-10 blocks. Next step is applying exchange in written subtraction.",
-            glPtmBaseline: {
-              assessmentWindow: "Autumn 2026",
-              sas: 89,
-              stanine: 4,
-              weakStrands: ["Number — Addition & Subtraction", "Measures — Time & Clocks"],
-              notes: "Secure concrete place value; needs fluency transferring Base-10 exchange into column subtraction.",
-              recordedDate: "2026-09-11",
-            },
-            currentSnapshot: {
-              narrative:
-                "Aoife D. achieved SAS 89 (Stanine 4) on her Autumn 2026 GL Assessment PTM 8, with written exchange and quarter-hour clocks flagged for consolidation. Across three adaptive check-ins her accuracy climbed from 58% to 75% (9/12), lifting Number to 82%. Classroom logs consistently note neat H|T|O layout and 3/3 Understanding when linking Base-10 swaps to written subtraction.",
-              currentStrength: "Successfully builds numbers with Base-10 and shows clean H|T|O working.",
-              keyStickingPoint: "Measures (68%), particularly quarter-to analogue times and durations.",
-              nextSessionFocus: "Link 3-digit Base-10 exchanges directly to written column jottings and quarter-to clocks.",
-              updatedAt: "2026-11-23T14:30:00.000Z",
-              generatedByAI: false,
-            },
-          },
-          {
-            id: "pup-p4-2",
-            name: "Ollie T.",
-            yearGroup: "P4",
-            profileNote:
-              "Strong shape and data intuition. Still consolidating exchanging 1 ten for 10 ones during subtraction.",
-            glPtmBaseline: {
-              assessmentWindow: "Autumn 2026",
-              sas: 83,
-              stanine: 3,
-              weakStrands: ["Number — Place Value", "Number — Addition & Subtraction"],
-              notes: "Strong Shape & Space (82%); tends to subtract smaller digit from larger regardless of position.",
-              recordedDate: "2026-09-11",
-            },
-            currentSnapshot: {
-              narrative:
-                "Ollie T. posted an Autumn 2026 GL Assessment PTM 8 SAS of 83 (Stanine 3), contrasting strong Shape & Space intuition with gaps in place value and subtraction exchange. His 12-question check-in rose from 50% (6/12) to 67% (8/12), though Number remains Developing at 58%. Teacher logs caught him flipping ones digits (e.g. taking 2 from 8) and pausing on zero placeholders like 205, though he self-corrects reliably with Base-10.",
-              currentStrength: "Strong Shape & Space (82%) and Handling Data (78%); self-corrects with prompt.",
-              keyStickingPoint: "Needed support grouping tens; flips digits in subtraction and pauses on 0 placeholder.",
-              nextSessionFocus: "Prompt 'Do I have enough ones?' aloud and use a physical '0' placeholder card on H|T|O mats.",
-              updatedAt: "2026-11-23T14:30:00.000Z",
-              generatedByAI: false,
-            },
-          },
-          {
-            id: "pup-p4-3",
-            name: "Saoirse W.",
-            yearGroup: "P4",
-            profileNote:
-              "Consistently high focus and clear working. Ready to tackle quarter-to and 5-minute analogue clock intervals.",
-            glPtmBaseline: {
-              assessmentWindow: "Autumn 2026",
-              sas: 94,
-              stanine: 5,
-              weakStrands: ["Measures — Time & Clocks", "Processes — Mathematical Reasoning"],
-              notes: "High arithmetic accuracy; target is multi-step time intervals and explaining reasoning.",
-              recordedDate: "2026-09-11",
-            },
-            currentSnapshot: {
-              narrative:
-                "Saoirse W. entered Autumn 2026 at GL Assessment PTM 8 SAS 94 (Stanine 5) and now leads the group at 83% accuracy (10/12) with every CCEA strand Secure (76–88%). Teacher logs record 3/3 Effort and Understanding across sessions and highlight her clear explanation of zero placeholders. She is ready for 3-digit exchanges and multi-jump 5-minute clock duration challenges.",
-              currentStrength: "Confident explaining aloud; Secure across all 4 CCEA strands (Number 88%).",
-              keyStickingPoint: "Stretching into multi-step time durations crossing the hour.",
-              nextSessionFocus: "Challenge with 'exchange vs no-exchange' prediction and 5-minute clock intervals.",
-              updatedAt: "2026-11-23T14:30:00.000Z",
-              generatedByAI: false,
-            },
-          },
-          {
-            id: "pup-p4-4",
-            name: "Rory G.",
-            yearGroup: "P4",
-            profileNote:
-              "Missed two sessions in October but catching up rapidly. Responds well to partner explanation.",
-            glPtmBaseline: {
-              assessmentWindow: "Autumn 2026",
-              sas: 81,
-              stanine: 2,
-              weakStrands: ["Measures — Time & Clocks", "Number — Place Value"],
-              notes: "Requires scaffolded column templates and concrete clocks; responds warmly to partner work.",
-              recordedDate: "2026-09-11",
-            },
-            currentSnapshot: {
-              narrative:
-                "Rory G. recorded an Autumn 2026 GL Assessment PTM 8 SAS of 81 (Stanine 2), with Measures (time) and place value identified as core gaps. Despite an absence earlier in term, his adaptive check-in accuracy improved from 42% (5/12) to 58% (7/12), though Measures remains a Priority Gap at 48%. Recent logs note stronger focus when given a laminated column grid and structured partner checks.",
-              currentStrength: "Improving focus and engages well with partner modelling and column grids.",
-              keyStickingPoint: "Measures Priority Gap (48%) and needed scaffolding to set out Base-10 exchanges.",
-              nextSessionFocus: "Provide colour-coded T|O mats, arrow cards, and geared student clocks for quarter-hours.",
-              updatedAt: "2026-11-23T14:30:00.000Z",
-              generatedByAI: false,
-            },
-          },
-        ],
-        nextLesson: p4Mon,
-        weeklyLessons: {
-          Mon: p4Mon,
-          Tue: p4Tue,
-          Thu: p4Thu,
-          Fri: p4Fri,
-        },
-      },
-      {
-        id: "grp-p5",
-        name: "P5 Measure & Reasoning Thinkers",
-        schedule: "3x",
-        timeSlot: "13:30 – 14:00",
-        currentFocus: "Metric Measures (g/kg, ml/l), Mental ×/÷ & Interpreting Bar Charts",
-        pupils: [
-          {
-            id: "pup-p5-1",
-            name: "Grace H.",
-            yearGroup: "P5",
-            profileNote:
-              "Excellent recall of 2, 5, and 10 times tables. Focus on reading unmarked divisions on metric measuring jugs.",
-            glPtmBaseline: {
-              assessmentWindow: "Autumn 2026",
-              sas: 88,
-              stanine: 4,
-              weakStrands: ["Measures — Metric Units (cm/m/g/kg/ml/l)", "Processes — Mathematical Reasoning"],
-              notes: "Strong tables fluency; loses marks on unmarked measuring jug intervals and ml/l conversions.",
-              recordedDate: "2026-09-12",
-            },
-            currentSnapshot: {
-              narrative:
-                "Grace H. entered with an Autumn 2026 GL Assessment PTM 9 SAS of 88 (Stanine 4), pairing strong Number fluency with gaps in metric scales and reasoning. Her November adaptive check-in climbed to 75% (9/12), pushing Measures from 46% up to 68%. Teacher logs confirm clear working and 3/3 Understanding on bar chart differences, with unmarked 50 ml/100 ml scale reading remaining her prime target.",
-              currentStrength: "Shows working clearly; Number (84%) and Handling Data (78%) both Secure.",
-              keyStickingPoint: "Reading unmarked divisions on metric jugs and remembering 1000 ml = 1 l.",
-              nextSessionFocus: "Practise counting unmarked scale intervals (50 ml/100 ml) before part-whole word problems.",
-              updatedAt: "2026-11-22T15:00:00.000Z",
-              generatedByAI: false,
-            },
-          },
-          {
-            id: "pup-p5-2",
-            name: "Jude P.",
-            yearGroup: "P5",
-            profileNote:
-              "Confident contributor in reasoning talks. Needs practice converting between metres and centimetres accurately.",
-            glPtmBaseline: {
-              assessmentWindow: "Autumn 2026",
-              sas: 86,
-              stanine: 3,
-              weakStrands: ["Measures — Metric Units (cm/m/g/kg/ml/l)", "Number — Place Value"],
-              notes: "Articulate oral reasoner; occasionally misplaces decimal when converting m to cm.",
-              recordedDate: "2026-09-12",
-            },
-            currentSnapshot: {
-              narrative:
-                "Jude P. achieved SAS 86 (Stanine 3) on the Autumn 2026 GL Assessment PTM 9, with metric unit conversions as his main hurdle. His 12-question adaptive accuracy increased from 58% (7/12) to 75% (9/12), lifting Reasoning to 74%, while Measures sits at 62%. Teacher logs praise his confident verbal explanations and clean scale reading in 5s, while noting he benefits from a structured layout for cm/m conversions.",
-              currentStrength: "Confident explaining aloud; Reasoning jumped from 60% to 74%.",
-              keyStickingPoint: "Measures (62%) — converting cleanly between metres and centimetres.",
-              nextSessionFocus: "Keep a cm/m conversion strip nearby during two-step length and £/p problems.",
-              updatedAt: "2026-11-22T15:00:00.000Z",
-              generatedByAI: false,
-            },
-          },
-          {
-            id: "pup-p5-3",
-            name: "Fionn C.",
-            yearGroup: "P5",
-            profileNote:
-              "Strong arithmetic fluency; working on slowing down to read two-step Measures word problems carefully.",
-            glPtmBaseline: {
-              assessmentWindow: "Autumn 2026",
-              sas: 90,
-              stanine: 4,
-              weakStrands: ["Processes — Mathematical Reasoning", "Measures — Metric Units (cm/m/g/kg/ml/l)"],
-              notes: "Fast mental arithmetic (Fluency 86%); rushes two-step word problems and mixes units.",
-              recordedDate: "2026-09-12",
-            },
-            currentSnapshot: {
-              narrative:
-                "Fionn C. scored SAS 90 (Stanine 4) on the Autumn 2026 GL Assessment PTM 9, showing high calculation speed but lower multi-step reasoning scores. His check-ins progressed to 75% (9/12) with Number at 86% and Reasoning improving from 48% to 66%. Teacher logs note rapid conversion recall and recent success double-checking units before holding up his whiteboard.",
-              currentStrength: "High focus and rapid arithmetic fluency (86% Number & Fluency).",
-              keyStickingPoint: "Rushing two-step Measures/Reasoning word problems (66%) and mixing ml/l.",
-              nextSessionFocus: "Use a 2-step checklist and underline units before solving two-step fair and change puzzles.",
-              updatedAt: "2026-11-22T15:00:00.000Z",
-              generatedByAI: false,
-            },
-          },
-          {
-            id: "pup-p5-4",
-            name: "Erin L.",
-            yearGroup: "P5",
-            profileNote:
-              "Steady improvement in Handling Data bar chart differences. Continue modelling part-whole diagrams for word problems.",
-            glPtmBaseline: {
-              assessmentWindow: "Autumn 2026",
-              sas: 84,
-              stanine: 3,
-              weakStrands: ["Handling Data", "Processes — Mathematical Reasoning"],
-              notes: "Methodical worker; benefits from visual part-whole diagrams and ruler guides on charts.",
-              recordedDate: "2026-09-12",
-            },
-            currentSnapshot: {
-              narrative:
-                "Erin L. began Autumn 2026 with a GL Assessment PTM 9 SAS of 84 (Stanine 3), highlighting Handling Data and word-problem reasoning as target areas. Her adaptive check-in accuracy improved from 50% (6/12) to 67% (8/12), with Handling Data leaping +24% from 46% to 70%. Teacher logs celebrate a major confidence boost and methodical reading of 50 ml and bar-chart intervals.",
-              currentStrength: "Methodical working and +24% jump in Handling Data (now 70%).",
-              keyStickingPoint: "Setting up multi-step Measures/Reasoning problems independently (68%).",
-              nextSessionFocus: "Invite Erin L. to lead the first part-whole cherry diagram and keep 1000-complement cues ready.",
-              updatedAt: "2026-11-22T15:00:00.000Z",
-              generatedByAI: false,
-            },
-          },
-        ],
-        nextLesson: p5Mon,
-        weeklyLessons: {
-          Mon: p5Mon,
-          Wed: p5Wed,
-          Fri: p5Fri,
-        },
-      },
-    ],
-    assessments: [
-      // P3 Pupils — Baseline (Sept) + Oct + Nov
-      {
-        id: "asm-p3-1-base",
-        pupilId: "pup-p3-1",
-        type: "Baseline",
-        date: "2026-09-14",
-        ptmEquivalent: "PTM 7",
-        scaledScore: 86,
-        secureLevel: 2,
-        correctCount: 6,
-        totalQuestions: 12,
-        strandScores: { Number: 50, Measures: 55, "Shape & Space": 67, "Handling Data": 50 },
-        processScores: { Fluency: 58, Reasoning: 42 },
-        missedTopics: ["Number: Bridging 8 + 7", "Measures: Counting 10p & 2p coins past 50p", "Handling Data: Pictogram difference"],
-      },
-      {
-        id: "asm-p3-1-oct",
-        pupilId: "pup-p3-1",
-        type: "Monthly",
-        date: "2026-10-16",
-        ptmEquivalent: "PTM 7",
-        scaledScore: 92,
-        secureLevel: 2,
-        correctCount: 8,
-        totalQuestions: 12,
-        strandScores: { Number: 67, Measures: 67, "Shape & Space": 75, "Handling Data": 60 },
-        processScores: { Fluency: 70, Reasoning: 58 },
-        missedTopics: ["Measures: Change from 50p", "Handling Data: Bar chart comparison"],
-      },
-      {
-        id: "asm-p3-1-nov",
-        pupilId: "pup-p3-1",
-        type: "Monthly",
-        date: "2026-11-18",
-        ptmEquivalent: "PTM 7",
-        scaledScore: 98,
-        secureLevel: 2,
-        correctCount: 9,
-        totalQuestions: 12,
-        strandScores: { Number: 80, Measures: 70, "Shape & Space": 85, "Handling Data": 67 },
-        processScores: { Fluency: 82, Reasoning: 68 },
-        missedTopics: ["Measures: Coin total up to 80p", "Handling Data: Two-step pictogram total"],
-      },
-      {
-        id: "asm-p3-2-base",
-        pupilId: "pup-p3-2",
-        type: "Baseline",
-        date: "2026-09-14",
-        ptmEquivalent: "PTM 7",
-        scaledScore: 81,
-        secureLevel: 1,
-        correctCount: 5,
-        totalQuestions: 12,
-        strandScores: { Number: 38, Measures: 45, "Shape & Space": 55, "Handling Data": 45 },
-        processScores: { Fluency: 48, Reasoning: 35 },
-        missedTopics: ["Number: Bridging 9 + 4", "Number: Subtraction within 20", "Measures: 10p & 2p coins"],
-      },
-      {
-        id: "asm-p3-2-nov",
-        pupilId: "pup-p3-2",
-        type: "Monthly",
-        date: "2026-11-18",
-        ptmEquivalent: "PTM 7",
-        scaledScore: 88,
-        secureLevel: 2,
-        correctCount: 7,
-        totalQuestions: 12,
-        strandScores: { Number: 55, Measures: 58, "Shape & Space": 67, "Handling Data": 48 },
-        processScores: { Fluency: 64, Reasoning: 46 },
-        missedTopics: ["Number: Bridging 8 + 5 across 10", "Handling Data: How many more on block graph"],
-      },
-      {
-        id: "asm-p3-3-base",
-        pupilId: "pup-p3-3",
-        type: "Baseline",
-        date: "2026-09-15",
-        ptmEquivalent: "PTM 7",
-        scaledScore: 90,
-        secureLevel: 2,
-        correctCount: 7,
-        totalQuestions: 12,
-        strandScores: { Number: 62, Measures: 58, "Shape & Space": 70, "Handling Data": 67 },
-        processScores: { Fluency: 67, Reasoning: 58 },
-        missedTopics: ["Measures: Mixed UK coins to £1"],
-      },
-      {
-        id: "asm-p3-3-nov",
-        pupilId: "pup-p3-3",
-        type: "Monthly",
-        date: "2026-11-19",
-        ptmEquivalent: "PTM 7",
-        scaledScore: 101,
-        secureLevel: 3,
-        correctCount: 10,
-        totalQuestions: 12,
-        strandScores: { Number: 85, Measures: 78, "Shape & Space": 82, "Handling Data": 75 },
-        processScores: { Fluency: 86, Reasoning: 78 },
-        missedTopics: ["Measures: Change from £1 word problem"],
-      },
-      {
-        id: "asm-p3-4-base",
-        pupilId: "pup-p3-4",
-        type: "Baseline",
-        date: "2026-09-15",
-        ptmEquivalent: "PTM 7",
-        scaledScore: 83,
-        secureLevel: 1,
-        correctCount: 5,
-        totalQuestions: 12,
-        strandScores: { Number: 42, Measures: 50, "Shape & Space": 60, "Handling Data": 50 },
-        processScores: { Fluency: 52, Reasoning: 40 },
-        missedTopics: ["Number: Number bonds to 10", "Number: Bridging 8 + 6"],
-      },
-      {
-        id: "asm-p3-4-nov",
-        pupilId: "pup-p3-4",
-        type: "Monthly",
-        date: "2026-11-19",
-        ptmEquivalent: "PTM 7",
-        scaledScore: 89,
-        secureLevel: 2,
-        correctCount: 7,
-        totalQuestions: 12,
-        strandScores: { Number: 48, Measures: 62, "Shape & Space": 70, "Handling Data": 60 },
-        processScores: { Fluency: 62, Reasoning: 50 },
-        missedTopics: ["Number: Bridging 8 + 5", "Number: Subtracting back across 10 (13 − 5)"],
-      },
-
-      // P4 Pupils
-      {
-        id: "asm-p4-1-base",
-        pupilId: "pup-p4-1",
-        type: "Baseline",
-        date: "2026-09-16",
-        ptmEquivalent: "PTM 8",
-        scaledScore: 88,
-        secureLevel: 3,
-        correctCount: 7,
-        totalQuestions: 12,
-        strandScores: { Number: 58, Measures: 52, "Shape & Space": 68, "Handling Data": 65 },
-        processScores: { Fluency: 65, Reasoning: 52 },
-        missedTopics: ["Number: 2-digit subtraction with exchange", "Measures: Quarter-to clock"],
-      },
-      {
-        id: "asm-p4-1-oct",
-        pupilId: "pup-p4-1",
-        type: "Monthly",
-        date: "2026-10-18",
-        ptmEquivalent: "PTM 8",
-        scaledScore: 94,
-        secureLevel: 3,
-        correctCount: 8,
-        totalQuestions: 12,
-        strandScores: { Number: 72, Measures: 60, "Shape & Space": 75, "Handling Data": 70 },
-        processScores: { Fluency: 75, Reasoning: 62 },
-        missedTopics: ["Measures: Quarter-to digital conversion"],
-      },
-      {
-        id: "asm-p4-1-nov",
-        pupilId: "pup-p4-1",
-        type: "Monthly",
-        date: "2026-11-20",
-        ptmEquivalent: "PTM 8",
-        scaledScore: 99,
-        secureLevel: 3,
-        correctCount: 9,
-        totalQuestions: 12,
-        strandScores: { Number: 82, Measures: 68, "Shape & Space": 80, "Handling Data": 78 },
-        processScores: { Fluency: 83, Reasoning: 70 },
-        missedTopics: ["Measures: 25-minute time duration"],
-      },
-      {
-        id: "asm-p4-2-base",
-        pupilId: "pup-p4-2",
-        type: "Baseline",
-        date: "2026-09-16",
-        ptmEquivalent: "PTM 8",
-        scaledScore: 84,
-        secureLevel: 2,
-        correctCount: 6,
-        totalQuestions: 12,
-        strandScores: { Number: 44, Measures: 50, "Shape & Space": 75, "Handling Data": 72 },
-        processScores: { Fluency: 50, Reasoning: 56 },
-        missedTopics: ["Number: Exchanging 1 ten for 10 ones", "Number: Zero placeholder in 205"],
-      },
-      {
-        id: "asm-p4-2-nov",
-        pupilId: "pup-p4-2",
-        type: "Monthly",
-        date: "2026-11-20",
-        ptmEquivalent: "PTM 8",
-        scaledScore: 91,
-        secureLevel: 3,
-        correctCount: 8,
-        totalQuestions: 12,
-        strandScores: { Number: 58, Measures: 62, "Shape & Space": 82, "Handling Data": 78 },
-        processScores: { Fluency: 66, Reasoning: 68 },
-        missedTopics: ["Number: Column subtraction 52 − 17", "Measures: Quarter-past vs quarter-to"],
-      },
-      {
-        id: "asm-p4-3-base",
-        pupilId: "pup-p4-3",
-        type: "Baseline",
-        date: "2026-09-17",
-        ptmEquivalent: "PTM 8",
-        scaledScore: 91,
-        secureLevel: 3,
-        correctCount: 8,
-        totalQuestions: 12,
-        strandScores: { Number: 70, Measures: 60, "Shape & Space": 72, "Handling Data": 68 },
-        processScores: { Fluency: 72, Reasoning: 62 },
-        missedTopics: ["Measures: 5-minute clock intervals"],
-      },
-      {
-        id: "asm-p4-3-nov",
-        pupilId: "pup-p4-3",
-        type: "Monthly",
-        date: "2026-11-20",
-        ptmEquivalent: "PTM 8",
-        scaledScore: 102,
-        secureLevel: 4,
-        correctCount: 10,
-        totalQuestions: 12,
-        strandScores: { Number: 88, Measures: 76, "Shape & Space": 85, "Handling Data": 80 },
-        processScores: { Fluency: 88, Reasoning: 78 },
-        missedTopics: ["Measures: Crossing-hour time duration"],
-      },
-      {
-        id: "asm-p4-4-base",
-        pupilId: "pup-p4-4",
-        type: "Baseline",
-        date: "2026-09-17",
-        ptmEquivalent: "PTM 8",
-        scaledScore: 82,
-        secureLevel: 2,
-        correctCount: 5,
-        totalQuestions: 12,
-        strandScores: { Number: 45, Measures: 42, "Shape & Space": 58, "Handling Data": 55 },
-        processScores: { Fluency: 48, Reasoning: 45 },
-        missedTopics: ["Measures: Analogue quarter-hours", "Number: Place value tens/ones exchange"],
-      },
-      {
-        id: "asm-p4-4-nov",
-        pupilId: "pup-p4-4",
-        type: "Monthly",
-        date: "2026-11-21",
-        ptmEquivalent: "PTM 8",
-        scaledScore: 89,
-        secureLevel: 3,
-        correctCount: 7,
-        totalQuestions: 12,
-        strandScores: { Number: 62, Measures: 48, "Shape & Space": 68, "Handling Data": 64 },
-        processScores: { Fluency: 64, Reasoning: 54 },
-        missedTopics: ["Measures: Quarter-to clock reading", "Number: Subtracting with exchange"],
-      },
-
-      // P5 Pupils
-      {
-        id: "asm-p5-1-base",
-        pupilId: "pup-p5-1",
-        type: "Baseline",
-        date: "2026-09-18",
-        ptmEquivalent: "PTM 9",
-        scaledScore: 89,
-        secureLevel: 4,
-        correctCount: 7,
-        totalQuestions: 12,
-        strandScores: { Number: 72, Measures: 46, "Shape & Space": 66, "Handling Data": 64 },
-        processScores: { Fluency: 74, Reasoning: 50 },
-        missedTopics: ["Measures: Reading unmarked ml jug scales", "Measures: ml to l conversion"],
-      },
-      {
-        id: "asm-p5-1-nov",
-        pupilId: "pup-p5-1",
-        type: "Monthly",
-        date: "2026-11-22",
-        ptmEquivalent: "PTM 9",
-        scaledScore: 98,
-        secureLevel: 4,
-        correctCount: 9,
-        totalQuestions: 12,
-        strandScores: { Number: 84, Measures: 68, "Shape & Space": 76, "Handling Data": 78 },
-        processScores: { Fluency: 85, Reasoning: 70 },
-        missedTopics: ["Measures: 50 ml unmarked scale divisions"],
-      },
-      {
-        id: "asm-p5-2-base",
-        pupilId: "pup-p5-2",
-        type: "Baseline",
-        date: "2026-09-18",
-        ptmEquivalent: "PTM 9",
-        scaledScore: 87,
-        secureLevel: 3,
-        correctCount: 7,
-        totalQuestions: 12,
-        strandScores: { Number: 64, Measures: 48, "Shape & Space": 68, "Handling Data": 65 },
-        processScores: { Fluency: 62, Reasoning: 60 },
-        missedTopics: ["Measures: Converting m to cm (1.5 m)", "Measures: g/kg difference"],
-      },
-      {
-        id: "asm-p5-2-nov",
-        pupilId: "pup-p5-2",
-        type: "Monthly",
-        date: "2026-11-22",
-        ptmEquivalent: "PTM 9",
-        scaledScore: 95,
-        secureLevel: 4,
-        correctCount: 9,
-        totalQuestions: 12,
-        strandScores: { Number: 78, Measures: 62, "Shape & Space": 78, "Handling Data": 76 },
-        processScores: { Fluency: 76, Reasoning: 74 },
-        missedTopics: ["Measures: Converting 1.45 m to cm"],
-      },
-      {
-        id: "asm-p5-3-base",
-        pupilId: "pup-p5-3",
-        type: "Baseline",
-        date: "2026-09-18",
-        ptmEquivalent: "PTM 9",
-        scaledScore: 90,
-        secureLevel: 4,
-        correctCount: 8,
-        totalQuestions: 12,
-        strandScores: { Number: 76, Measures: 50, "Shape & Space": 62, "Handling Data": 60 },
-        processScores: { Fluency: 78, Reasoning: 48 },
-        missedTopics: ["Measures: Two-step capacity word problem", "Reasoning: Change from £5"],
-      },
-      {
-        id: "asm-p5-3-nov",
-        pupilId: "pup-p5-3",
-        type: "Monthly",
-        date: "2026-11-22",
-        ptmEquivalent: "PTM 9",
-        scaledScore: 97,
-        secureLevel: 4,
-        correctCount: 9,
-        totalQuestions: 12,
-        strandScores: { Number: 86, Measures: 66, "Shape & Space": 74, "Handling Data": 72 },
-        processScores: { Fluency: 86, Reasoning: 66 },
-        missedTopics: ["Measures: Two-step ml/l subtraction word problem"],
-      },
-      {
-        id: "asm-p5-4-base",
-        pupilId: "pup-p5-4",
-        type: "Baseline",
-        date: "2026-09-18",
-        ptmEquivalent: "PTM 9",
-        scaledScore: 85,
-        secureLevel: 3,
-        correctCount: 6,
-        totalQuestions: 12,
-        strandScores: { Number: 60, Measures: 54, "Shape & Space": 62, "Handling Data": 46 },
-        processScores: { Fluency: 60, Reasoning: 48 },
-        missedTopics: ["Handling Data: Scaled bar chart difference", "Reasoning: Part-whole measure puzzle"],
-      },
-      {
-        id: "asm-p5-4-nov",
-        pupilId: "pup-p5-4",
-        type: "Monthly",
-        date: "2026-11-22",
-        ptmEquivalent: "PTM 9",
-        scaledScore: 93,
-        secureLevel: 4,
-        correctCount: 8,
-        totalQuestions: 12,
-        strandScores: { Number: 74, Measures: 68, "Shape & Space": 72, "Handling Data": 70 },
-        processScores: { Fluency: 74, Reasoning: 68 },
-        missedTopics: ["Measures: Two-step change from £5"],
-      },
-    ],
-    sessionLogs: [
-      // P3 historical logs
-      {
-        id: "log-p3-1",
-        groupId: "grp-p3",
-        date: "2026-11-10",
-        sessionDay: "Tue",
-        lessonTitle: "Number Bonds to 10 on Single Ten-Frames",
-        createdAt: "2026-11-10T10:00:00.000Z",
-        pupilLogs: [
-          {
-            pupilId: "pup-p3-1",
-            attendance: "Present",
-            effort: 3,
-            understanding: 2,
-            chips: ["Used counters accurately 1:1", "Clear number formation", "High focus throughout"],
-            note: "Quick recall of 6+4 and 7+3.",
-          },
-          {
-            pupilId: "pup-p3-2",
-            attendance: "Present",
-            effort: 2,
-            understanding: 2,
-            chips: ["Used counters accurately 1:1", "Reversed digits", "Hesitant without reassurance"],
-            note: "Reversed 3 when writing 7 + 3 = 10; corrected happily after prompt.",
-          },
-          {
-            pupilId: "pup-p3-3",
-            attendance: "Present",
-            effort: 3,
-            understanding: 3,
-            chips: ["Ready to move from 10-frame to abstract", "Confident explaining aloud"],
-            note: "Explained commutative law (3+7 = 7+3) clearly to group.",
-          },
-          {
-            pupilId: "pup-p3-4",
-            attendance: "Late",
-            effort: 2,
-            understanding: 2,
-            chips: ["Used counters accurately 1:1", "Needed redirection"],
-            note: "Settled well once counters were on desk.",
-          },
-        ],
-      },
-      {
-        id: "log-p3-2",
-        groupId: "grp-p3",
-        date: "2026-11-17",
-        sessionDay: "Tue",
-        lessonTitle: "Counting UK Coins (1p, 2p, 5p, 10p)",
-        createdAt: "2026-11-17T10:00:00.000Z",
-        pupilLogs: [
-          {
-            pupilId: "pup-p3-1",
-            attendance: "Present",
-            effort: 3,
-            understanding: 3,
-            chips: ["Used counters accurately 1:1", "Showed working clearly", "High focus throughout"],
-            note: "Counted in 10s and 2s confidently to make 36p.",
-          },
-          {
-            pupilId: "pup-p3-2",
-            attendance: "Present",
-            effort: 3,
-            understanding: 2,
-            chips: ["Relied heavily on 100-square", "Self-corrected after prompt"],
-            note: "Used 100-square to check 10p + 10p + 5p.",
-          },
-          {
-            pupilId: "pup-p3-3",
-            attendance: "Present",
-            effort: 3,
-            understanding: 3,
-            chips: ["Showed working clearly", "Confident explaining aloud"],
-            note: "Found two different ways to make 45p.",
-          },
-          {
-            pupilId: "pup-p3-4",
-            attendance: "Absent",
-            effort: null,
-            understanding: null,
-            chips: [],
-            note: "",
-          },
-        ],
-      },
-      {
-        id: "log-p3-3",
-        groupId: "grp-p3",
-        date: "2026-11-24",
-        sessionDay: "Tue",
-        lessonTitle: "Intro to Bridging Through 10",
-        createdAt: "2026-11-24T10:00:00.000Z",
-        pupilLogs: [
-          {
-            pupilId: "pup-p3-1",
-            attendance: "Present",
-            effort: 3,
-            understanding: 3,
-            chips: ["Ready to move from 10-frame to abstract", "Clear number formation", "High focus throughout"],
-            note: "Solved 8 + 5 smoothly by making 10 first.",
-          },
-          {
-            pupilId: "pup-p3-2",
-            attendance: "Present",
-            effort: 2,
-            understanding: 1,
-            chips: ["Struggled to bridge through 10", "Reversed digits", "Needed scaffolding to set out"],
-            note: "Counted all from 1; needs double ten-frame scaffolding again tomorrow.",
-          },
-          {
-            pupilId: "pup-p3-3",
-            attendance: "Present",
-            effort: 3,
-            understanding: 3,
-            chips: ["Ready to move from 10-frame to abstract", "Confident explaining aloud"],
-            note: "Bridged 9 + 7 mentally without counters.",
-          },
-          {
-            pupilId: "pup-p3-4",
-            attendance: "Present",
-            effort: 2,
-            understanding: 1,
-            chips: ["Struggled to bridge through 10", "Hesitant without reassurance"],
-            note: "Needed step-by-step cue to fill the first ten-frame.",
-          },
-        ],
-      },
-
-      // P4 historical logs
-      {
-        id: "log-p4-1",
-        groupId: "grp-p4",
-        date: "2026-11-12",
-        sessionDay: "Thu",
-        lessonTitle: "Building 3-Digit Numbers with Base-10",
-        createdAt: "2026-11-12T11:25:00.000Z",
-        pupilLogs: [
-          {
-            pupilId: "pup-p4-1",
-            attendance: "Present",
-            effort: 3,
-            understanding: 3,
-            chips: ["Successfully built number with Base-10", "Showed working clearly"],
-            note: "Very neat H|T|O layout on whiteboard.",
-          },
-          {
-            pupilId: "pup-p4-2",
-            attendance: "Present",
-            effort: 2,
-            understanding: 2,
-            chips: ["Successfully built number with Base-10", "Needed support grouping tens"],
-            note: "Built 134 accurately; paused on 205 (zero placeholder).",
-          },
-          {
-            pupilId: "pup-p4-3",
-            attendance: "Present",
-            effort: 3,
-            understanding: 3,
-            chips: ["Successfully built number with Base-10", "Confident explaining aloud", "High focus throughout"],
-            note: "Explained why 205 needs a 0 in the tens column.",
-          },
-          {
-            pupilId: "pup-p4-4",
-            attendance: "Absent",
-            effort: null,
-            understanding: null,
-            chips: [],
-            note: "",
-          },
-        ],
-      },
-      {
-        id: "log-p4-2",
-        groupId: "grp-p4",
-        date: "2026-11-23",
-        sessionDay: "Mon",
-        lessonTitle: "Subtracting with Base-10 Exchange",
-        createdAt: "2026-11-23T11:25:00.000Z",
-        pupilLogs: [
-          {
-            pupilId: "pup-p4-1",
-            attendance: "Present",
-            effort: 3,
-            understanding: 3,
-            chips: ["Successfully built number with Base-10", "Showed working clearly", "High focus throughout"],
-            note: "Completed 42 − 18 cleanly with exchange.",
-          },
-          {
-            pupilId: "pup-p4-2",
-            attendance: "Present",
-            effort: 3,
-            understanding: 2,
-            chips: ["Needed support grouping tens", "Self-corrected after prompt"],
-            note: "Initially took 2 from 8 instead of exchanging; corrected once Base-10 swapped.",
-          },
-          {
-            pupilId: "pup-p4-3",
-            attendance: "Present",
-            effort: 3,
-            understanding: 3,
-            chips: ["Successfully built number with Base-10", "Confident explaining aloud"],
-            note: "Strongest in group; ready for 3-digit exchange.",
-          },
-          {
-            pupilId: "pup-p4-4",
-            attendance: "Present",
-            effort: 2,
-            understanding: 2,
-            chips: ["Needed support grouping tens", "Needed scaffolding to set out"],
-            note: "Much better focus today; benefited from column grid.",
-          },
-        ],
-      },
-
-      // P5 historical logs
-      {
-        id: "log-p5-1",
-        groupId: "grp-p5",
-        date: "2026-11-13",
-        sessionDay: "Fri",
-        lessonTitle: "Reading Metric Scales (g / kg and ml / l)",
-        createdAt: "2026-11-13T14:10:00.000Z",
-        pupilLogs: [
-          {
-            pupilId: "pup-p5-1",
-            attendance: "Present",
-            effort: 3,
-            understanding: 2,
-            chips: ["Showed working clearly", "Self-corrected after prompt"],
-            note: "Needed quick reminder that 1000 ml = 1 litre.",
-          },
-          {
-            pupilId: "pup-p5-2",
-            attendance: "Present",
-            effort: 3,
-            understanding: 2,
-            chips: ["Confident explaining aloud", "Needed scaffolding to set out"],
-            note: "Good estimation of classroom items in grams vs kg.",
-          },
-          {
-            pupilId: "pup-p5-3",
-            attendance: "Present",
-            effort: 3,
-            understanding: 3,
-            chips: ["Clear number formation", "High focus throughout"],
-            note: "Fastest on conversion warm-up.",
-          },
-          {
-            pupilId: "pup-p5-4",
-            attendance: "Present",
-            effort: 3,
-            understanding: 2,
-            chips: ["Showed working clearly", "High focus throughout"],
-            note: "Careful and methodical reading 50 ml intervals.",
-          },
-        ],
-      },
-      {
-        id: "log-p5-2",
-        groupId: "grp-p5",
-        date: "2026-11-22",
-        sessionDay: "Fri",
-        lessonTitle: "Interpreting School Survey Bar Charts",
-        createdAt: "2026-11-22T14:10:00.000Z",
-        pupilLogs: [
-          {
-            pupilId: "pup-p5-1",
-            attendance: "Present",
-            effort: 3,
-            understanding: 3,
-            chips: ["Showed working clearly", "High focus throughout"],
-            note: "Accurately calculated 'how many more' differences.",
-          },
-          {
-            pupilId: "pup-p5-2",
-            attendance: "Present",
-            effort: 3,
-            understanding: 3,
-            chips: ["Confident explaining aloud", "Showed working clearly"],
-            note: "Read scale increments of 5 without hesitation.",
-          },
-          {
-            pupilId: "pup-p5-3",
-            attendance: "Present",
-            effort: 3,
-            understanding: 3,
-            chips: ["Clear number formation", "High focus throughout"],
-            note: "Double-checked units before holding up board.",
-          },
-          {
-            pupilId: "pup-p5-4",
-            attendance: "Present",
-            effort: 3,
-            understanding: 3,
-            chips: ["Showed working clearly", "Confident explaining aloud", "High focus throughout"],
-            note: "Huge confidence boost in Handling Data today.",
-          },
-        ],
-      },
-    ],
+      "Small-group numeracy intervention across Primary 4, 5, 6, and 7 at St Kieran's Primary School spans both targeted foundational support (P4 Triangles & P6 Hexagons, SAS 78–89) and underachieving / high-potential bridging groups (P5 Pentagons & P7 Octagons, SAS 92–106 targeting 108–116+). Across all 20 pupils, formal GL Assessment PTM baselines guided sequenced 4-strand lessons with pre-loaded interactive projector visuals, lifting mean 12-question adaptive check-in accuracy from 59% in September to 78% in November.",
+    groups,
+    assessments,
+    sessionLogs,
   };
 }

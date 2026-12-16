@@ -247,6 +247,7 @@ export default function App() {
   // Toast notifications & confirmations
   const [toast, setToast] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [showLoadSampleConfirm, setShowLoadSampleConfirm] = useState(false);
 
   // What's New & Release Notes modal (auto-opens once when a new version deploys)
   const [showWhatsNew, setShowWhatsNew] = useState<boolean>(() => {
@@ -480,6 +481,8 @@ export default function App() {
   function handleRestoreDemoData() {
     const demo = migrateHubState(createDemoHubState());
     setHubState(demo);
+    setProjectedQuestions(null);
+    setShowLoadSampleConfirm(false);
     const first = demo.groups[0];
     setSelectedGroupId(first?.id ?? null);
     if (first) {
@@ -489,7 +492,10 @@ export default function App() {
       setProjectorTool(l.recommendedTool);
       setProjectorVisualConfig(l.visualConfig);
     }
-    showToast("ok", "St Kieran's Primary School sample P3, P4 & P5 groups loaded.");
+    showToast(
+      "ok",
+      "Loaded 4 sample St Kieran's groups (P4 Triangles, P5 Pentagons, P6 Hexagons & P7 Octagons — 20 pupils)."
+    );
   }
 
   // Helper to attach fresh 20–25 spiral question banks to every newly generated session
@@ -1140,14 +1146,25 @@ export default function App() {
               />
 
               {hubState.groups.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setShowClearConfirm(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 hover:bg-red-50 hover:text-red-700 hover:border-red-200 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Clear Demo Data
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowLoadSampleConfirm(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0"
+                    title="Load the 4 P4–P7 St Kieran's sample groups (prompts to back up your data first)"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Load Sample Data
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowClearConfirm(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 hover:bg-red-50 hover:text-red-700 hover:border-red-200 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Clear Data
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"
@@ -1155,7 +1172,7 @@ export default function App() {
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  Load Demo Data
+                  Load Sample Data
                 </button>
               )}
             </div>
@@ -1416,6 +1433,49 @@ export default function App() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Load Sample P4-P7 Data Confirmation Modal */}
+      {showLoadSampleConfirm && (
+        <div className="no-print fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-6 space-y-4">
+            <h3 className="text-lg font-bold text-slate-900">
+              Load St Kieran&apos;s P4–P7 Sample Groups?
+            </h3>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              This loads <strong>4 complete sample groups (20 pupils)</strong> across P4–P7 — <em>P4 Triangles (Target Support)</em>, <em>P5 Pentagons (Below Potential)</em>, <em>P6 Hexagons (Targeted Concepts)</em>, and <em>P7 Octagons (Post-Primary Bridging)</em> — with realistic GL Assessment PTM scores, check-ins, logs, and pre-loaded 4-strand Projector visuals.
+            </p>
+            <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950 leading-relaxed">
+              <strong>Protect your real pupil data:</strong> Loading sample data replaces the current workspace cleanly so demo pupils are never mixed with your school groups. Export a JSON backup first if you want to return to your current groups later.
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export Current Backup (JSON) First
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowLoadSampleConfirm(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRestoreDemoData}
+                  className="px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800"
+                >
+                  Load P4–P7 Sample Data
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

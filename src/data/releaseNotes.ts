@@ -14,14 +14,20 @@ export const RELEASE_NOTES: ReleaseVersionEntry[] = [
   {
     version: "v1.5",
     headline:
-      "4-Strand Interactive Projector Visuals, Projector Question Bank, Bulk PTM Import & Update Guide",
+      "Bright Classroom Whiteboard Projector, 4-Strand Visuals, P4–P7 Sample Data & Bulk PTM Import",
     tag: "Current",
     items: [
       {
         whatChanged:
+          "Updated the pupil-facing Lesson Projector tab and active Pupil Check-In Kiosk screen with a bright primary classroom whiteboard theme: warm cream board cards (#FFFBEB / #FEF9E7), soft-sky pastel maths doodle frame, crisp dark navy text (#1E293B), colour-coded CCEA strand buttons (Number Amber, Measures Teal, Shape & Space Coral Orange, Handling Data Purple), rounded lesson phase pills, and a friendly green timer Play button—while keeping all teacher tabs unchanged.",
+        whereToFind:
+          "Projector tab (colour-coded CCEA strand buttons, rounded timer pills, and warm cream board) and PTM Check-in tab → click Launch Check-In for any pupil.",
+      },
+      {
+        whatChanged:
           "All 4 CCEA Northern Ireland strands now have interactive SVG classroom visuals: Number (100-Square, Ten-Frames, Base-10, Bar Model & Number Line, Fraction Bars/Circles), Measures (0–30 cm Ruler, Measuring Jug & Weighing Scales with mystery readings, Analogue/Digital Clock, UK Coins/Notes), Shape & Space (2D/3D Explorer with 3D nets, Symmetry Mirror Grid, Angle Comparer, Coordinates & Compass), and Handling Data (Scaled Bar Charts with draggable ruler guide, Pictograms with half-symbols, Venn & Carroll Diagrams, Tally Tables).",
         whereToFind:
-          "Projector tab → select Number, Measures, Shape & Space, or Handling Data in the dark top bar, then pick any sub-tool underneath.",
+          "Projector tab → select Number, Measures, Shape & Space, or Handling Data using the colour-coded strand buttons, then pick any sub-tool underneath.",
       },
       {
         whatChanged:
@@ -33,7 +39,13 @@ export const RELEASE_NOTES: ReleaseVersionEntry[] = [
         whatChanged:
           "Full 20–25 Spiral Question Bank (Prior Retrieval, Core Focus, Stretch & Reasoning) now sits directly inside the Lesson Projector next to the board with clickable questions, Prev / Next buttons, and Reveal Answer on Board.",
         whereToFind:
-          "Projector tab → use the Spiral Question Bank panel beside the board (or from the Planner tab click Open Question Bank in Projector).",
+          "Projector tab → click Spiral Questions to use the warm cream panel beside the board (or from the Planner tab click Open Question Bank in Projector).",
+      },
+      {
+        whatChanged:
+          "Enriched St Kieran's sample dataset with 4 complete P4–P7 groups (20 pupils) covering targeted support and below-potential bridging: P4 Triangles (SAS 78–88), P5 Pentagons (SAS 92–102, below potential 108+), P6 Hexagons (SAS 80–89), and P7 Octagons (SAS 98–106, Post-Primary bridging), complete with pre-loaded 4-strand visuals and a backup-first safety prompt.",
+        whereToFind:
+          "Top-right header utility bar → click Load Sample Data (includes Export Current Backup JSON First so real pupil data is never overwritten).",
       },
       {
         whatChanged:

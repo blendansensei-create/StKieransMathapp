@@ -4,9 +4,10 @@ All notable updates to the **NI Numeracy Support Hub** are documented here in pl
 
 ---
 
-## v1.5 — 4-Strand Interactive Classroom Visuals, In-App Update Guide, Bulk PTM Import & Projector Question Bank
+## v1.5 — Classroom Whiteboard Projector Theme, 4-Strand Interactive Visuals, P4–P7 Sample Data & In-App Update Guide
 
 ### What changed
+- **Bright Primary Classroom Whiteboard Theme (Pupil-Facing Screens Only)**: Replaced the dark Projector background with warm cream whiteboard cards (`#FFFBEB` / `#FEF9E7`) framed by a subtle soft-sky & pastel maths doodle backdrop and crisp dark navy text (`#1E293B`). Added bright colour-coded CCEA strand buttons (**Number** Amber, **Measures** Teal, **Shape & Space** Coral Orange, **Handling Data** Soft Purple), rounded lesson phase pills (**5m Warm-Up**, **15m Hands-On**, **5m Show-Me**), a friendly green play button for the countdown timer, and matching bright classroom styling on the active **Pupil Check-In Kiosk** screen—while keeping all teacher tabs unchanged.
 - **All 4 CCEA Northern Ireland Strands in the Projector**: Every lesson now renders rich, interactive classroom SVG visuals tailored to the exact strand—never defaulting non-Number lessons to a 100-Square Grid:
   - **Number**: 100-Square, Ten-Frames, Base-10 H|T|O Mat, Part-Whole / Bar Model & Number Line, and Fraction Bars & Circles.
   - **Measures**: Interactive 0–30 cm Ruler (with mm & 0.5 cm ticks and movable objects), Measuring Jug (ml/l) & Weighing Scales (g/kg) with Hide/Reveal Mystery Readings, Analogue/Digital Clock (5-min & 1-min steps), and UK Coins & Notes (£/p).
@@ -14,13 +15,16 @@ All notable updates to the **NI Numeracy Support Hub** are documented here in pl
   - **Handling Data**: Interactive Data Visualizer switching between Scaled Bar Charts (steps of 2, 5, 10, 20 + draggable horizontal ruler guide line), Pictograms (with key selector and half-symbols), Venn & Carroll Sorting Diagrams, and Tally/Frequency Tables.
 - **Dynamic Lesson-Specific Visual Payloads from Gemini**: Gemini (`gemini-3.5-flash-lite`) now chooses the matching visual tool and pre-loads exact lesson numbers, shapes, scales, or chart datasets automatically.
 - **Spiral Question Bank inside Lesson Projector**: All 20–25 structured practice questions (Prior Retrieval, Core Focus, Stretch & Reasoning) now sit directly alongside the Projector board with clickable questions, Previous/Next controls, and a **Reveal Answer on Board** toggle, keeping the Planner tab compact and clutter-free.
+- **Enriched P4–P7 Demo / Sample Groups (20 Pupils)**: Added 4 distinct sample groups spanning targeted support and below-potential bridging — **P4 Triangles** (SAS 78–88), **P5 Pentagons** (SAS 92–102, below potential 108+), **P6 Hexagons** (SAS 80–89), and **P7 Octagons** (SAS 98–106, Post-Primary bridging) — protected by a backup-first confirmation prompt so real pupil data is never mixed or overwritten.
 - **Bulk PTM Data Import & Direct Pupil PTM Editing in Planner**: Paste rows straight from Excel/CSV (or upload a `.csv` file) to update SAS, Stanine, and Weak Strands for a whole group at once, or edit any individual pupil's GL PTM Baseline right from their roster card.
 - **In-App "What's New & Where to Find It" Update Guide**: Click the header version button anytime to review release notes, and automatically see what changed once after each new deployment.
 
 ### Where to find it
-- **4-Strand Visuals**: Go to the **Projector** tab → click **Number**, **Measures**, **Shape & Space**, or **Handling Data** in the dark toolbar, then choose any sub-tool underneath.
+- **Bright Classroom Whiteboard & 4-Strand Visuals**: Go to the **Projector** tab → pick **Number**, **Measures**, **Shape & Space**, or **Handling Data** using the colour-coded strand buttons, or start the countdown timer with the green **Play** button.
+- **Bright Pupil Check-In Kiosk**: Go to the **PTM Check-in** tab → choose a pupil and click **Launch Check-In**.
 - **Pre-Loaded Lesson Visuals**: Go to the **Planner** tab → check the **Pre-Loaded Projector Visual Ready** card → click **Open [Day] Visual on Projector**.
-- **Spiral Question Bank on the Board**: Go to the **Planner** tab → click **Open Question Bank in Projector** (or open the **Projector** tab directly → use the **Spiral Question Bank** side panel next to the board → click any question, step with **Prev / Next**, and click **Reveal Answer on Board**).
+- **Spiral Question Bank on the Board**: Go to the **Planner** tab → click **Open Question Bank in Projector** (or open the **Projector** tab directly → click **Spiral Questions** and use the warm cream side panel → click any question, step with **Prev / Next**, and click **Reveal Answer on Board**).
+- **Load P4–P7 Sample Data**: Click **Load Sample Data** in the top-right header utility bar (includes a one-click **Export Current Backup (JSON) First** safety option).
 - **Bulk PTM Upload & Individual Editing**: Go to the **Planner** tab → look at the **Group Roster** on the left → click **Upload / Paste PTM Data** at the top of the roster, or click **PTM Baseline** directly on any pupil card.
 - **Update Guide**: Click the **v1.5 · What's New** button next to **NI Numeracy Support Hub** in the top-left header.
 

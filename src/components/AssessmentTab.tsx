@@ -30,7 +30,15 @@ import {
   getRagStatus,
 } from "../utils/analytics";
 import { TAB_THEMES } from "../utils/tabThemes";
+import ClassroomBackdrop from "./ClassroomBackdrop";
 import QuestionVisualAid from "./QuestionVisualAid";
+
+const KIOSK_STRAND_PILL: Record<NIStrand, string> = {
+  Number: "bg-[#F59E0B] text-white",
+  Measures: "bg-[#14B8A6] text-white",
+  "Shape & Space": "bg-[#F97316] text-white",
+  "Handling Data": "bg-[#8B5CF6] text-white",
+};
 
 interface AssessmentTabProps {
   groups: SupportGroup[];
@@ -261,27 +269,36 @@ export default function AssessmentTab({
   }
 
   // =========================================================================
-  // ACTIVE KID-FRIENDLY ASSESSMENT SCREEN
+  // ACTIVE KID-FRIENDLY ASSESSMENT KIOSK SCREEN (Bright Classroom Theme)
   // =========================================================================
   if (mode === "active" && currentQuestion && activePupil) {
     const qNumber = answered.length + 1;
     const progressPct = Math.round(((qNumber - 1) / TOTAL_QUESTIONS) * 100);
+    const strandPillClass =
+      KIOSK_STRAND_PILL[currentQuestion.strand] ?? "bg-[#F59E0B] text-white";
 
     return (
-      <div className="max-w-3xl mx-auto">
-        <div className="bg-[#FFFDF7] border-2 border-amber-300 rounded-3xl p-6 sm:p-10 space-y-7 shadow-sm">
-          {/* Calm Kid-Friendly Header */}
-          <div className="flex items-center justify-between gap-4">
+      <ClassroomBackdrop className="max-w-4xl mx-auto p-4 sm:p-7">
+        <div className="bg-[#FFFBEB] border-2 border-amber-200/90 rounded-3xl p-6 sm:p-10 space-y-7 shadow-md text-[#1E293B]">
+          {/* Bright Primary Classroom Kiosk Header */}
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-amber-600 text-white font-display font-bold flex items-center justify-center text-lg">
+              <div className="w-11 h-11 rounded-2xl bg-[#14B8A6] text-white font-display font-extrabold flex items-center justify-center text-lg shadow-sm">
                 {activePupil.name.charAt(0)}
               </div>
               <div>
-                <div className="font-display font-bold text-slate-900 text-lg leading-tight">
+                <div className="font-display font-extrabold text-[#1E293B] text-lg sm:text-xl leading-tight">
                   {activePupil.name}
                 </div>
-                <div className="text-xs font-medium text-amber-800">
-                  Question {qNumber} of {TOTAL_QUESTIONS}
+                <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                  <span className="text-xs font-bold text-slate-600">
+                    Question {qNumber} of {TOTAL_QUESTIONS}
+                  </span>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shadow-xs ${strandPillClass}`}
+                  >
+                    {currentQuestion.strand}
+                  </span>
                 </div>
               </div>
             </div>
@@ -289,24 +306,24 @@ export default function AssessmentTab({
             <button
               type="button"
               onClick={() => setMode("setup")}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 bg-white text-xs font-semibold text-amber-950 hover:bg-amber-50"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 border-sky-200 bg-white text-xs font-extrabold text-[#1E293B] hover:bg-sky-50 shadow-xs"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Teacher Exit
             </button>
           </div>
 
-          {/* Progress Bar */}
-          <div className="w-full h-3.5 bg-amber-100 rounded-full overflow-hidden">
+          {/* Friendly Progress Bar */}
+          <div className="w-full h-3.5 bg-sky-100 border border-sky-200/80 rounded-full overflow-hidden">
             <div
               style={{ width: `${Math.max(8, progressPct)}%` }}
-              className="h-full bg-amber-600 rounded-full transition-all duration-300"
+              className="h-full bg-emerald-500 rounded-full transition-all duration-300"
             />
           </div>
 
           {/* Question Prompt */}
           <div className="text-center space-y-2">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 leading-snug text-balance">
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1E293B] leading-snug text-balance">
               {currentQuestion.prompt}
             </h2>
           </div>
@@ -325,10 +342,10 @@ export default function AssessmentTab({
                   key={`${currentQuestion.id}-${idx}`}
                   type="button"
                   onClick={() => handleAnswerTap(idx)}
-                  className={`min-h-[72px] px-6 py-4 rounded-2xl border-2 font-display text-xl sm:text-2xl font-bold transition-all active:scale-[0.98] ${
+                  className={`min-h-[76px] px-6 py-4 rounded-2xl border-2 font-display text-xl sm:text-2xl font-extrabold transition-all shadow-sm active:scale-[0.98] ${
                     isTapped
-                      ? "bg-amber-600 text-white border-amber-700 scale-[0.99]"
-                      : "bg-white text-slate-900 border-amber-200 hover:border-amber-600 hover:bg-amber-50/70"
+                      ? "bg-emerald-500 text-white border-emerald-600 scale-[0.99] shadow-md"
+                      : "bg-white text-[#1E293B] border-sky-200 hover:border-[#14B8A6] hover:bg-sky-50/70"
                   }`}
                 >
                   {opt}
@@ -337,7 +354,7 @@ export default function AssessmentTab({
             })}
           </div>
         </div>
-      </div>
+      </ClassroomBackdrop>
     );
   }
 
@@ -347,18 +364,20 @@ export default function AssessmentTab({
   if (mode === "celebration" && savedRecord && activePupil) {
     return (
       <div className="max-w-3xl mx-auto space-y-6">
-        {/* Kid-Friendly Celebration Card */}
-        <div className="bg-[#FFFDF7] border-2 border-amber-300 rounded-3xl p-8 sm:p-10 text-center space-y-4">
-          <div className="w-20 h-20 mx-auto rounded-full bg-amber-100 border-4 border-amber-400 flex items-center justify-center">
-            <Star className="w-10 h-10 text-amber-500 fill-amber-400" />
+        {/* Kid-Friendly Classroom Celebration Card */}
+        <ClassroomBackdrop className="p-4 sm:p-6">
+          <div className="bg-[#FFFBEB] border-2 border-amber-200/90 rounded-3xl p-8 sm:p-10 text-center space-y-4 shadow-md text-[#1E293B]">
+            <div className="w-20 h-20 mx-auto rounded-full bg-amber-100 border-4 border-[#F59E0B] flex items-center justify-center shadow-sm">
+              <Star className="w-10 h-10 text-[#F59E0B] fill-[#F59E0B]" />
+            </div>
+            <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1E293B]">
+              Brilliant Work, {activePupil.name}!
+            </h2>
+            <p className="text-base font-medium text-slate-700 max-w-md mx-auto">
+              You finished all {savedRecord.totalQuestions} maths puzzles. Give yourself a big thumbs up and hand the screen back to your teacher!
+            </p>
           </div>
-          <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900">
-            Brilliant Work, {activePupil.name}!
-          </h2>
-          <p className="text-base text-slate-700 max-w-md mx-auto">
-            You finished all {savedRecord.totalQuestions} maths puzzles. Give yourself a big thumbs up and hand the screen back to your teacher!
-          </p>
-        </div>
+        </ClassroomBackdrop>
 
         {/* AI Update Status */}
         <div className="bg-white border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
