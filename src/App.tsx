@@ -73,6 +73,7 @@ import {
   labelPupilAssessments,
   upsertWeeklyArchive,
 } from "./utils/analytics";
+import { resolveDayQuestionBank } from "./utils/topicQuestionBanks";
 import {
   AutoBackupFileHandle,
   pickAutoBackupFile,
@@ -904,14 +905,13 @@ export default function App() {
     setAiError(null);
 
     try {
-      const existingBank =
-        lesson.questionBank ??
-        buildStarterQuestionBank(
-          group,
-          lesson,
-          hubState.sessionLogs.filter((l) => l.groupId === group.id),
-          SCHEDULE_DAYS[group.schedule].indexOf(day)
-        );
+      const dayIdx = Math.max(0, SCHEDULE_DAYS[group.schedule].indexOf(day));
+      const existingBank = resolveDayQuestionBank(
+        group,
+        lesson,
+        hubState.sessionLogs.filter((l) => l.groupId === group.id),
+        dayIdx
+      );
 
       const updatedBank = await requestLessonQuestionBankAI({
         apiKey: geminiKey,
@@ -1276,8 +1276,7 @@ export default function App() {
       setProjectorVisualConfig(lesson.visualConfig);
       const dayIdx = Math.max(0, SCHEDULE_DAYS[grp.schedule].indexOf(day));
       const groupLogs = hubState.sessionLogs.filter((l) => l.groupId === grp.id);
-      const bank =
-        lesson.questionBank ?? buildStarterQuestionBank(grp, lesson, groupLogs, dayIdx);
+      const bank = resolveDayQuestionBank(grp, lesson, groupLogs, dayIdx);
       const allQs = [
         ...bank.warmupRetrieval,
         ...bank.coreFocus,

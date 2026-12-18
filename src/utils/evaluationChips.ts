@@ -42,7 +42,9 @@ const YEAR_RANK: Record<YearGroup, number> = {
  * Classifies a support group into Lower Primary (P2/P3/P4) vs Upper Primary (P5/P6/P7)
  * so early-number manipulative chips never bleed into KS2 upper-primary evaluations.
  */
-export function resolveGroupYearBand(group: SupportGroup): {
+export function resolveGroupYearBand(
+  group: Pick<SupportGroup, "name" | "pupils">
+): {
   band: GroupYearBand;
   label: string;
   primaryYear: YearGroup;

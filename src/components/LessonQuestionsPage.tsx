@@ -18,6 +18,7 @@ import { SpiralQuestionBank, Weekday } from "../types";
 import {
   EnrichedLessonQuestion,
   buildEnrichedQuestionList,
+  formatMathUnits,
 } from "../utils/questionEnhancer";
 import { buildVisualWorkingPlan } from "../utils/visualWorkingBuilder";
 import SpiralQuestionVisualCard from "./SpiralQuestionVisualCard";
@@ -322,13 +323,13 @@ export default function LessonQuestionsPage({
   const isActiveHidden = activeItem ? hiddenIds.has(activeItem.question.id) : false;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 min-w-0 max-w-full">
       {/* Top Questions Control Strip (Hidden when Full-Screen Whiteboard Mode is active) */}
       {!isFullScreen && (
-        <div className="bg-[#FFFBEB]/95 border-2 border-amber-200/90 rounded-3xl px-4 sm:px-5 py-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-[#FFFBEB]/95 border-2 border-amber-200/90 rounded-3xl px-3.5 sm:px-5 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0 max-w-full">
           {/* Quick Mix / Filter Selector: Mixed | Today's Topic | Prior Topics */}
           <div
-            className="inline-flex flex-wrap items-center gap-1 p-1 bg-white border-2 border-amber-200/90 rounded-2xl"
+            className="inline-flex flex-wrap items-center gap-1 p-1 bg-white border-2 border-amber-200/90 rounded-2xl max-w-full"
             role="tablist"
             aria-label="Filter question mix"
           >
@@ -344,7 +345,7 @@ export default function LessonQuestionsPage({
                     setMixFilter(opt.id);
                     setActiveQuestionId(null);
                   }}
-                  className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+                  className={`px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
                     active
                       ? "bg-[#1E293B] text-white shadow-sm"
                       : "text-[#1E293B] hover:bg-amber-50"
@@ -352,7 +353,7 @@ export default function LessonQuestionsPage({
                 >
                   {opt.label}{" "}
                   <span
-                    className={`ml-1 font-mono text-xs tabular-nums ${
+                    className={`ml-0.5 font-mono text-xs tabular-nums ${
                       active ? "text-teal-300" : "text-slate-500"
                     }`}
                   >
@@ -364,31 +365,31 @@ export default function LessonQuestionsPage({
           </div>
 
           {/* Right Controls: Write on Board + Full Screen + Hidden Restore + Question List + Add Fresh Qs */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 max-w-full">
             {activeItem && (
               <>
                 <button
                   type="button"
                   onClick={() => setWriteMode((v) => !v)}
                   aria-pressed={writeMode}
-                  className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl border-2 text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-2xl border-2 text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
                     writeMode
                       ? "bg-[#0F766E] text-white border-[#0F766E] shadow-sm"
                       : "bg-white text-[#1E293B] border-teal-300 hover:bg-teal-50"
                   }`}
                   title="Draw and model directly over the question stage"
                 >
-                  <PenTool className="w-4 h-4" />
+                  <PenTool className="w-4 h-4 shrink-0" />
                   {writeMode ? "Writing On" : "Write on Board"}
                 </button>
 
                 <button
                   type="button"
                   onClick={toggleFullScreen}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl border-2 border-slate-300 bg-white text-xs sm:text-sm font-extrabold text-[#1E293B] hover:bg-slate-50 transition-all whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-2xl border-2 border-slate-300 bg-white text-xs sm:text-sm font-extrabold text-[#1E293B] hover:bg-slate-50 transition-all whitespace-nowrap"
                   title="Expand question and whiteboard canvas to full screen"
                 >
-                  <Maximize2 className="w-4 h-4" />
+                  <Maximize2 className="w-4 h-4 shrink-0" />
                   Full Screen
                 </button>
               </>
@@ -398,10 +399,10 @@ export default function LessonQuestionsPage({
               <button
                 type="button"
                 onClick={showAllHiddenInFilter}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl border-2 border-amber-300 bg-amber-50 text-xs font-extrabold text-[#92400E] hover:bg-amber-100 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border-2 border-amber-300 bg-amber-50 text-xs font-extrabold text-[#92400E] hover:bg-amber-100 transition-colors whitespace-nowrap"
                 title="Restore all hidden/asked questions back into the active rotation"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                 Show {hiddenCountInFilter} Hidden
               </button>
             )}
@@ -410,13 +411,13 @@ export default function LessonQuestionsPage({
               type="button"
               onClick={() => setShowQuestionList((v) => !v)}
               aria-expanded={showQuestionList}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-2xl border-2 text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
                 showQuestionList
                   ? "bg-[#1E293B] text-white border-[#1E293B] shadow-sm"
                   : "bg-white text-[#1E293B] border-sky-200 hover:bg-sky-50"
               }`}
             >
-              <List className="w-4 h-4" />
+              <List className="w-4 h-4 shrink-0" />
               {showQuestionList ? "Hide Question List" : "Show Question List"}
             </button>
 
@@ -424,12 +425,12 @@ export default function LessonQuestionsPage({
               type="button"
               disabled={generatingMore}
               onClick={onGenerateMore}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl border-2 border-emerald-600/30 bg-emerald-50 text-xs sm:text-sm font-extrabold text-emerald-950 hover:bg-emerald-100 disabled:opacity-60 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-2xl border-2 border-emerald-600/30 bg-emerald-50 text-xs sm:text-sm font-extrabold text-emerald-950 hover:bg-emerald-100 disabled:opacity-60 transition-colors whitespace-nowrap"
             >
               {generatingMore ? (
-                <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
+                <Loader2 className="w-4 h-4 animate-spin text-emerald-700 shrink-0" />
               ) : (
-                <Plus className="w-4 h-4 text-emerald-700" />
+                <Plus className="w-4 h-4 text-emerald-700 shrink-0" />
               )}
               {generatingMore ? "Generating..." : "Add Fresh Qs"}
             </button>
@@ -519,7 +520,7 @@ export default function LessonQuestionsPage({
                             : "text-[#1E293B]"
                         }`}
                       >
-                        {item.question.prompt}
+                        {formatMathUnits(item.question.prompt)}
                       </span>
                     </div>
 
@@ -547,7 +548,7 @@ export default function LessonQuestionsPage({
 
                     {peekListAnswers && (
                       <div className="pl-5 text-xs font-mono font-extrabold text-emerald-800">
-                        Ans: {item.question.answer}
+                        Ans: {formatMathUnits(item.question.answer)}
                       </div>
                     )}
                   </button>
@@ -813,7 +814,7 @@ export default function LessonQuestionsPage({
                     : "text-3xl sm:text-4xl lg:text-[42px]"
                 }`}
               >
-                {activeItem.question.prompt}
+                {formatMathUnits(activeItem.question.prompt)}
               </p>
 
               {/* Revealed Answer Badge + Distinct Collapsible "Show Working" Trigger */}
@@ -822,7 +823,9 @@ export default function LessonQuestionsPage({
                   <div className="inline-flex flex-wrap items-center justify-center gap-3 px-7 py-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-500 text-emerald-950 font-display text-2xl sm:text-3xl font-extrabold shadow-sm">
                     <CheckCircle2 className="w-7 h-7 text-emerald-600 shrink-0" />
                     <span className="text-emerald-800">Answer:</span>
-                    <span className="text-[#1E293B]">{activeItem.question.answer}</span>
+                    <span className="text-[#1E293B]">
+                      {formatMathUnits(activeItem.question.answer)}
+                    </span>
                   </div>
 
                   <button

@@ -15,6 +15,7 @@ import {
   PartitionBranchWorking,
   VisualWorkingPlan,
 } from "../utils/visualWorkingBuilder";
+import { formatMathUnits } from "../utils/questionEnhancer";
 
 interface VisualWorkingPanelProps {
   plan: VisualWorkingPlan;
@@ -262,9 +263,11 @@ function ColumnArithmeticView({
 
       {/* Step Explanation Bar */}
       <div className="bg-sky-50/80 border border-sky-200 rounded-2xl px-5 py-3.5 text-left space-y-1">
-        <div className="text-sm font-extrabold text-[#0F766E]">{step.title}</div>
+        <div className="text-sm font-extrabold text-[#0F766E]">
+          {formatMathUnits(step.title)}
+        </div>
         <p className="text-base font-semibold text-[#1E293B] leading-snug">
-          {step.caption}
+          {formatMathUnits(step.caption)}
         </p>
       </div>
     </div>
@@ -362,16 +365,18 @@ function PartitionBranchView({
         {showCombine && data.combineEquation && (
           <div className="mt-5 inline-flex items-center gap-2.5 px-6 py-3 rounded-2xl bg-emerald-50 border-2 border-emerald-500 font-mono text-xl sm:text-2xl font-extrabold text-emerald-950 tabular-nums">
             <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0" />
-            {data.combineEquation}
+            {formatMathUnits(data.combineEquation)}
           </div>
         )}
       </div>
 
       {/* Step Explanation */}
       <div className="bg-sky-50/80 border border-sky-200 rounded-2xl px-5 py-3.5 text-left space-y-1">
-        <div className="text-sm font-extrabold text-[#0F766E]">{step.title}</div>
+        <div className="text-sm font-extrabold text-[#0F766E]">
+          {formatMathUnits(step.title)}
+        </div>
         <p className="text-base font-semibold text-[#1E293B] leading-snug">
-          {step.caption}
+          {formatMathUnits(step.caption)}
         </p>
       </div>
     </div>
@@ -467,8 +472,12 @@ function NumberLineView({
         </div>
 
         <div className="bg-sky-50/80 border border-sky-200 rounded-2xl px-5 py-3.5 text-left space-y-1">
-          <div className="text-sm font-extrabold text-[#0F766E]">{step.title}</div>
-          <p className="text-base font-semibold text-[#1E293B]">{step.caption}</p>
+          <div className="text-sm font-extrabold text-[#0F766E]">
+            {formatMathUnits(step.title)}
+          </div>
+          <p className="text-base font-semibold text-[#1E293B]">
+            {formatMathUnits(step.caption)}
+          </p>
         </div>
       </div>
     );
@@ -568,10 +577,10 @@ function NumberLineView({
 
       <div className="bg-sky-50/80 border border-sky-200 rounded-2xl px-5 py-3.5 text-left space-y-1">
         <div className="text-sm font-extrabold text-[#0F766E]">
-          {currentStepTitle}
+          {formatMathUnits(currentStepTitle)}
         </div>
         <p className="text-base font-semibold text-[#1E293B] leading-snug">
-          {currentStepCaption}
+          {formatMathUnits(currentStepCaption)}
         </p>
       </div>
     </div>
@@ -629,11 +638,15 @@ function BarModelView({
       </div>
 
       <div className="bg-sky-50/80 border border-sky-200 rounded-2xl px-5 py-3.5 text-left space-y-1.5">
-        <div className="text-sm font-extrabold text-[#0F766E]">{step.title}</div>
-        <p className="text-base font-semibold text-[#1E293B]">{step.caption}</p>
+        <div className="text-sm font-extrabold text-[#0F766E]">
+          {formatMathUnits(step.title)}
+        </div>
+        <p className="text-base font-semibold text-[#1E293B]">
+          {formatMathUnits(step.caption)}
+        </p>
         {step.equation && (
           <div className="inline-block mt-1 px-3.5 py-1 rounded-lg bg-white border border-sky-200 font-mono text-base font-extrabold text-[#1E293B] tabular-nums">
-            {step.equation}
+            {formatMathUnits(step.equation)}
           </div>
         )}
       </div>
@@ -681,11 +694,15 @@ function ArrayGroupsView({
       </div>
 
       <div className="bg-sky-50/80 border border-sky-200 rounded-2xl px-5 py-3.5 text-left space-y-1.5">
-        <div className="text-sm font-extrabold text-[#0F766E]">{step.title}</div>
-        <p className="text-base font-semibold text-[#1E293B]">{step.caption}</p>
+        <div className="text-sm font-extrabold text-[#0F766E]">
+          {formatMathUnits(step.title)}
+        </div>
+        <p className="text-base font-semibold text-[#1E293B]">
+          {formatMathUnits(step.caption)}
+        </p>
         {step.equation && (
           <div className="inline-block mt-1 px-3.5 py-1 rounded-lg bg-white border border-sky-200 font-mono text-base font-extrabold text-[#1E293B] tabular-nums">
-            {step.equation}
+            {formatMathUnits(step.equation)}
           </div>
         )}
       </div>
@@ -754,18 +771,18 @@ function DiagramSpotlightView({
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-extrabold text-[#0F766E]">
-                  {st.title}
+                  {formatMathUnits(st.title)}
                 </span>
                 <span className="font-mono text-xs font-bold text-slate-400 tabular-nums">
                   Step {idx + 1}
                 </span>
               </div>
               <p className="text-base font-semibold text-[#1E293B] mt-1 leading-snug">
-                {st.caption}
+                {formatMathUnits(st.caption)}
               </p>
               {st.equation && (
                 <div className="inline-block mt-2 px-3.5 py-1 rounded-lg bg-white border border-sky-200 font-mono text-base font-extrabold text-emerald-900 tabular-nums">
-                  {st.equation}
+                  {formatMathUnits(st.equation)}
                 </div>
               )}
             </div>

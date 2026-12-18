@@ -47,7 +47,6 @@ import {
   YearGroup,
 } from "../types";
 import {
-  buildStarterQuestionBank,
   buildStarterWeeklyLessons,
   computePupilAnalytics,
   formatShortDate,
@@ -60,6 +59,7 @@ import {
   getPupilAssessments,
   matchSessionLogForDay,
 } from "../utils/analytics";
+import { resolveDayQuestionBank } from "../utils/topicQuestionBanks";
 import { TAB_THEMES } from "../utils/tabThemes";
 import BulkPtmImportModal, { BulkPtmUpdateItem } from "./BulkPtmImportModal";
 import CurrentPupilSnapshotCard from "./CurrentPupilSnapshotCard";
@@ -333,10 +333,9 @@ export default function PlannerTab({
 
   const activeQuestionBank = useMemo(() => {
     if (!activeGroup || !activeDayLesson) return null;
-    if (activeDayLesson.questionBank) return activeDayLesson.questionBank;
     const dayIdx = Math.max(0, activeScheduleDays.indexOf(effectiveDay));
     const groupLogs = sessionLogs.filter((l) => l.groupId === activeGroup.id);
-    return buildStarterQuestionBank(activeGroup, activeDayLesson, groupLogs, dayIdx);
+    return resolveDayQuestionBank(activeGroup, activeDayLesson, groupLogs, dayIdx);
   }, [activeGroup, activeDayLesson, activeScheduleDays, effectiveDay, sessionLogs]);
 
   const snapshotPupil = useMemo(() => {

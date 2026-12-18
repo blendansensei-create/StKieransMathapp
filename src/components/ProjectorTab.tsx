@@ -32,12 +32,12 @@ import {
   Weekday,
 } from "../types";
 import {
-  buildStarterQuestionBank,
   formatVisualPreviewLabel,
   getDefaultScheduledDay,
   getLessonForDay,
 } from "../utils/analytics";
-import { getShortTopicTag } from "../utils/questionEnhancer";
+import { formatMathUnits, getShortTopicTag } from "../utils/questionEnhancer";
+import { resolveDayQuestionBank } from "../utils/topicQuestionBanks";
 import ClassroomBackdrop from "./ClassroomBackdrop";
 import LessonNotesDrawer from "./LessonNotesDrawer";
 import LessonQuestionsPage from "./LessonQuestionsPage";
@@ -235,10 +235,9 @@ export default function ProjectorTab({
 
   const activeQuestionBank = useMemo(() => {
     if (!activeGroup || !activeDayLesson) return null;
-    if (activeDayLesson.questionBank) return activeDayLesson.questionBank;
     const dayIdx = Math.max(0, scheduledDays.indexOf(effectiveDay));
     const groupLogs = sessionLogs.filter((l) => l.groupId === activeGroup.id);
-    return buildStarterQuestionBank(activeGroup, activeDayLesson, groupLogs, dayIdx);
+    return resolveDayQuestionBank(activeGroup, activeDayLesson, groupLogs, dayIdx);
   }, [activeGroup, activeDayLesson, scheduledDays, effectiveDay, sessionLogs]);
 
   const activeStrand: NIStrand = TOOL_STRAND_MAP[activeTool] ?? "Number";
@@ -342,12 +341,12 @@ export default function ProjectorTab({
 
   return (
     <ClassroomBackdrop className="p-3.5 sm:p-5 lg:p-6">
-      <div className="space-y-4 text-[#1E293B]">
+      <div className="space-y-4 text-[#1E293B] min-w-0 max-w-full">
         {/* Slim Pinned Active Lesson Header Bar (Visible across Visual, Questions & Lesson Notes) */}
-        <div className="sticky top-2 z-20 bg-[#FFFBEB]/95 backdrop-blur-sm border-2 border-amber-200/95 rounded-2xl px-4 sm:px-5 py-3 shadow-md">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="sticky top-2 z-20 bg-[#FFFBEB]/95 backdrop-blur-sm border-2 border-amber-200/95 rounded-2xl px-3.5 sm:px-5 py-3 shadow-md min-w-0 max-w-full">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0">
             {/* Left: Active Lesson Context (Day & Session · Lesson Title · Short Topic Tag) */}
-            <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-[200px] flex-1">
               <div className="rounded-full bg-white p-0.5 shadow-2xs border border-amber-200 shrink-0 hidden sm:block">
                 <SchoolBadge className="w-9 h-9 shrink-0" />
               </div>
@@ -389,7 +388,7 @@ export default function ProjectorTab({
 
             {/* Right: Clean Sub-View Tabs: Visual | Questions | Lesson Notes */}
             <div
-              className="flex flex-wrap items-center gap-1.5 p-1 bg-white border-2 border-sky-200 rounded-2xl shadow-2xs shrink-0"
+              className="flex flex-wrap items-center gap-1 p-1 bg-white border-2 border-sky-200 rounded-2xl shadow-2xs max-w-full"
               role="tablist"
               aria-label="Lesson workspace sub-views"
             >
@@ -398,13 +397,13 @@ export default function ProjectorTab({
                 role="tab"
                 aria-selected={activeSubView === "visual"}
                 onClick={() => onChangeSubView("visual")}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
                   activeSubView === "visual"
                     ? "bg-[#1E293B] text-white shadow-sm"
                     : "text-[#1E293B] hover:bg-sky-50"
                 }`}
               >
-                <Layers className="w-4 h-4" />
+                <Layers className="w-4 h-4 shrink-0" />
                 Visual
               </button>
 
@@ -413,13 +412,13 @@ export default function ProjectorTab({
                 role="tab"
                 aria-selected={activeSubView === "questions"}
                 onClick={() => onChangeSubView("questions")}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
                   activeSubView === "questions"
                     ? "bg-[#1E293B] text-white shadow-sm"
                     : "text-[#1E293B] hover:bg-sky-50"
                 }`}
               >
-                <BookOpen className="w-4 h-4" />
+                <BookOpen className="w-4 h-4 shrink-0" />
                 Questions
                 {totalBankCount > 0 && (
                   <span
@@ -439,13 +438,13 @@ export default function ProjectorTab({
                   type="button"
                   aria-expanded={showLessonNotes}
                   onClick={() => setShowLessonNotes((open) => !open)}
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
                     showLessonNotes
                       ? "bg-[#0F766E] text-white shadow-sm"
                       : "text-[#0F766E] hover:bg-teal-50"
                   }`}
                 >
-                  <ClipboardList className="w-4 h-4" />
+                  <ClipboardList className="w-4 h-4 shrink-0" />
                   Lesson Notes
                 </button>
               )}
@@ -454,15 +453,15 @@ export default function ProjectorTab({
         </div>
 
         {/* Clean Session Switcher & Classroom Countdown Timer Row */}
-        <div className="bg-white/95 border-2 border-amber-200/80 rounded-2xl px-4 py-3 shadow-xs space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white/95 border-2 border-amber-200/80 rounded-2xl px-3.5 sm:px-4 py-3 shadow-xs space-y-2.5 min-w-0 max-w-full">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0">
             {/* Group Selector + Scheduled Day Selector */}
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
               {groups.length > 0 && (
                 <select
                   value={activeGroup?.id ?? ""}
                   onChange={(e) => handleGroupSwitch(e.target.value)}
-                  className="px-3.5 py-2 rounded-xl border-2 border-sky-200 bg-[#FFFBEB]/60 font-display font-bold text-sm text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#14B8A6]"
+                  className="max-w-full min-w-0 px-3 py-2 rounded-xl border-2 border-sky-200 bg-[#FFFBEB]/60 font-display font-bold text-xs sm:text-sm text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#14B8A6]"
                   aria-label="Select support group"
                 >
                   {groups.map((g) => (
@@ -475,7 +474,7 @@ export default function ProjectorTab({
 
               {activeGroup && (
                 <div
-                  className="flex items-center gap-1 p-1 bg-slate-50 border border-sky-200 rounded-xl"
+                  className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-50 border border-sky-200 rounded-xl max-w-full"
                   role="group"
                   aria-label="Select scheduled session day"
                 >
@@ -486,7 +485,7 @@ export default function ProjectorTab({
                         key={day}
                         type="button"
                         onClick={() => handleDaySwitch(day)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all whitespace-nowrap ${
+                        className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all whitespace-nowrap ${
                           active
                             ? "bg-sky-600 text-white shadow-xs"
                             : "text-[#1E293B] hover:bg-sky-50"
@@ -502,7 +501,7 @@ export default function ProjectorTab({
             </div>
 
             {/* Compact Classroom Countdown Timer */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
               <div className="flex flex-wrap items-center gap-1.5">
                 {TIMER_STAGES.map((st) => {
                   const isActiveStage = stageId === st.id;
@@ -521,10 +520,10 @@ export default function ProjectorTab({
                 })}
               </div>
 
-              <div className="flex items-center gap-2 pl-2 border-l border-sky-200">
+              <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 py-1 rounded-xl bg-slate-50/90 border border-sky-200 shrink-0">
                 <Timer className="w-4 h-4 text-[#14B8A6] shrink-0" />
                 <span
-                  className={`font-mono text-xl font-extrabold tabular-nums ${
+                  className={`font-mono text-lg sm:text-xl font-extrabold tabular-nums ${
                     secondsLeft === 0
                       ? "text-[#D97706]"
                       : secondsLeft <= 30
@@ -537,7 +536,7 @@ export default function ProjectorTab({
                 <button
                   type="button"
                   onClick={() => setTimerRunning((r) => !r)}
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center text-white transition-all shadow-sm ${
+                  className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-white transition-all shadow-sm shrink-0 ${
                     timerRunning
                       ? "bg-[#F59E0B] hover:bg-[#D97706]"
                       : "bg-emerald-500 hover:bg-emerald-600"
@@ -557,7 +556,7 @@ export default function ProjectorTab({
                     setTimerRunning(false);
                     setSecondsLeft(currentStage.seconds);
                   }}
-                  className="w-9 h-9 rounded-xl border border-sky-200 bg-sky-50 text-[#1E293B] flex items-center justify-center hover:bg-sky-100 transition-colors"
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-sky-200 bg-white text-[#1E293B] flex items-center justify-center hover:bg-sky-50 transition-colors shrink-0"
                   aria-label="Reset timer"
                   title="Reset timer"
                 >
@@ -738,10 +737,12 @@ export default function ProjectorTab({
                           <strong className={activeStrandStyle.kickerText}>
                             Pre-Loaded:
                           </strong>{" "}
-                          {resolvedVisualConfig?.caption ??
-                            (activeDayLesson
-                              ? formatVisualPreviewLabel(activeDayLesson)
-                              : "")}
+                          {formatMathUnits(
+                            resolvedVisualConfig?.caption ??
+                              (activeDayLesson
+                                ? formatVisualPreviewLabel(activeDayLesson)
+                                : "")
+                          )}
                         </div>
                       )}
                   </div>

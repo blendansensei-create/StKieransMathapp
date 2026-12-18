@@ -1,5 +1,6 @@
 import React from "react";
 import { SpiralQuestionVisual } from "../types";
+import { formatMathUnits } from "../utils/questionEnhancer";
 
 interface SpiralQuestionVisualCardProps {
   visual: SpiralQuestionVisual;
@@ -158,7 +159,7 @@ function renderBarModel(
     <div className="w-full max-w-xl mx-auto bg-white border-2 border-amber-200/80 rounded-2xl p-5 space-y-2.5">
       {label && (
         <div className="text-xs font-extrabold text-slate-600 text-center">
-          {label}
+          {formatMathUnits(label)}
         </div>
       )}
       {/* Top Whole Bar */}
@@ -615,12 +616,12 @@ function renderShape(
             />
             {dimensionLabels?.[0] && (
               <text x="117" y="28" textAnchor="middle" className="fill-[#1E293B] text-[15px] font-extrabold">
-                {dimensionLabels[0]}
+                {formatMathUnits(dimensionLabels[0])}
               </text>
             )}
             {dimensionLabels?.[1] && (
               <text x="216" y="88" textAnchor="middle" className="fill-[#1E293B] text-[15px] font-extrabold">
-                {dimensionLabels[1]}
+                {formatMathUnits(dimensionLabels[1])}
               </text>
             )}
           </g>
@@ -771,11 +772,11 @@ function renderMeasure(
             {label || "Measuring Jug"}
           </div>
           <div className="text-xs font-semibold text-slate-600">
-            Capacity: {max} {unit}
+            Capacity: {`${max}\u00A0${unit}`}
           </div>
           {!hideReading && (
             <div className="text-sm font-mono font-extrabold text-sky-800">
-              {value} {unit}
+              {`${value}\u00A0${unit}`}
             </div>
           )}
         </div>
@@ -823,7 +824,7 @@ function renderMeasure(
         <div className="text-xs font-semibold text-slate-600">Unit: {unit}</div>
         {!hideReading && (
           <div className="text-sm font-mono font-extrabold text-rose-700">
-            {value} {unit}
+            {`${value}\u00A0${unit}`}
           </div>
         )}
       </div>

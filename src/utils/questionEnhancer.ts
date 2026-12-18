@@ -11,6 +11,7 @@ export type QuestionDomainKey =
   | "money"
   | "place-value"
   | "fractions"
+  | "ratio-percent"
   | "data-pictogram"
   | "data-bar"
   | "data-tally"
@@ -36,6 +37,7 @@ const DOMAIN_DEFAULT_TAGS: Record<QuestionDomainKey, string> = {
   money: "UK Money (£/p)",
   "place-value": "Place Value",
   fractions: "Fractions & Decimals",
+  "ratio-percent": "Ratio & Percentages",
   "data-pictogram": "Pictograms",
   "data-bar": "Bar Charts",
   "data-tally": "Tally & Frequency",
@@ -109,8 +111,13 @@ export function detectMathDomain(text: string): QuestionDomainKey {
     return "length";
   }
 
+  // Ratio & Percentages
+  if (/ratio|proportion|percent|%/.test(t)) {
+    return "ratio-percent";
+  }
+
   // Fractions & Decimals
-  if (/\b\d+\/\d+\b|fraction|equivalent|tenth|hundredth|decimal|0\.\d+|quarter of|third of|fifth of|percent|%/.test(t)) {
+  if (/\b\d+\/\d+\b|fraction|equivalent|tenth|hundredth|decimal|0\.\d+|quarter of|third of|fifth of/.test(t)) {
     return "fractions";
   }
 
@@ -164,8 +171,23 @@ function domainsAreCompatible(promptDomain: QuestionDomainKey, tagDomain: Questi
   if (promptDomain === "perimeter-area" && (tagDomain === "shape-2d" || tagDomain === "length")) {
     return true;
   }
+  if (promptDomain === "ratio-percent" && tagDomain === "fractions") {
+    return true;
+  }
 
   return false;
+}
+
+/**
+ * Replaces normal spaces between numbers and units with non-breaking spaces (\u00A0)
+ * so values like "400 m", "3.5 laps", "12 cm", "50 kg", or "10 m²" never split across lines.
+ */
+export function formatMathUnits(text: string): string {
+  if (!text) return text;
+  return text.replace(
+    /(\d(?:[\d.,/]*\d)?)\s+(mm|cm²|cm|m²|m|km|mg|g|kg|ml|l|litres?|laps?|mins?|minutes?|hours?|hrs?|days?|weeks?|p|pence|pounds?|bags?|books?|stars?|pupils?|coins?|sides?|faces?|edges?|vertices?|squares?|units?|degrees?|parts?|°C)\b/gi,
+    "$1\u00A0$2"
+  );
 }
 
 /**
