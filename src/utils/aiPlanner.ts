@@ -281,17 +281,21 @@ function buildAnonymizedPupilDossier(
 
   const recentCheckInNotes = sessionLogs
     .filter((l) => l.groupId === group.id)
-    .sort((a, b) => b.date.localeCompare(a.date))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
     .slice(0, 3)
     .map((l) => {
       const pl = l.pupilLogs.find((x) => x.pupilId === pupil.id);
       if (!pl) return null;
       return {
+        date: l.date,
+        sessionDay: l.sessionDay ?? null,
         lessonFocus: privacy.anonymizeText(l.lessonTitle),
+        attendance: pl.attendance,
         effortOutOf3: pl.effort,
         understandingOutOf3: pl.understanding,
         observationTags: pl.chips.map((c) => privacy.anonymizeText(c)),
         note: pl.note ? privacy.anonymizeText(pl.note) : "",
+        sessionTeacherNotes: l.teacherNotes ? privacy.anonymizeText(l.teacherNotes) : "",
       };
     })
     .filter(Boolean);
@@ -384,19 +388,61 @@ export async function requestWeeklyLessonsAI({
     })
     .filter(Boolean);
 
-  const latestLogContext = latestLog
-    ? {
-        sessionDay: latestLog.sessionDay ?? null,
-        lessonTaught: privacy.anonymizeText(latestLog.lessonTitle),
-        pupilEntries: latestLog.pupilLogs.map((pl) => ({
-          pupilLabel: privacy.getLabelForPupilId(pl.pupilId),
-          effortOutOf3: pl.effort,
-          understandingOutOf3: pl.understanding,
-          observationTags: pl.chips.map((c) => privacy.anonymizeText(c)),
-          note: pl.note ? privacy.anonymizeText(pl.note) : "",
-        })),
-      }
-    : null;
+  // Explicitly collect the latest 3 Post-Lesson Teacher Logs for this group (newest first),
+  // ensuring any just-submitted latestLog is included without duplication.
+  const combinedGroupLogs = [...sessionLogs.filter((l) => l.groupId === group.id)];
+  if (latestLog && !combinedGroupLogs.some((l) => l.id === latestLog.id)) {
+    combinedGroupLogs.push(latestLog);
+  }
+  const latestThreeGroupLogs = combinedGroupLogs
+    .sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) ||
+        (b.createdAt ?? "").localeCompare(a.createdAt ?? "")
+    )
+    .slice(0, 3);
+
+  const serializeTeacherLog = (log: SessionLogEntry) => {
+    const presentCount = log.pupilLogs.filter((pl) => pl.attendance === "Present").length;
+    const lateCount = log.pupilLogs.filter((pl) => pl.attendance === "Late").length;
+    const absentCount = log.pupilLogs.filter((pl) => pl.attendance === "Absent").length;
+    const efforts = log.pupilLogs
+      .map((pl) => pl.effort)
+      .filter((v): v is 1 | 2 | 3 => v !== null);
+    const understandings = log.pupilLogs
+      .map((pl) => pl.understanding)
+      .filter((v): v is 1 | 2 | 3 => v !== null);
+    const mean = (arr: number[]) =>
+      arr.length > 0
+        ? Number((arr.reduce((s, n) => s + n, 0) / arr.length).toFixed(2))
+        : null;
+
+    return {
+      date: log.date,
+      sessionDay: log.sessionDay ?? null,
+      lessonTaught: privacy.anonymizeText(log.lessonTitle),
+      attendanceSummary: {
+        present: presentCount,
+        late: lateCount,
+        absent: absentCount,
+        total: log.pupilLogs.length,
+      },
+      averageEffortOutOf3: mean(efforts),
+      averageUnderstandingOutOf3: mean(understandings),
+      teacherNotes: log.teacherNotes ? privacy.anonymizeText(log.teacherNotes) : "",
+      pupilEntries: log.pupilLogs.map((pl) => ({
+        pupilLabel: privacy.getLabelForPupilId(pl.pupilId),
+        attendance: pl.attendance,
+        effortOutOf3: pl.effort,
+        understandingOutOf3: pl.understanding,
+        observationTags: pl.chips.map((c) => privacy.anonymizeText(c)),
+        writtenTeacherNote: pl.note ? privacy.anonymizeText(pl.note) : "",
+      })),
+    };
+  };
+
+  const latestThreeTeacherLogsContext = latestThreeGroupLogs.map(serializeTeacherLog);
+  const latestLogContext = latestLog ? serializeTeacherLog(latestLog) : latestThreeTeacherLogsContext[0] ?? null;
 
   const latestAssessmentContext = latestAssessment
     ? {
@@ -424,13 +470,20 @@ Requested days to generate (in exact chronological order): ${daysToGenerate
     .join(", ")}
 
 CRITICAL REQUIREMENTS:
-1. DISTINCT WEEKLY PROGRESSION (NO REPEATED STATIC PLANS):
+1. ADAPT DIRECTLY FROM THE LATEST 3 POST-LESSON TEACHER LOGS (CONSOLIDATE / RETEACH vs. ADVANCE):
+   - Carefully inspect "latestThreeTeacherLogs" (Effort ratings /3, Understanding ratings /3, Attendance, general "teacherNotes", and every pupil's "writtenTeacherNote" & "observationTags").
+   - For EACH generated session, explicitly decide whether to:
+     * CONSOLIDATE / RETEACH (set status to "Repeat with Scaffolding" or "Consolidate"): whenever Understanding is low (<= 2.0/3 or any pupil scored 1/3), a pupil was Absent and needs a brief catch-up bridge, or a sticking point / misconception is noted in teacherNotes / writtenTeacherNote.
+     * ADVANCE (set status to "Advance"): when recent Understanding is strong (>= 2.5/3) and teacher notes confirm readiness to move to the next CCEA step.
+   - MANDATORY IN "focusReminder" (Focus Reminder box): Explicitly reference the specific teacher note, rating, or sticking point from "latestThreeTeacherLogs" (using exact anonymous labels such as ${anonymousLabels.join(", ")}), stating clearly whether this session is Consolidating/Reteaching or Advancing and why!
+   - Also explain that Teacher Log evidence clearly inside "statusReason".
+2. DISTINCT WEEKLY PROGRESSION (NO REPEATED STATIC PLANS):
    - Every requested day MUST have a unique title, distinct progression step, and purposeful sequence building across the week, respecting the group's ${SCHEDULE_LABELS[group.schedule]} rhythm (${allScheduledDays.join(", ")}).
    - If triggered by a Teacher Log or PTM Check-in, explicitly adapt these upcoming days to what just happened in the classroom.
-2. INDIVIDUAL PUPIL DIFFERENTIATION ON EVERY SINGLE DAY (USING ANONYMOUS LABELS):
+3. INDIVIDUAL PUPIL DIFFERENTIATION ON EVERY SINGLE DAY (USING ANONYMOUS LABELS):
    - Every pupil in this group (${anonymousLabels.join(", ")}) MUST be explicitly referenced by their exact anonymous label (${anonymousLabels.join(", ")}) inside EACH day's lesson plan AND included in that day's "pupilDifferentiation" array using that exact label in "pupilName".
-   - Tailor each pupil's scaffold, targetNumbers, and manipulative directly to their GL Assessment PTM SAS/Stanine, weak CCEA strands, 12-question adaptive check-in error patterns, and check-in notes.
-3. STRAND-MATCHED INTERACTIVE PROJECTOR VISUAL + PRE-LOADED DATA PAYLOAD (CRITICAL):
+   - Tailor each pupil's scaffold, targetNumbers, and manipulative directly to their GL Assessment PTM SAS/Stanine, weak CCEA strands, 12-question adaptive check-in error patterns, and latest Teacher Log Effort/Understanding/attendance/written notes.
+4. STRAND-MATCHED INTERACTIVE PROJECTOR VISUAL + PRE-LOADED DATA PAYLOAD (CRITICAL):
    - NEVER assign "hundred-square" to a Measures, Shape & Space, or Handling Data lesson!
    - Choose manipulativeType strictly from these 14 CCEA-aligned tools:
      * Number: "hundred-square", "ten-frames", "base-10", "part-whole-number-line", "fraction-visual"
@@ -453,7 +506,7 @@ CRITICAL REQUIREMENTS:
      * angle-comparer: {"caption":"...","angleDeg":125,"showRightAngleTester":true,"hideReading":true}
      * coord-compass: {"caption":"...","mode":"coordinates","gridMax":6,"points":[{"x":1,"y":1,"label":"A"},{"x":5,"y":1,"label":"B"},{"x":5,"y":4,"label":"C"}],"connectPolygon":true} (or mode "compass", startFacing "N", targetInstruction "Turn 1/4 clockwise")
      * data-visualizer: {"caption":"...","chartType":"bar","title":"Eco-Club Recycling","yAxisLabel":"kg","axisStep":10,"guideValue":50,"categories":[{"label":"P3","value":35},{"label":"P4","value":48},{"label":"P5","value":65},{"label":"P6","value":55}]} (chartType can be "bar","pictogram","venn","carroll","tally")
-4. LOCALISATION & CLASSROOM REALISM:
+5. LOCALISATION & CLASSROOM REALISM:
    - Use British English spelling and Northern Ireland / UK units ONLY: Primary 2–7, £ and p, cm, m, g, kg, ml, l, analogue/digital clocks.
    - Choose status strictly from: "Consolidate", "Repeat with Scaffolding", "Advance".
    - Choose targetStrand strictly from: "Number", "Measures", "Shape & Space", "Handling Data".
@@ -466,7 +519,8 @@ ${JSON.stringify(
     allScheduledDays,
     currentNumeracyFocus: privacy.anonymizeText(group.currentFocus),
     earlierWeekLessonsAlreadyScheduled: earlierDaysContext,
-    latestCheckInLogSubmitted: latestLogContext,
+    latestThreeTeacherLogs: latestThreeTeacherLogsContext,
+    mostRecentTeacherLog: latestLogContext,
     latestAdaptiveCheckInCompleted: latestAssessmentContext,
     pupils: pupilsDossier,
   },

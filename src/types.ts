@@ -419,6 +419,20 @@ export interface Pupil {
   currentSnapshot?: PupilSnapshot;
 }
 
+export interface WeeklyArchiveEntry {
+  id: string;
+  weekCommencing: string; // YYYY-MM-DD (Monday of the archived week)
+  weekLabel: string; // e.g., "14 Dec 2026"
+  archivedAt: string; // ISO timestamp
+  archiveTrigger: "auto" | "manual";
+  currentFocus: string;
+  schedule: WeeklySchedule;
+  timeSlot: string;
+  pupilsSnapshot: Array<{ id: string; name: string; yearGroup: YearGroup }>;
+  weeklyLessons: Partial<Record<Weekday, LessonPlan>>;
+  sessionLogs: SessionLogEntry[]; // Full Post-Lesson Teacher Logs recorded for that week
+}
+
 export interface SupportGroup {
   id: string;
   name: string;
@@ -428,6 +442,8 @@ export interface SupportGroup {
   pupils: Pupil[];
   nextLesson: LessonPlan; // Kept synced to next upcoming scheduled session
   weeklyLessons: Partial<Record<Weekday, LessonPlan>>;
+  activeWeekCommencing?: string; // YYYY-MM-DD Monday of active week
+  weeklyArchives?: WeeklyArchiveEntry[]; // Archived completed weeks (newest first)
 }
 
 export interface PupilSessionLog {
@@ -445,6 +461,7 @@ export interface SessionLogEntry {
   date: string; // YYYY-MM-DD
   sessionDay?: Weekday;
   lessonTitle: string;
+  teacherNotes?: string; // General post-lesson teacher comments & next steps
   pupilLogs: PupilSessionLog[];
   createdAt: string;
 }

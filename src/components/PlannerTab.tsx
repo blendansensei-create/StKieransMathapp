@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  Archive,
+  ArrowLeft,
   ArrowRight,
   Award,
   BookOpen,
@@ -9,6 +11,8 @@ import {
   ClipboardEdit,
   Edit3,
   FileSpreadsheet,
+  FileText,
+  History,
   Layers,
   Loader2,
   MonitorPlay,
@@ -37,6 +41,7 @@ import {
   WEEKDAYS,
   WEEKDAY_FULL_LABELS,
   Weekday,
+  WeeklyArchiveEntry,
   WeeklySchedule,
   YEAR_GROUP_META,
   YearGroup,
@@ -46,17 +51,24 @@ import {
   buildStarterWeeklyLessons,
   computePupilAnalytics,
   formatShortDate,
+  formatUKDate,
   formatVisualPreviewLabel,
   getDefaultScheduledDay,
   getLessonForDay,
+  getLogsForWeek,
+  getMondayOfWeekIso,
   getPupilAssessments,
+  matchSessionLogForDay,
 } from "../utils/analytics";
 import { TAB_THEMES } from "../utils/tabThemes";
 import BulkPtmImportModal, { BulkPtmUpdateItem } from "./BulkPtmImportModal";
 import CurrentPupilSnapshotCard from "./CurrentPupilSnapshotCard";
 import GLPtmBaselineSection from "./GLPtmBaselineSection";
+import PlannerWeekPrintView, { PrintableWeekData } from "./PlannerWeekPrintView";
 
 interface PlannerTabProps {
+  schoolName: string;
+  teacherName: string;
   groups: SupportGroup[];
   assessments: PTMAssessmentRecord[];
   sessionLogs: SessionLogEntry[];
@@ -78,6 +90,7 @@ interface PlannerTabProps {
   onOpenTeacherLog: (groupId: string) => void;
   onOpenProfileCard: (groupId: string, pupilId: string, autoPrint?: boolean) => void;
   onGenerateWeekWithAI: (groupId: string) => Promise<void>;
+  onSaveWeekToHistory: (groupId: string) => void;
   onRefreshPupilSnapshot: (groupId: string, pupilId: string) => Promise<void>;
   aiUpdatingGroupId: string | null;
   refreshingSnapshotPupilId: string | null;
@@ -114,6 +127,8 @@ function statusMeta(status: LessonStatus) {
 }
 
 export default function PlannerTab({
+  schoolName,
+  teacherName,
   groups,
   assessments,
   sessionLogs,
@@ -130,6 +145,7 @@ export default function PlannerTab({
   onOpenTeacherLog,
   onOpenProfileCard,
   onGenerateWeekWithAI,
+  onSaveWeekToHistory,
   onRefreshPupilSnapshot,
   aiUpdatingGroupId,
   refreshingSnapshotPupilId,
@@ -143,6 +159,16 @@ export default function PlannerTab({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [showBulkPtmModal, setShowBulkPtmModal] = useState(false);
   const [editingPtmPupilId, setEditingPtmPupilId] = useState<string | null>(null);
+
+  // Week History Switcher (null = Current Week, otherwise archived week ID)
+  const [selectedArchiveId, setSelectedArchiveId] = useState<string | null>(null);
+
+  // Management-Ready A4 Print View modal/overlay state
+  const [printViewState, setPrintViewState] = useState<{
+    mode: "single" | "all-archived";
+    weeks: PrintableWeekData[];
+    autoPrint: boolean;
+  } | null>(null);
 
   // Selected pupil for Quick Pre-Lesson Snapshot card
   const [snapshotPupilId, setSnapshotPupilId] = useState<string>("");
@@ -169,6 +195,10 @@ export default function PlannerTab({
     : activeScheduleDays[0];
 
   useEffect(() => {
+    setSelectedArchiveId(null);
+  }, [activeGroup?.id]);
+
+  useEffect(() => {
     if (activeGroup && !SCHEDULE_DAYS[activeGroup.schedule].includes(selectedDay)) {
       onSelectDay(getDefaultScheduledDay(activeGroup.schedule));
     }
@@ -183,10 +213,123 @@ export default function PlannerTab({
     }
   }, [activeGroup?.id, activeGroup?.pupils.length]);
 
+  const archivedWeeks: WeeklyArchiveEntry[] = useMemo(() => {
+    if (!activeGroup || !Array.isArray(activeGroup.weeklyArchives)) return [];
+    return [...activeGroup.weeklyArchives].sort(
+      (a, b) =>
+        b.weekCommencing.localeCompare(a.weekCommencing) ||
+        b.archivedAt.localeCompare(a.archivedAt)
+    );
+  }, [activeGroup]);
+
+  const selectedArchive: WeeklyArchiveEntry | null = useMemo(() => {
+    if (!selectedArchiveId) return null;
+    return archivedWeeks.find((w) => w.id === selectedArchiveId) ?? null;
+  }, [selectedArchiveId, archivedWeeks]);
+
+  const activeWeekMondayIso = activeGroup?.activeWeekCommencing ?? getMondayOfWeekIso();
+  const activeWeekLabel = formatUKDate(activeWeekMondayIso);
+
+  const currentWeekLogs = useMemo(() => {
+    if (!activeGroup) return [];
+    return getLogsForWeek(activeGroup.id, activeWeekMondayIso, sessionLogs);
+  }, [activeGroup, activeWeekMondayIso, sessionLogs]);
+
+  const groupLatestLogsCount = useMemo(() => {
+    if (!activeGroup) return 0;
+    return Math.min(3, sessionLogs.filter((l) => l.groupId === activeGroup.id).length);
+  }, [activeGroup, sessionLogs]);
+
   const activeDayLesson = useMemo(() => {
     if (!activeGroup) return null;
     return getLessonForDay(activeGroup, effectiveDay);
   }, [activeGroup, effectiveDay]);
+
+  // Step backward through [Current Week, ...archivedWeeks]
+  function handleStepPrevWeek() {
+    if (archivedWeeks.length === 0) return;
+    if (!selectedArchiveId) {
+      setSelectedArchiveId(archivedWeeks[0].id);
+      return;
+    }
+    const idx = archivedWeeks.findIndex((w) => w.id === selectedArchiveId);
+    if (idx >= 0 && idx < archivedWeeks.length - 1) {
+      setSelectedArchiveId(archivedWeeks[idx + 1].id);
+    }
+  }
+
+  const canGoPrevWeek = useMemo(() => {
+    if (archivedWeeks.length === 0) return false;
+    if (!selectedArchiveId) return true;
+    const idx = archivedWeeks.findIndex((w) => w.id === selectedArchiveId);
+    return idx >= 0 && idx < archivedWeeks.length - 1;
+  }, [archivedWeeks, selectedArchiveId]);
+
+  function buildPrintableFromCurrent(group: SupportGroup): PrintableWeekData {
+    const schedDays = SCHEDULE_DAYS[group.schedule];
+    const lessons: Partial<Record<Weekday, typeof group.nextLesson>> = {};
+    schedDays.forEach((d) => {
+      lessons[d] = getLessonForDay(group, d);
+    });
+    const mondayIso = group.activeWeekCommencing ?? getMondayOfWeekIso();
+    return {
+      id: `current-${group.id}-${mondayIso}`,
+      weekCommencing: mondayIso,
+      weekLabel: formatUKDate(mondayIso),
+      isArchived: false,
+      currentFocus: group.currentFocus,
+      schedule: group.schedule,
+      timeSlot: group.timeSlot,
+      pupils: group.pupils.map((p) => ({
+        id: p.id,
+        name: p.name,
+        yearGroup: p.yearGroup,
+      })),
+      weeklyLessons: lessons,
+      sessionLogs: getLogsForWeek(group.id, mondayIso, sessionLogs),
+    };
+  }
+
+  function buildPrintableFromArchive(arch: WeeklyArchiveEntry): PrintableWeekData {
+    return {
+      id: arch.id,
+      weekCommencing: arch.weekCommencing,
+      weekLabel: arch.weekLabel,
+      isArchived: true,
+      archivedAt: arch.archivedAt,
+      currentFocus: arch.currentFocus,
+      schedule: arch.schedule,
+      timeSlot: arch.timeSlot,
+      pupils: arch.pupilsSnapshot,
+      weeklyLessons: arch.weeklyLessons,
+      sessionLogs: arch.sessionLogs,
+    };
+  }
+
+  function handlePrintCurrentOrSelectedWeek() {
+    if (!activeGroup) return;
+    const printable = selectedArchive
+      ? buildPrintableFromArchive(selectedArchive)
+      : buildPrintableFromCurrent(activeGroup);
+    setPrintViewState({
+      mode: "single",
+      weeks: [printable],
+      autoPrint: true,
+    });
+  }
+
+  function handlePrintAllArchivedWeeks() {
+    if (!activeGroup || archivedWeeks.length === 0) return;
+    // Chronological order (oldest to newest) for a clean continuous termly management log
+    const ordered = [...archivedWeeks].sort((a, b) =>
+      a.weekCommencing.localeCompare(b.weekCommencing)
+    );
+    setPrintViewState({
+      mode: "all-archived",
+      weeks: ordered.map(buildPrintableFromArchive),
+      autoPrint: true,
+    });
+  }
 
   const activeQuestionBank = useMemo(() => {
     if (!activeGroup || !activeDayLesson) return null;
@@ -382,24 +525,125 @@ export default function PlannerTab({
   return (
     <div className="space-y-8">
       {/* Deep Emerald / Forest Green Workspace Header Banner */}
-      <div className={`rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${theme.bannerClasses}`}>
+      <div className={`rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${theme.bannerClasses}`}>
         <div>
           <p className={`text-xs font-semibold mb-1 ${theme.bannerKicker}`}>
-            CCEA Northern Ireland Curriculum · Progressive Per-Session Weekly Planning &amp; Spiral Question Banks
+            CCEA Northern Ireland Curriculum · Teacher-Log-Adapted Weekly Planning, Archive History &amp; A4 Management Packs
           </p>
           <h1 className={`text-2xl sm:text-3xl font-bold tracking-tight ${theme.bannerTitle}`}>
             Group Setup &amp; AI Dynamic Planner
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={openNewGroupModal}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-white text-emerald-950 font-bold text-sm hover:bg-emerald-50 transition-colors whitespace-nowrap shrink-0"
-        >
-          <Plus className="w-4 h-4 text-emerald-700" />
-          New Support Group
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {activeGroup && (
+            <>
+              <button
+                type="button"
+                onClick={handlePrintCurrentOrSelectedWeek}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-emerald-950/40 border border-emerald-200/40 text-white font-semibold text-xs hover:bg-emerald-950/60 transition-colors whitespace-nowrap"
+                title={
+                  selectedArchive
+                    ? `Print A4 Management Week Pack for archived W/C ${selectedArchive.weekLabel}`
+                    : `Print A4 Management Week Pack for current W/C ${activeWeekLabel}`
+                }
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print Week Pack
+              </button>
+              {archivedWeeks.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handlePrintAllArchivedWeeks}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-emerald-950/40 border border-emerald-200/40 text-emerald-50 font-semibold text-xs hover:bg-emerald-950/60 transition-colors whitespace-nowrap"
+                  title="Print all archived weeks for this group as a continuous termly A4 log"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Print All Archived Weeks ({archivedWeeks.length})
+                </button>
+              )}
+            </>
+          )}
+          <button
+            type="button"
+            onClick={openNewGroupModal}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-white text-emerald-950 font-bold text-sm hover:bg-emerald-50 transition-colors whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-4 h-4 text-emerald-700" />
+            New Support Group
+          </button>
+        </div>
       </div>
+
+      {/* Week History Switcher & Archive Evidence Bar (Top of Planner View) */}
+      {activeGroup && (
+        <section className="bg-white border border-emerald-200/80 rounded-xl px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 mr-1">
+              <History className="w-4 h-4 text-emerald-700" />
+              Week History ({activeGroup.name}):
+            </span>
+
+            <button
+              type="button"
+              disabled={!canGoPrevWeek}
+              onClick={handleStepPrevWeek}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+              title="View previous archived week"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Prev Week
+            </button>
+
+            <select
+              aria-label="Select week to view"
+              value={selectedArchiveId ?? "__current__"}
+              onChange={(e) =>
+                setSelectedArchiveId(
+                  e.target.value === "__current__" ? null : e.target.value
+                )
+              }
+              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            >
+              <option value="__current__">
+                Current Week — W/C {activeWeekLabel} ({currentWeekLogs.length}{" "}
+                {currentWeekLogs.length === 1 ? "log" : "logs"})
+              </option>
+              {archivedWeeks.map((arch) => (
+                <option key={arch.id} value={arch.id}>
+                  W/C {arch.weekLabel} — Archived ({SCHEDULE_DAYS[arch.schedule].length} sessions ·{" "}
+                  {arch.sessionLogs.length}{" "}
+                  {arch.sessionLogs.length === 1 ? "log" : "logs"})
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setSelectedArchiveId(null)}
+              disabled={!selectedArchiveId}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors whitespace-nowrap ${
+                selectedArchiveId
+                  ? "bg-emerald-800 text-white border-emerald-800 hover:bg-emerald-900"
+                  : "bg-emerald-50 text-emerald-900 border-emerald-200 cursor-default"
+              }`}
+            >
+              Current Week
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onSaveWeekToHistory(activeGroup.id)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-xs font-bold text-emerald-950 hover:bg-emerald-100 transition-colors whitespace-nowrap"
+              title="Manually snapshot the active week's lessons, differentiation, and Teacher Logs into Week History"
+            >
+              <Archive className="w-3.5 h-3.5 text-emerald-700" />
+              Save Current Week to History
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* AI Error Banner if any */}
       {aiError && (
@@ -702,8 +946,370 @@ export default function PlannerTab({
             </div>
           </aside>
 
-          {/* Right Column: Per-Session Sequenced Dynamic Lesson Plan (8 cols) */}
+          {/* Right Column: Archived Read-Only Evidence View OR Active Per-Session Dynamic Lesson Plan (8 cols) */}
           <div className="lg:col-span-8 space-y-6">
+            {selectedArchive ? (
+              <div className="space-y-5">
+                {/* Subtle Archived Week Read-Only Evidence Banner */}
+                <div className="rounded-xl border border-amber-300 bg-amber-50/80 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="inline-flex items-center gap-2 text-sm font-extrabold text-amber-950">
+                      <Archive className="w-4 h-4 text-amber-700 shrink-0" />
+                      <span>
+                        Archived Week — W/C {selectedArchive.weekLabel} (Read-Only Evidence View)
+                      </span>
+                    </div>
+                    <p className="text-xs text-amber-900">
+                      Focus: <strong>{selectedArchive.currentFocus}</strong> ·{" "}
+                      {selectedArchive.archiveTrigger === "auto"
+                        ? "Auto-archived before week refresh"
+                        : "Saved manually"}{" "}
+                      on {formatUKDate(selectedArchive.archivedAt.slice(0, 10))} ·{" "}
+                      {selectedArchive.sessionLogs.length} Post-Lesson Teacher{" "}
+                      {selectedArchive.sessionLogs.length === 1 ? "Log" : "Logs"} captured
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handlePrintCurrentOrSelectedWeek}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-xs font-bold text-amber-950 hover:bg-amber-100 whitespace-nowrap"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      Print This Week
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedArchiveId(null)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-800 text-white text-xs font-bold hover:bg-emerald-900 whitespace-nowrap"
+                    >
+                      Return to Current Week
+                    </button>
+                  </div>
+                </div>
+
+                {/* All Archived Sessions (S1, S2, S3...) with Full Post-Lesson Teacher Logs Underneath */}
+                {(() => {
+                  const archDays = SCHEDULE_DAYS[selectedArchive.schedule];
+                  const matchedLogIds = new Set<string>();
+                  const sessionBlocks = archDays.map((day, idx) => {
+                    const lesson = selectedArchive.weeklyLessons[day];
+                    const matchedLog = lesson
+                      ? matchSessionLogForDay(day, lesson.title, selectedArchive.sessionLogs)
+                      : null;
+                    if (matchedLog) matchedLogIds.add(matchedLog.id);
+                    return { day, idx, lesson, matchedLog };
+                  });
+                  const extraLogs = selectedArchive.sessionLogs.filter(
+                    (l) => !matchedLogIds.has(l.id)
+                  );
+
+                  return (
+                    <div className="space-y-5">
+                      {sessionBlocks.map(({ day, idx, lesson, matchedLog }) => {
+                        if (!lesson) return null;
+                        const sm = statusMeta(lesson.status);
+                        const presentCount = matchedLog
+                          ? matchedLog.pupilLogs.filter((p) => p.attendance === "Present").length
+                          : 0;
+                        const lateCount = matchedLog
+                          ? matchedLog.pupilLogs.filter((p) => p.attendance === "Late").length
+                          : 0;
+                        const absentCount = matchedLog
+                          ? matchedLog.pupilLogs.filter((p) => p.attendance === "Absent").length
+                          : 0;
+                        const efforts = matchedLog
+                          ? matchedLog.pupilLogs
+                              .map((p) => p.effort)
+                              .filter((v): v is 1 | 2 | 3 => v !== null)
+                          : [];
+                        const understandings = matchedLog
+                          ? matchedLog.pupilLogs
+                              .map((p) => p.understanding)
+                              .filter((v): v is 1 | 2 | 3 => v !== null)
+                          : [];
+                        const meanEffort =
+                          efforts.length > 0
+                            ? (efforts.reduce((s, n) => s + n, 0) / efforts.length).toFixed(1)
+                            : "—";
+                        const meanUnderstanding =
+                          understandings.length > 0
+                            ? (
+                                understandings.reduce((s, n) => s + n, 0) /
+                                understandings.length
+                              ).toFixed(1)
+                            : "—";
+
+                        return (
+                          <article
+                            key={day}
+                            className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+                          >
+                            {/* Archived Session Header */}
+                            <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-start justify-between gap-3">
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-1">
+                                  <span className="px-2 py-0.5 rounded bg-slate-900 text-white font-mono text-[11px] font-bold">
+                                    S{idx + 1} · {WEEKDAY_FULL_LABELS[day]}
+                                  </span>
+                                  <span className="font-semibold text-teal-800">
+                                    {lesson.targetStrand}
+                                  </span>
+                                  <span aria-hidden="true">·</span>
+                                  <span>{TOOL_LABELS[lesson.recommendedTool]}</span>
+                                </div>
+                                <h3 className="text-lg font-bold text-slate-950">
+                                  {lesson.title}
+                                </h3>
+                              </div>
+                              <span
+                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs font-semibold ${sm.bg} ${sm.text} ${sm.border}`}
+                              >
+                                <span aria-hidden="true">{sm.symbol}</span>
+                                {lesson.status}
+                              </span>
+                            </div>
+
+                            {/* Lesson Plan Summary */}
+                            <div className="p-5 space-y-4">
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                                <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+                                  <div className="font-bold text-slate-600 uppercase tracking-wide text-[10px] mb-1">
+                                    CCEA NI Curriculum Objective
+                                  </div>
+                                  <p className="text-slate-800 leading-relaxed">
+                                    {lesson.niObjective}
+                                  </p>
+                                </div>
+                                <div className="p-3.5 rounded-lg bg-amber-50/70 border border-amber-200">
+                                  <div className="font-bold text-amber-900 uppercase tracking-wide text-[10px] mb-1">
+                                    Focus Reminder &amp; Rationale
+                                  </div>
+                                  <p className="text-amber-950 leading-relaxed">
+                                    {lesson.focusReminder}
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* 3-Part Session Structure */}
+                              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                                <div className="p-3 rounded-lg border border-slate-200 bg-white">
+                                  <div className="font-bold text-teal-800 mb-1">
+                                    01. Warm-Up (5m)
+                                  </div>
+                                  <p className="text-slate-700 leading-relaxed">{lesson.warmUp}</p>
+                                </div>
+                                <div className="p-3 rounded-lg border border-slate-200 bg-white">
+                                  <div className="font-bold text-teal-800 mb-1">
+                                    02. Hands-On (15m)
+                                  </div>
+                                  <p className="text-slate-700 leading-relaxed">
+                                    {lesson.handsOnActivity}
+                                  </p>
+                                </div>
+                                <div className="p-3 rounded-lg border border-slate-200 bg-white">
+                                  <div className="font-bold text-teal-800 mb-1">
+                                    03. Show-Me (5m)
+                                  </div>
+                                  <p className="text-slate-700 leading-relaxed">
+                                    {lesson.showMeCheck}
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* Individual Pupil Differentiation */}
+                              {lesson.pupilDifferentiation &&
+                                lesson.pupilDifferentiation.length > 0 && (
+                                  <div className="space-y-2">
+                                    <div className="text-xs font-bold text-slate-700">
+                                      Individual Pupil Differentiation
+                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                                      {lesson.pupilDifferentiation.map((diff) => (
+                                        <div
+                                          key={diff.pupilName}
+                                          className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 space-y-1"
+                                        >
+                                          <div className="flex items-center justify-between gap-2">
+                                            <span className="font-bold text-slate-900">
+                                              {diff.pupilName}
+                                            </span>
+                                            <span className="font-mono text-[10px] font-semibold text-teal-800 bg-teal-50 border border-teal-200 px-1.5 py-0.5 rounded">
+                                              {diff.targetNumbers}
+                                            </span>
+                                          </div>
+                                          <p className="text-slate-700 leading-relaxed">
+                                            {diff.scaffold}
+                                          </p>
+                                          <div className="text-[11px] text-slate-500">
+                                            Tool: {diff.manipulative}
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+
+                              {/* Full Post-Lesson Teacher Log Directly Under Every Archived Session Card */}
+                              <div className="pt-4 border-t-2 border-orange-200/80 space-y-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-orange-950">
+                                    <ClipboardEdit className="w-4 h-4 text-orange-700" />
+                                    Post-Lesson Teacher Log — S{idx + 1} ({WEEKDAY_FULL_LABELS[day]})
+                                  </div>
+                                  {matchedLog && (
+                                    <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
+                                      <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-semibold text-slate-700">
+                                        Logged {formatUKDate(matchedLog.date)}
+                                      </span>
+                                      <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-bold text-emerald-900">
+                                        Attendance: {presentCount + lateCount}/
+                                        {matchedLog.pupilLogs.length}
+                                        {absentCount > 0 ? ` (${absentCount} absent)` : ""}
+                                        {lateCount > 0 ? ` (${lateCount} late)` : ""}
+                                      </span>
+                                      <span className="px-2 py-0.5 rounded bg-orange-50 border border-orange-200 font-bold text-orange-950">
+                                        Effort: {meanEffort}/3
+                                      </span>
+                                      <span className="px-2 py-0.5 rounded bg-teal-50 border border-teal-200 font-bold text-teal-950">
+                                        Understanding: {meanUnderstanding}/3
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
+
+                                {matchedLog ? (
+                                  <div className="space-y-3">
+                                    {matchedLog.teacherNotes && (
+                                      <div className="p-3.5 rounded-lg bg-orange-50/70 border border-orange-200 text-xs text-slate-900 leading-relaxed">
+                                        <div className="font-bold text-orange-950 mb-1">
+                                          Written Teacher Comments &amp; Next Steps
+                                        </div>
+                                        <p className="whitespace-pre-wrap">
+                                          {matchedLog.teacherNotes}
+                                        </p>
+                                      </div>
+                                    )}
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                                      {matchedLog.pupilLogs.map((pl) => {
+                                        const pup =
+                                          selectedArchive.pupilsSnapshot.find(
+                                            (p) => p.id === pl.pupilId
+                                          ) ??
+                                          activeGroup.pupils.find((p) => p.id === pl.pupilId);
+                                        return (
+                                          <div
+                                            key={pl.pupilId}
+                                            className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5"
+                                          >
+                                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                              <span className="font-bold text-slate-950">
+                                                {pup?.name ?? "Pupil"}
+                                              </span>
+                                              <span className="font-mono text-[11px] font-semibold text-slate-700 tabular-nums">
+                                                {pl.attendance === "Absent"
+                                                  ? "Absent"
+                                                  : `${pl.attendance} · Effort ${
+                                                      pl.effort ?? "—"
+                                                    }/3 · Und. ${pl.understanding ?? "—"}/3`}
+                                              </span>
+                                            </div>
+                                            {pl.chips.length > 0 && (
+                                              <div className="flex flex-wrap gap-1">
+                                                {pl.chips.map((chip) => (
+                                                  <span
+                                                    key={chip}
+                                                    className="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-medium text-slate-700"
+                                                  >
+                                                    {chip}
+                                                  </span>
+                                                ))}
+                                              </div>
+                                            )}
+                                            {pl.note && (
+                                              <p className="text-slate-800 leading-relaxed whitespace-pre-wrap">
+                                                {pl.note}
+                                              </p>
+                                            )}
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <p className="text-xs text-slate-500 italic bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5">
+                                    No Post-Lesson Teacher Log was recorded for this session in the archived week.
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+
+                      {/* Any extra logs recorded during the archived week not mapped to a specific day */}
+                      {extraLogs.length > 0 && (
+                        <div className="bg-white border border-orange-200 rounded-xl p-5 space-y-3">
+                          <h4 className="text-xs font-extrabold uppercase tracking-wide text-orange-950">
+                            Additional Post-Lesson Teacher Logs Recorded During W/C{" "}
+                            {selectedArchive.weekLabel}
+                          </h4>
+                          {extraLogs.map((log) => (
+                            <div
+                              key={log.id}
+                              className="p-3.5 rounded-lg bg-orange-50/40 border border-orange-200/80 space-y-2 text-xs"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-slate-950">
+                                <span>{log.lessonTitle}</span>
+                                <span className="font-mono text-[11px] text-slate-600">
+                                  {formatUKDate(log.date)}
+                                </span>
+                              </div>
+                              {log.teacherNotes && (
+                                <p className="text-slate-800 whitespace-pre-wrap leading-relaxed">
+                                  {log.teacherNotes}
+                                </p>
+                              )}
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                {log.pupilLogs.map((pl) => {
+                                  const pup =
+                                    selectedArchive.pupilsSnapshot.find(
+                                      (p) => p.id === pl.pupilId
+                                    ) ??
+                                    activeGroup.pupils.find((p) => p.id === pl.pupilId);
+                                  return (
+                                    <div
+                                      key={pl.pupilId}
+                                      className="p-2.5 rounded bg-white border border-slate-200"
+                                    >
+                                      <div className="font-bold text-slate-900">
+                                        {pup?.name ?? "Pupil"} ·{" "}
+                                        {pl.attendance === "Absent"
+                                          ? "Absent"
+                                          : `${pl.attendance} · Effort ${
+                                              pl.effort ?? "—"
+                                            }/3 · Und. ${pl.understanding ?? "—"}/3`}
+                                      </div>
+                                      {pl.note && (
+                                        <p className="text-slate-700 mt-1 whitespace-pre-wrap">
+                                          {pl.note}
+                                        </p>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            ) : (
+              <>
             <div className="bg-white border border-emerald-200/80 rounded-xl p-6 space-y-6">
               {/* Day Switcher Bar + Generate / Refresh Week's Lessons CTA */}
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
@@ -793,9 +1399,17 @@ export default function PlannerTab({
               </div>
 
               {/* Next Session Focus Reminder Banner */}
-              <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
-                <div className="text-xs font-bold text-amber-900">
-                  {WEEKDAY_FULL_LABELS[effectiveDay]} Focus Reminder
+              <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-amber-900">
+                    {WEEKDAY_FULL_LABELS[effectiveDay]} Focus Reminder
+                  </div>
+                  {groupLatestLogsCount > 0 && (
+                    <span className="px-2 py-0.5 rounded bg-white border border-amber-300 text-[10px] font-bold text-amber-900">
+                      Informed by latest {groupLatestLogsCount} Teacher{" "}
+                      {groupLatestLogsCount === 1 ? "Log" : "Logs"}
+                    </span>
+                  )}
                 </div>
                 <p className="text-sm text-amber-950 leading-relaxed">
                   {activeDayLesson.focusReminder}
@@ -1029,6 +1643,8 @@ export default function PlannerTab({
                   compact
                 />
               </div>
+            )}
+              </>
             )}
           </div>
         </div>
@@ -1295,6 +1911,18 @@ export default function PlannerTab({
             </div>
           </div>
         </div>
+      )}
+      {/* Management-Ready A4 Print View (Current Week, Archived Week, or All Archived Weeks Termly Log) */}
+      {printViewState && activeGroup && (
+        <PlannerWeekPrintView
+          schoolName={schoolName}
+          teacherName={teacherName}
+          groupName={activeGroup.name}
+          mode={printViewState.mode}
+          weeks={printViewState.weeks}
+          autoPrint={printViewState.autoPrint}
+          onClose={() => setPrintViewState(null)}
+        />
       )}
     </div>
   );

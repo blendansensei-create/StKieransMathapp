@@ -85,6 +85,7 @@ export default function TeacherLogTab({
   const [lessonTitle, setLessonTitle] = useState(() =>
     activeGroup ? getLessonForDay(activeGroup, getDefaultScheduledDay(activeGroup.schedule)).title : ""
   );
+  const [teacherNotes, setTeacherNotes] = useState("");
   const [rows, setRows] = useState<Record<string, PupilSessionLog>>(() =>
     buildInitialRows(activeGroup)
   );
@@ -101,6 +102,7 @@ export default function TeacherLogTab({
     setSessionDay(defaultDay);
     setRows(buildInitialRows(activeGroup));
     setLessonTitle(getLessonForDay(activeGroup, defaultDay).title);
+    setTeacherNotes("");
     setResultBanner(null);
   }, [activeGroup?.id]);
 
@@ -195,6 +197,7 @@ export default function TeacherLogTab({
       sessionDay: effectiveSessionDay,
       lessonTitle:
         lessonTitle.trim() || getLessonForDay(activeGroup, effectiveSessionDay).title,
+      ...(teacherNotes.trim() ? { teacherNotes: teacherNotes.trim() } : {}),
       createdAt: new Date().toISOString(),
       pupilLogs: activeGroup.pupils.map((p) => {
         const row = rows[p.id];
@@ -213,6 +216,7 @@ export default function TeacherLogTab({
 
     const result = await onSubmitSessionLog(entry);
     setSubmitting(false);
+    setTeacherNotes("");
 
     if (result.aiUpdated) {
       const updatedList = (result.updatedDays ?? upcomingDaysAfterLog)
@@ -538,6 +542,20 @@ export default function TeacherLogTab({
           })}
         </div>
 
+        {/* General Session Comments & Next Steps (Sent to Gemini + Archived in Weekly Evidence) */}
+        <div className="bg-white border border-orange-200/80 rounded-xl p-5 space-y-2">
+          <label className="block text-xs font-bold text-slate-800">
+            General Session Comments &amp; Next Steps (Passed to Gemini &amp; Saved to Weekly Archive)
+          </label>
+          <textarea
+            rows={2}
+            value={teacherNotes}
+            onChange={(e) => setTeacherNotes(e.target.value)}
+            placeholder="e.g., Group still hesitant bridging 100 on Base-10 mats — consolidate exchanging 10 tens for 1 hundred on Thursday before advancing to subtraction..."
+            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-orange-600"
+          />
+        </div>
+
         {/* Prominent Submit CTA */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-orange-50/60 border border-orange-200 rounded-xl p-5">
           <p className="text-xs text-slate-700 max-w-xl leading-relaxed">
@@ -591,6 +609,12 @@ export default function TeacherLogTab({
                       {formatUKDate(log.date)} · {presentCount}/{log.pupilLogs.length} attended
                     </div>
                   </div>
+                  {log.teacherNotes && (
+                    <div className="p-2.5 rounded-lg bg-amber-50/70 border border-amber-200/80 text-xs text-amber-950 leading-relaxed">
+                      <span className="font-bold text-amber-900">Session Comments &amp; Next Steps: </span>
+                      {log.teacherNotes}
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
                     {log.pupilLogs.map((pl) => {
                       const pupil = activeGroup.pupils.find((p) => p.id === pl.pupilId);

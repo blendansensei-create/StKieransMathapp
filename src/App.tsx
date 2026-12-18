@@ -62,11 +62,14 @@ import {
   buildStarterQuestionBank,
   buildStarterWeeklyLessons,
   computePupilAnalytics,
+  createWeeklyArchiveSnapshot,
   getDefaultScheduledDay,
   getLessonForDay,
+  getMondayOfWeekIso,
   getPupilAssessments,
   getRemainingScheduledDays,
   labelPupilAssessments,
+  upsertWeeklyArchive,
 } from "./utils/analytics";
 import {
   AutoBackupFileHandle,
@@ -174,6 +177,10 @@ function migrateHubState(parsed: HubState): HubState {
       pupils: migratedPupils,
       weeklyLessons: hydratedWeekly,
       nextLesson: firstLesson,
+      activeWeekCommencing: group.activeWeekCommencing ?? getMondayOfWeekIso(),
+      weeklyArchives: Array.isArray(group.weeklyArchives)
+        ? group.weeklyArchives
+        : demoGroup?.weeklyArchives ?? [],
     };
   });
 
@@ -744,7 +751,36 @@ export default function App() {
     }));
   }
 
+  // Manual snapshot: Save Current Week to History (weeklyArchives)
+  function handleSaveCurrentWeekToHistory(groupId: string) {
+    const group = hubState.groups.find((g) => g.id === groupId);
+    if (!group) return;
+    const snapshot = createWeeklyArchiveSnapshot(
+      group,
+      hubState.sessionLogs,
+      "manual"
+    );
+    setHubState((prev) => ({
+      ...prev,
+      groups: prev.groups.map((g) =>
+        g.id !== groupId
+          ? g
+          : {
+              ...g,
+              weeklyArchives: upsertWeeklyArchive(g.weeklyArchives, snapshot),
+            }
+      ),
+    }));
+    showToast(
+      "ok",
+      `Saved W/C ${snapshot.weekLabel} (${SCHEDULE_DAYS[group.schedule].length} sessions & ${snapshot.sessionLogs.length} ${
+        snapshot.sessionLogs.length === 1 ? "log" : "logs"
+      }) to ${group.name}'s Week History.`
+    );
+  }
+
   // Generate / Refresh full week's progressive lessons + 20–25 spiral question banks
+  // Automatically archives the current week into weeklyArchives before replacing it!
   async function handleGenerateWeekWithAI(
     groupId: string,
     overrideGroup?: SupportGroup,
@@ -762,7 +798,11 @@ export default function App() {
       const latestLog =
         hubState.sessionLogs
           .filter((l) => l.groupId === group.id)
-          .sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
+          .sort(
+            (a, b) =>
+              b.date.localeCompare(a.date) ||
+              (b.createdAt ?? "").localeCompare(a.createdAt ?? "")
+          )[0] ?? null;
 
       const generated = await requestWeeklyLessonsAI({
         apiKey: geminiKey,
@@ -782,6 +822,30 @@ export default function App() {
         hubState.sessionLogs
       );
 
+      // Automatically archive the completed/previous week right before replacing the active week
+      let archivedWeekLabel: string | null = null;
+      if (triggerSource === "Generate / Refresh Week's Lessons") {
+        const archiveEntry = createWeeklyArchiveSnapshot(
+          group,
+          hubState.sessionLogs,
+          "auto"
+        );
+        archivedWeekLabel = archiveEntry.weekLabel;
+        const currentMonday = getMondayOfWeekIso();
+        setHubState((prev) => ({
+          ...prev,
+          groups: prev.groups.map((g) =>
+            g.id !== group.id
+              ? g
+              : {
+                  ...g,
+                  activeWeekCommencing: currentMonday,
+                  weeklyArchives: upsertWeeklyArchive(g.weeklyArchives, archiveEntry),
+                }
+          ),
+        }));
+      }
+
       const firstDay = targetDays[0];
       mergeWeeklyLessonsIntoState(group.id, withSpiralBanks, firstDay);
       setSelectedDay(firstDay);
@@ -791,7 +855,9 @@ export default function App() {
       }
       showToast(
         "ok",
-        `Generated ${targetDays.length} progressive lessons & spiral question banks for ${group.name} (${targetDays.join(", ")}).`
+        archivedWeekLabel
+          ? `Archived W/C ${archivedWeekLabel} to Week History & generated ${targetDays.length} Teacher-Log-adapted lessons for ${group.name}.`
+          : `Generated ${targetDays.length} progressive lessons & spiral question banks for ${group.name} (${targetDays.join(", ")}).`
       );
     } catch (err) {
       setAiError(
@@ -1513,6 +1579,8 @@ export default function App() {
         <main className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 print:p-0 print:max-w-none">
           {activeTab === "planner" && (
             <PlannerTab
+              schoolName={hubState.schoolName}
+              teacherName={hubState.teacherName}
               groups={hubState.groups}
               assessments={hubState.assessments}
               sessionLogs={hubState.sessionLogs}
@@ -1540,6 +1608,7 @@ export default function App() {
                 setProfileCardTarget({ groupId, pupilId, autoPrint })
               }
               onGenerateWeekWithAI={(groupId) => handleGenerateWeekWithAI(groupId)}
+              onSaveWeekToHistory={handleSaveCurrentWeekToHistory}
               onRefreshPupilSnapshot={handleRefreshPupilSnapshot}
               aiUpdatingGroupId={aiUpdatingGroupId}
               refreshingSnapshotPupilId={refreshingSnapshotPupilId}

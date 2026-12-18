@@ -12,10 +12,41 @@ export interface ReleaseVersionEntry {
 
 export const RELEASE_NOTES: ReleaseVersionEntry[] = [
   {
+    version: "v1.7",
+    headline:
+      "Teacher-Log-Adapted Weekly Plans, Automatic Week History Archives & Management-Ready A4 Week Packs",
+    tag: "Current",
+    items: [
+      {
+        whatChanged:
+          "Audited and upgraded Generate / Refresh Week's Lessons so Gemini (gemini-3.5-flash-lite) explicitly receives the latest 3 Post-Lesson Teacher Logs (Effort ratings /3, Understanding ratings /3, Attendance, general Session Comments & Next Steps, and every pupil's written teacher note — all scrubbed through the pupil privacy layer). Gemini decides per session whether to Consolidate / Reteach or Advance to the next CCEA step and cites the specific teacher note inside each session's Focus Reminder box.",
+        whereToFind:
+          "Teacher Log tab → add General Session Comments & Next Steps + pupil notes; Planner tab → click Generate / Refresh Week's Lessons and inspect each session's Focus Reminder box.",
+      },
+      {
+        whatChanged:
+          "Added per-group weeklyArchives storage in localStorage: whenever you click Generate / Refresh Week's Lessons, the current week (W/C date, all S1/S2/S3+ sessions, CCEA objectives, pupil differentiation, and full Post-Lesson Teacher Logs) is automatically archived before the new week replaces it. You can also snapshot any week manually at any time.",
+        whereToFind:
+          "Planner tab → Week History toolbar at the top → click Save Current Week to History (or runs automatically whenever you refresh a week).",
+      },
+      {
+        whatChanged:
+          "Added a Week History Switcher (← Prev Week button, W/C dropdown, and Current Week button) with a subtle 'Archived Week — W/C [date] (Read-Only Evidence View)' banner. Every archived session card (S1, S2, S3...) displays full written teacher comments, next steps, Effort/Understanding ratings, and attendance underneath with nothing hidden or truncated.",
+        whereToFind:
+          "Planner tab → Week History bar right below the emerald header banner → click Prev Week or choose any W/C date from the dropdown.",
+      },
+      {
+        whatChanged:
+          "Added Management-Ready A4 Printing for both single weeks (Current or Archived) and a continuous termly log of All Archived Weeks. Clean @media print styling hides app navigation, sidebars, and buttons, formatting the St Kieran's Primary School header, CCEA objectives, 3-part lesson structures, individual pupil differentiation, and side-by-side Post-Lesson Teacher Logs cleanly on A4 paper.",
+        whereToFind:
+          "Planner tab header (top right) → click Print Week Pack or Print All Archived Weeks.",
+      },
+    ],
+  },
+  {
     version: "v1.6",
     headline:
       "Welcome Gate & 6-Digit Teacher PIN, Short iPad Result Codes & Redesigned Progress View",
-    tag: "Current",
     items: [
       {
         whatChanged:

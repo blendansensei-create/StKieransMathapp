@@ -2,6 +2,7 @@ import {
   HubState,
   LessonPlan,
   PTMAssessmentRecord,
+  SCHEDULE_DAYS,
   SessionLogEntry,
   SupportGroup,
 } from "../types";
@@ -2582,6 +2583,76 @@ export function createDemoHubState(): HubState {
     },
   ];
 
+  // Attach a realistic prior archived week (W/C 7 Dec 2026) to each sample group
+  // so teachers can immediately preview Prev Week, Read-Only Evidence View, and Print All Archived Weeks.
+  const DEMO_ARCHIVE_TEACHER_NOTES: Record<string, string> = {
+    "grp-p4-triangles":
+      "Strong hands-on engagement with Base-10 rods and analogue clocks. Callum R. and Leo B. still needed concrete prompts when bridging 100 (96 + 7) — consolidate exchanging 10 ones for 1 ten in Monday's warm-up before moving on to quarter-to clock times.",
+    "grp-p5-pentagons":
+      "High mental arithmetic pace once pupils paused to calculate unmarked jug/scale step sizes. Fionn C. still skipped Step 2 on one worded problem — embed the 2-step underline checklist across next week's sessions and advance Cormac B. to inverse fraction challenges.",
+    "grp-p6-hexagons":
+      "Polydron nets and 100-square percentage grids boosted accuracy sharply. Tiernan W. and Dara O. still mixed up 0.6 vs 0.45 and double-counted 3D prism edges — consolidate tenths/hundredths shading before advancing to obtuse angle estimation.",
+    "grp-p7-octagons":
+      "All five pupils demonstrated KS3-ready reasoning on coordinates and 20-step bar charts. Conall H. eliminated (x, y) reversals; advance group next week to inverse mean algebra and diagonal mirror symmetry proofs.",
+  };
+
+  const enrichedGroups: SupportGroup[] = groups.map((g) => {
+    const schedDays = SCHEDULE_DAYS[g.schedule];
+    const groupSampleLogs = sessionLogs.filter((l) => l.groupId === g.id);
+    const archivedLogs: SessionLogEntry[] = schedDays.slice(0, 2).map((day, idx) => {
+      const sourceLog = groupSampleLogs[idx] ?? groupSampleLogs[0];
+      const dayOffset = day === "Mon" ? 7 : day === "Tue" ? 8 : day === "Wed" ? 9 : day === "Thu" ? 10 : 11;
+      const dateStr = `2026-12-${String(dayOffset).padStart(2, "0")}`;
+      const lesson = g.weeklyLessons[day] ?? g.nextLesson;
+      return {
+        id: `log-arch-${g.id}-${day.toLowerCase()}`,
+        groupId: g.id,
+        date: dateStr,
+        sessionDay: day,
+        lessonTitle: lesson.title,
+        teacherNotes:
+          idx === 0
+            ? DEMO_ARCHIVE_TEACHER_NOTES[g.id]
+            : `Follow-up session built on Monday's concrete work. Most pupils showed steadier whiteboard working; review highlighted sticking points in next week's Session 1 warm-up.`,
+        createdAt: `${dateStr}T14:30:00.000Z`,
+        pupilLogs: sourceLog
+          ? sourceLog.pupilLogs.map((pl) => ({ ...pl, chips: [...pl.chips] }))
+          : g.pupils.map((p) => ({
+              pupilId: p.id,
+              attendance: "Present" as const,
+              effort: 3 as const,
+              understanding: 2 as const,
+              chips: ["Showed working clearly"],
+              note: "Engaged well with small-group manipulative prompts.",
+            })),
+      };
+    });
+
+    return {
+      ...g,
+      activeWeekCommencing: "2026-12-14",
+      weeklyArchives: [
+        {
+          id: `wk-${g.id}-2026-12-07`,
+          weekCommencing: "2026-12-07",
+          weekLabel: "7 Dec 2026",
+          archivedAt: "2026-12-11T15:15:00.000Z",
+          archiveTrigger: "auto",
+          currentFocus: g.currentFocus,
+          schedule: g.schedule,
+          timeSlot: g.timeSlot,
+          pupilsSnapshot: g.pupils.map((p) => ({
+            id: p.id,
+            name: p.name,
+            yearGroup: p.yearGroup,
+          })),
+          weeklyLessons: JSON.parse(JSON.stringify(g.weeklyLessons)),
+          sessionLogs: archivedLogs,
+        },
+      ],
+    };
+  });
+
   return {
     version: 1,
     schoolName: "St Kieran's Primary School",
@@ -2589,7 +2660,7 @@ export function createDemoHubState(): HubState {
     teacherName: "Mrs. McAllister (Numeracy Support)",
     principalSummary:
       "Small-group numeracy intervention across Primary 4, 5, 6, and 7 at St Kieran's Primary School spans both targeted foundational support (P4 Triangles & P6 Hexagons, SAS 78–89) and underachieving / high-potential bridging groups (P5 Pentagons & P7 Octagons, SAS 92–106 targeting 108–116+). Across all 20 pupils, formal GL Assessment PTM baselines guided sequenced 4-strand lessons with pre-loaded interactive projector visuals, lifting mean 12-question adaptive check-in accuracy from 59% in September to 78% in November.",
-    groups,
+    groups: enrichedGroups,
     assessments,
     sessionLogs,
   };

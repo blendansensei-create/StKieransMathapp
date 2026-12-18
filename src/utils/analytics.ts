@@ -18,6 +18,7 @@ import {
   TOOL_STRAND_MAP,
   WEEKDAY_FULL_LABELS,
   Weekday,
+  WeeklyArchiveEntry,
   WeeklySchedule,
   YEAR_GROUP_META,
   YearGroup,
@@ -989,3 +990,184 @@ export function formatUKDate(isoDate: string): string {
   const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
+
+function toIsoDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Returns the Monday ISO date (YYYY-MM-DD) for a given ISO date (or today if omitted).
+ */
+export function getMondayOfWeekIso(isoDate?: string): string {
+  let d: Date;
+  if (isoDate && /^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+    const [y, m, day] = isoDate.split("-").map(Number);
+    d = new Date(y, m - 1, day);
+  } else {
+    d = new Date();
+  }
+  const dayOfWeek = d.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  d.setDate(d.getDate() + diffToMonday);
+  return toIsoDate(d);
+}
+
+/**
+ * Returns the Monday..Sunday ISO range for a given Monday ISO date.
+ */
+export function getWeekCommencingRange(mondayIso: string): {
+  startIso: string;
+  endIso: string;
+} {
+  const normalizedMonday = getMondayOfWeekIso(mondayIso);
+  const [y, m, day] = normalizedMonday.split("-").map(Number);
+  const end = new Date(y, m - 1, day + 6);
+  return {
+    startIso: normalizedMonday,
+    endIso: toIsoDate(end),
+  };
+}
+
+/**
+ * Filters all session logs for a given group that fall inside the week commencing Monday ISO date.
+ */
+export function getLogsForWeek(
+  groupId: string,
+  mondayIso: string,
+  allLogs: SessionLogEntry[]
+): SessionLogEntry[] {
+  const { startIso, endIso } = getWeekCommencingRange(mondayIso);
+  return allLogs
+    .filter((l) => l.groupId === groupId && l.date >= startIso && l.date <= endIso)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
+}
+
+/**
+ * Matches the Post-Lesson Teacher Log recorded for a specific scheduled weekday within a week's logs.
+ */
+export function matchSessionLogForDay(
+  day: Weekday,
+  lessonTitle: string,
+  weekLogs: SessionLogEntry[]
+): SessionLogEntry | null {
+  if (weekLogs.length === 0) return null;
+  const byDay = weekLogs.filter(
+    (l) => l.sessionDay === day || getWeekdayFromIsoDate(l.date) === day
+  );
+  if (byDay.length > 0) {
+    return byDay[byDay.length - 1];
+  }
+  const cleanTitle = lessonTitle.trim().toLowerCase();
+  if (cleanTitle) {
+    const byTitle = weekLogs.find(
+      (l) => l.lessonTitle.trim().toLowerCase() === cleanTitle
+    );
+    if (byTitle) return byTitle;
+  }
+  return null;
+}
+
+/**
+ * Creates a deep, immutable WeeklyArchiveEntry snapshot of a group's current week
+ * including all scheduled sessions (S1/S2/S3...), CCEA objectives, pupil differentiation,
+ * and full Post-Lesson Teacher Logs recorded for that week.
+ */
+export function createWeeklyArchiveSnapshot(
+  group: SupportGroup,
+  allLogs: SessionLogEntry[],
+  trigger: "auto" | "manual",
+  weekCommencingOverride?: string
+): WeeklyArchiveEntry {
+  const mondayIso = getMondayOfWeekIso(
+    weekCommencingOverride ?? group.activeWeekCommencing
+  );
+  const schedDays = SCHEDULE_DAYS[group.schedule];
+  const clonedLessons: Partial<Record<Weekday, LessonPlan>> = {};
+  schedDays.forEach((day) => {
+    const lesson = getLessonForDay(group, day);
+    clonedLessons[day] = JSON.parse(JSON.stringify(lesson)) as LessonPlan;
+  });
+
+  // Collect all logs recorded during this week; if none match the exact calendar week yet,
+  // also check logs whose lesson titles match any session in this active week.
+  let weekLogs = getLogsForWeek(group.id, mondayIso, allLogs);
+  if (weekLogs.length === 0) {
+    const lessonTitles = new Set(
+      Object.values(clonedLessons)
+        .filter((l): l is LessonPlan => Boolean(l))
+        .map((l) => l.title.trim().toLowerCase())
+    );
+    const titleMatched = allLogs
+      .filter(
+        (l) =>
+          l.groupId === group.id &&
+          lessonTitles.has(l.lessonTitle.trim().toLowerCase())
+      )
+      .sort((a, b) => a.date.localeCompare(b.date));
+    if (titleMatched.length > 0) {
+      weekLogs = titleMatched;
+    }
+  }
+
+  return {
+    id: `wk-${group.id}-${mondayIso}-${Date.now()}`,
+    weekCommencing: mondayIso,
+    weekLabel: formatUKDate(mondayIso),
+    archivedAt: new Date().toISOString(),
+    archiveTrigger: trigger,
+    currentFocus: group.currentFocus,
+    schedule: group.schedule,
+    timeSlot: group.timeSlot,
+    pupilsSnapshot: group.pupils.map((p) => ({
+      id: p.id,
+      name: p.name,
+      yearGroup: p.yearGroup,
+    })),
+    weeklyLessons: clonedLessons,
+    sessionLogs: JSON.parse(JSON.stringify(weekLogs)) as SessionLogEntry[],
+  };
+}
+
+/**
+ * Inserts a newly archived week into group.weeklyArchives (newest first).
+ * If an archive for the exact same weekCommencing already exists with identical lesson titles,
+ * updates that week's snapshot in place so repeated refreshes do not create clutter; otherwise appends cleanly.
+ */
+export function upsertWeeklyArchive(
+  existing: WeeklyArchiveEntry[] | undefined,
+  entry: WeeklyArchiveEntry
+): WeeklyArchiveEntry[] {
+  const list = Array.isArray(existing) ? [...existing] : [];
+  const sameWeekIdx = list.findIndex(
+    (a) => a.weekCommencing === entry.weekCommencing
+  );
+
+  if (sameWeekIdx >= 0) {
+    const prev = list[sameWeekIdx];
+    const prevTitles = Object.values(prev.weeklyLessons)
+      .map((l) => l?.title ?? "")
+      .join("|");
+    const nextTitles = Object.values(entry.weeklyLessons)
+      .map((l) => l?.title ?? "")
+      .join("|");
+    if (prevTitles === nextTitles) {
+      // Same week & same lesson plan — refresh logs & metadata in place
+      list[sameWeekIdx] = { ...entry, id: prev.id };
+      return list.sort(
+        (a, b) =>
+          b.weekCommencing.localeCompare(a.weekCommencing) ||
+          b.archivedAt.localeCompare(a.archivedAt)
+      );
+    }
+  }
+
+  return [entry, ...list].sort(
+    (a, b) =>
+      b.weekCommencing.localeCompare(a.weekCommencing) ||
+      b.archivedAt.localeCompare(a.archivedAt)
+  );
+}
+

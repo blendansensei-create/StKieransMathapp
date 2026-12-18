@@ -80,4 +80,29 @@
     padding: 0 !important;
     margin: 0 !important;
   }
+
+  /* When printing a Management-Ready Planner Week Pack (Current, Archived, or All Archived Weeks) */
+  body.printing-planner-pack .app-main-shell {
+    display: none !important;
+  }
+
+  body.printing-planner-pack .planner-pack-print-overlay {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    height: auto !important;
+  }
+
+  body.printing-planner-pack .planner-pack-sheet {
+    max-width: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+  }
 }
