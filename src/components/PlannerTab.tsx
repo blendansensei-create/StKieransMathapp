@@ -636,7 +636,7 @@ export default function PlannerTab({
               type="button"
               onClick={() => onSaveWeekToHistory(activeGroup.id)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-xs font-bold text-emerald-950 hover:bg-emerald-100 transition-colors whitespace-nowrap"
-              title="Manually snapshot the active week's lessons, differentiation, and Teacher Logs into Week History"
+              title="Manually snapshot the active week's lessons, differentiation, and Evaluations into Week History"
             >
               <Archive className="w-3.5 h-3.5 text-emerald-700" />
               Save Current Week to History
@@ -965,8 +965,8 @@ export default function PlannerTab({
                         ? "Auto-archived before week refresh"
                         : "Saved manually"}{" "}
                       on {formatUKDate(selectedArchive.archivedAt.slice(0, 10))} ·{" "}
-                      {selectedArchive.sessionLogs.length} Post-Lesson Teacher{" "}
-                      {selectedArchive.sessionLogs.length === 1 ? "Log" : "Logs"} captured
+                      {selectedArchive.sessionLogs.length} Post-Lesson{" "}
+                      {selectedArchive.sessionLogs.length === 1 ? "Evaluation" : "Evaluations"} captured
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1155,7 +1155,7 @@ export default function PlannerTab({
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-orange-950">
                                     <ClipboardEdit className="w-4 h-4 text-orange-700" />
-                                    Post-Lesson Teacher Log — S{idx + 1} ({WEEKDAY_FULL_LABELS[day]})
+                                    Post-Lesson Evaluation — S{idx + 1} ({WEEKDAY_FULL_LABELS[day]})
                                   </div>
                                   {matchedLog && (
                                     <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
@@ -1239,7 +1239,7 @@ export default function PlannerTab({
                                   </div>
                                 ) : (
                                   <p className="text-xs text-slate-500 italic bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5">
-                                    No Post-Lesson Teacher Log was recorded for this session in the archived week.
+                                    No Post-Lesson Evaluation was recorded for this session in the archived week.
                                   </p>
                                 )}
                               </div>
@@ -1252,7 +1252,7 @@ export default function PlannerTab({
                       {extraLogs.length > 0 && (
                         <div className="bg-white border border-orange-200 rounded-xl p-5 space-y-3">
                           <h4 className="text-xs font-extrabold uppercase tracking-wide text-orange-950">
-                            Additional Post-Lesson Teacher Logs Recorded During W/C{" "}
+                            Additional Post-Lesson Evaluations Recorded During W/C{" "}
                             {selectedArchive.weekLabel}
                           </h4>
                           {extraLogs.map((log) => (
@@ -1525,7 +1525,7 @@ export default function PlannerTab({
                         Individual Pupil Differentiation — {WEEKDAY_FULL_LABELS[effectiveDay]}
                       </h4>
                       <span className="text-xs text-slate-500">
-                        Tailored from GL PTM SAS, Check-in errors &amp; Teacher Logs
+                        Tailored from GL PTM SAS, Check-in errors &amp; Evaluations
                       </span>
                     </div>
 

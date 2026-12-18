@@ -121,7 +121,7 @@ export default function PlannerWeekPrintView({
                 : `A4 Management Week Pack — ${groupName} (W/C ${weeks[0]?.weekLabel ?? ""})`}
             </div>
             <p className="text-xs text-slate-500">
-              Clean A4 print layout with school header, 3-part session plans, pupil differentiation, and side-by-side Post-Lesson Teacher Logs.
+              Clean A4 print layout with school header, 3-part session plans, pupil differentiation, and side-by-side Post-Lesson Evaluations.
             </p>
           </div>
         </div>
@@ -353,7 +353,7 @@ export default function PlannerWeekPrintView({
                         <div className="md:col-span-5 print:col-span-5 p-3.5 bg-slate-50/40 space-y-2.5 text-xs">
                           <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-1.5">
                             <span className="text-[10px] font-extrabold uppercase tracking-wide text-orange-900">
-                              Post-Lesson Teacher Log
+                              Post-Lesson Evaluation
                             </span>
                             {matchedLog && (
                               <span className="text-[10px] font-mono text-slate-600 tabular-nums">
@@ -447,7 +447,7 @@ export default function PlannerWeekPrintView({
                           ) : (
                             <div className="space-y-2 text-[11px] text-slate-500">
                               <p className="italic">
-                                No digital Post-Lesson Teacher Log recorded for this session yet. Use the space below for handwritten classroom notes:
+                                No digital Post-Lesson Evaluation recorded for this session yet. Use the space below for handwritten classroom notes:
                               </p>
                               <div className="space-y-1.5 pt-1">
                                 {week.pupils.map((p) => (
@@ -483,7 +483,7 @@ export default function PlannerWeekPrintView({
               {extraLogs.length > 0 && (
                 <section className="print-break-inside-avoid border border-orange-200 rounded-xl p-4 bg-orange-50/30 space-y-2.5 text-xs">
                   <h3 className="text-xs font-extrabold uppercase tracking-wide text-orange-900">
-                    Additional Post-Lesson Teacher Logs — W/C {week.weekLabel}
+                    Additional Post-Lesson Evaluations — W/C {week.weekLabel}
                   </h3>
                   {extraLogs.map((log) => (
                     <div

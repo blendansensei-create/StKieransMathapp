@@ -111,7 +111,7 @@ export default function TeacherLogTab({
       <div className="bg-white border border-slate-200 rounded-xl p-10 text-center max-w-xl mx-auto">
         <h2 className="text-xl font-bold text-slate-900 mb-2">No Groups Available</h2>
         <p className="text-sm text-slate-600">
-          Create a numeracy support group in the Planner tab first to log sessions.
+          Create a numeracy support group in the Planner tab first to record evaluations.
         </p>
       </div>
     );
@@ -224,13 +224,13 @@ export default function TeacherLogTab({
         .join(", ");
       setResultBanner({
         type: "success",
-        message: `Session log saved for ${activeGroup.name} (${WEEKDAY_FULL_LABELS[effectiveSessionDay]}). Gemini automatically adapted the remaining upcoming lessons (${updatedList}) with individual pupil differentiation.`,
+        message: `Evaluation saved for ${activeGroup.name} (${WEEKDAY_FULL_LABELS[effectiveSessionDay]}). Gemini automatically adapted the remaining upcoming lessons (${updatedList}) with individual pupil differentiation.`,
         nextDay: (result.updatedDays ?? upcomingDaysAfterLog)[0],
       });
     } else {
       setResultBanner({
         type: "partial",
-        message: `Session log saved locally for ${activeGroup.name}, but the Gemini planner progression could not complete: ${result.aiError ?? "Unknown error"}`,
+        message: `Evaluation saved locally for ${activeGroup.name}, but the Gemini planner progression could not complete: ${result.aiError ?? "Unknown error"}`,
         nextDay: upcomingDaysAfterLog[0],
       });
     }
@@ -248,10 +248,10 @@ export default function TeacherLogTab({
       <div className={`rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${theme.bannerClasses}`}>
         <div>
           <p className={`text-xs font-semibold mb-1 ${theme.bannerKicker}`}>
-            Fast Post-Session Capture · Auto-Adapts Remaining Weekly Lessons &amp; Spiral Question Banks
+            Post-Session Evaluation · Auto-Adapts Remaining Weekly Lessons &amp; Spiral Question Banks
           </p>
           <h1 className={`text-2xl sm:text-3xl font-bold tracking-tight ${theme.bannerTitle}`}>
-            Post-Lesson Teacher Log
+            Evaluation
           </h1>
         </div>
 
@@ -545,7 +545,7 @@ export default function TeacherLogTab({
         {/* General Session Comments & Next Steps (Sent to Gemini + Archived in Weekly Evidence) */}
         <div className="bg-white border border-orange-200/80 rounded-xl p-5 space-y-2">
           <label className="block text-xs font-bold text-slate-800">
-            General Session Comments &amp; Next Steps (Passed to Gemini &amp; Saved to Weekly Archive)
+            General Evaluation Comments &amp; Next Steps (Passed to Gemini &amp; Saved to Weekly Archive)
           </label>
           <textarea
             rows={2}
@@ -578,7 +578,7 @@ export default function TeacherLogTab({
             ) : (
               <>
                 <Sparkles className="w-4 h-4" />
-                Save Log &amp; Adapt Upcoming Lessons
+                Save Evaluation &amp; Adapt Upcoming Lessons
               </>
             )}
           </button>
@@ -590,7 +590,7 @@ export default function TeacherLogTab({
         <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-200">
             <h2 className="text-base font-bold text-slate-900">
-              Recent Logged Sessions — {activeGroup.name} ({groupHistory.length})
+              Recent Evaluations — {activeGroup.name} ({groupHistory.length})
             </h2>
           </div>
           <div className="divide-y divide-slate-200">

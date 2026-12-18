@@ -215,7 +215,7 @@ const NAV_TABS: Array<{
 }> = [
   { id: "planner", label: "Planner", icon: CalendarDays },
   { id: "projector", label: "Lessons", icon: MonitorPlay },
-  { id: "log", label: "Teacher Log", icon: ClipboardEdit },
+  { id: "log", label: "Evaluation", icon: ClipboardEdit },
   { id: "progress", label: "Progress", icon: BarChart3 },
   { id: "assessment", label: "Assessment", icon: ClipboardCheck },
   { id: "report", label: "Term Report", icon: FileText },

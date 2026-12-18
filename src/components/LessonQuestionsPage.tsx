@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Calculator,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -7,16 +8,25 @@ import {
   EyeOff,
   List,
   Loader2,
+  Maximize2,
+  Minimize2,
+  PenTool,
   Plus,
   RotateCcw,
-  Sparkles,
 } from "lucide-react";
 import { SpiralQuestionBank, Weekday } from "../types";
 import {
   EnrichedLessonQuestion,
   buildEnrichedQuestionList,
 } from "../utils/questionEnhancer";
+import { buildVisualWorkingPlan } from "../utils/visualWorkingBuilder";
 import SpiralQuestionVisualCard from "./SpiralQuestionVisualCard";
+import VisualWorkingPanel from "./VisualWorkingPanel";
+import WhiteboardInkOverlay, {
+  BOARD_PEN_COLOURS,
+  InkStroke,
+  WhiteboardPenBar,
+} from "./WhiteboardInkOverlay";
 
 export type QuestionMixFilter = "mixed" | "today" | "prior";
 
@@ -48,12 +58,24 @@ export default function LessonQuestionsPage({
   onGenerateMore,
 }: LessonQuestionsPageProps) {
   const sessionKey = `${groupId}:${day}`;
+  const stageRootRef = useRef<HTMLElement | null>(null);
 
   const [mixFilter, setMixFilter] = useState<QuestionMixFilter>("mixed");
   const [showQuestionList, setShowQuestionList] = useState<boolean>(false);
   const [peekListAnswers, setPeekListAnswers] = useState<boolean>(false);
   const [revealAnswer, setRevealAnswer] = useState<boolean>(false);
+  const [showWorking, setShowWorking] = useState<boolean>(false);
   const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
+
+  // Whiteboard Drawing Overlay state
+  const [writeMode, setWriteMode] = useState<boolean>(false);
+  const [penColor, setPenColor] = useState<string>(BOARD_PEN_COLOURS[0].hex);
+  const [isEraser, setIsEraser] = useState<boolean>(false);
+  const [strokes, setStrokes] = useState<InkStroke[]>([]);
+  const [autoClearOnNext, setAutoClearOnNext] = useState<boolean>(true);
+
+  // Full-Screen Whiteboard Mode (Fullscreen API + CSS full-viewport fallback)
+  const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
 
   // Store hidden (asked/done) question IDs per group+day so nothing is ever permanently deleted
   const [hiddenBySession, setHiddenBySession] = useState<Record<string, string[]>>({});
@@ -90,7 +112,7 @@ export default function LessonQuestionsPage({
 
   const hiddenCountInFilter = allFilteredItems.length - visibleItems.length;
 
-  // Resolve active item: if activeQuestionId is explicitly selected (even if hidden via Jump List), show it; otherwise first visible item
+  // Resolve active item
   const activeItem: EnrichedLessonQuestion | null = useMemo(() => {
     if (allFilteredItems.length === 0) return null;
     if (activeQuestionId) {
@@ -100,7 +122,6 @@ export default function LessonQuestionsPage({
       if (exact && !hiddenIds.has(exact.question.id)) {
         return exact;
       }
-      // If teacher intentionally jumped to a hidden question from the list, allow viewing it
       if (exact && showQuestionList) {
         return exact;
       }
@@ -108,16 +129,82 @@ export default function LessonQuestionsPage({
     return visibleItems[0] ?? null;
   }, [allFilteredItems, visibleItems, activeQuestionId, hiddenIds, showQuestionList]);
 
-  // Reset answer reveal whenever active question, filter, or session changes
+  // Structured Visual Working plan for the active question
+  const visualWorkingPlan = useMemo(() => {
+    if (!activeItem) return null;
+    return buildVisualWorkingPlan(activeItem.question, activeItem.visual);
+  }, [activeItem]);
+
+  // Reset answer reveal, working panel, and optionally ink whenever active question changes
   useEffect(() => {
     setRevealAnswer(false);
+    setShowWorking(false);
+    if (autoClearOnNext) {
+      setStrokes([]);
+    }
   }, [activeItem?.question.id, mixFilter, sessionKey]);
 
-  // Reset active question ID when switching group/day
+  // Reset active question ID & ink when switching group/day
   useEffect(() => {
     setActiveQuestionId(null);
     setRevealAnswer(false);
+    setShowWorking(false);
+    setStrokes([]);
   }, [sessionKey]);
+
+  // Sync browser Fullscreen API exit (e.g., user presses Esc in OS fullscreen)
+  useEffect(() => {
+    function handleFullscreenChange() {
+      if (!document.fullscreenElement) {
+        setIsFullScreen(false);
+      }
+    }
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () =>
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
+
+  // Lock body scroll during CSS full-screen whiteboard overlay
+  useEffect(() => {
+    if (!isFullScreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isFullScreen]);
+
+  const enterFullScreen = useCallback(async () => {
+    setIsFullScreen(true);
+    setShowQuestionList(false);
+    try {
+      const el = stageRootRef.current;
+      if (el && typeof el.requestFullscreen === "function" && !document.fullscreenElement) {
+        await el.requestFullscreen();
+      }
+    } catch {
+      // CSS full-viewport overlay fallback is already active
+    }
+  }, []);
+
+  const exitFullScreen = useCallback(async () => {
+    setIsFullScreen(false);
+    try {
+      if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Already exited CSS fallback
+    }
+  }, []);
+
+  const toggleFullScreen = useCallback(() => {
+    if (isFullScreen) {
+      void exitFullScreen();
+    } else {
+      void enterFullScreen();
+    }
+  }, [isFullScreen, enterFullScreen, exitFullScreen]);
 
   // Index within visible items for clean "Question X of Y" display
   const activeVisibleIdx = activeItem
@@ -127,6 +214,10 @@ export default function LessonQuestionsPage({
   function stepQuestion(delta: number) {
     if (visibleItems.length === 0) return;
     setRevealAnswer(false);
+    setShowWorking(false);
+    if (autoClearOnNext) {
+      setStrokes([]);
+    }
     if (activeVisibleIdx === -1) {
       setActiveQuestionId(
         delta >= 0
@@ -150,7 +241,6 @@ export default function LessonQuestionsPage({
       return { ...prev, [sessionKey]: nextList };
     });
 
-    // If hiding the currently displayed question, advance smoothly to the next remaining visible question
     if (!currentlyHidden && activeItem?.question.id === questionId) {
       const remaining = visibleItems.filter((i) => i.question.id !== questionId);
       if (remaining.length > 0) {
@@ -161,6 +251,8 @@ export default function LessonQuestionsPage({
         setActiveQuestionId(null);
       }
       setRevealAnswer(false);
+      setShowWorking(false);
+      if (autoClearOnNext) setStrokes([]);
     }
   }
 
@@ -172,7 +264,38 @@ export default function LessonQuestionsPage({
     }));
   }
 
-  // Keyboard shortcuts (Left / Right arrow to step questions) when not typing in an input
+  function handleAddStroke(stroke: InkStroke) {
+    setStrokes((prev) => [...prev, stroke]);
+  }
+
+  function handleUndoStroke() {
+    setStrokes((prev) => prev.slice(0, -1));
+  }
+
+  function handleClearInk() {
+    setStrokes([]);
+  }
+
+  function handleToggleRevealAnswer() {
+    setRevealAnswer((prev) => {
+      const next = !prev;
+      if (!next) {
+        setShowWorking(false);
+      }
+      return next;
+    });
+  }
+
+  function handleToggleShowWorking() {
+    if (!revealAnswer) {
+      setRevealAnswer(true);
+      setShowWorking(true);
+      return;
+    }
+    setShowWorking((v) => !v);
+  }
+
+  // Keyboard shortcuts (Left / Right arrow to step questions; Esc exits Full Screen)
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
@@ -184,7 +307,9 @@ export default function LessonQuestionsPage({
       ) {
         return;
       }
-      if (event.key === "ArrowRight") {
+      if (event.key === "Escape" && isFullScreen) {
+        void exitFullScreen();
+      } else if (event.key === "ArrowRight") {
         stepQuestion(1);
       } else if (event.key === "ArrowLeft") {
         stepQuestion(-1);
@@ -192,97 +317,128 @@ export default function LessonQuestionsPage({
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [visibleItems, activeVisibleIdx]);
+  }, [visibleItems, activeVisibleIdx, isFullScreen, exitFullScreen, autoClearOnNext]);
 
   const isActiveHidden = activeItem ? hiddenIds.has(activeItem.question.id) : false;
 
   return (
     <div className="space-y-5">
-      {/* Top Questions Control Strip: Mix Selector + Show/Hide Question List + Generate More */}
-      <div className="bg-[#FFFBEB]/95 border-2 border-amber-200/90 rounded-3xl px-4 sm:px-5 py-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        {/* Quick Mix / Filter Selector: Mixed | Today's Topic | Prior Topics */}
-        <div
-          className="inline-flex flex-wrap items-center gap-1 p-1 bg-white border-2 border-amber-200/90 rounded-2xl"
-          role="tablist"
-          aria-label="Filter question mix"
-        >
-          {MIX_OPTIONS.map((opt) => {
-            const active = mixFilter === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  setMixFilter(opt.id);
-                  setActiveQuestionId(null);
-                }}
-                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
-                  active
-                    ? "bg-[#1E293B] text-white shadow-sm"
-                    : "text-[#1E293B] hover:bg-amber-50"
-                }`}
-              >
-                {opt.label}{" "}
-                <span
-                  className={`ml-1 font-mono text-xs tabular-nums ${
-                    active ? "text-teal-300" : "text-slate-500"
+      {/* Top Questions Control Strip (Hidden when Full-Screen Whiteboard Mode is active) */}
+      {!isFullScreen && (
+        <div className="bg-[#FFFBEB]/95 border-2 border-amber-200/90 rounded-3xl px-4 sm:px-5 py-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          {/* Quick Mix / Filter Selector: Mixed | Today's Topic | Prior Topics */}
+          <div
+            className="inline-flex flex-wrap items-center gap-1 p-1 bg-white border-2 border-amber-200/90 rounded-2xl"
+            role="tablist"
+            aria-label="Filter question mix"
+          >
+            {MIX_OPTIONS.map((opt) => {
+              const active = mixFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setMixFilter(opt.id);
+                    setActiveQuestionId(null);
+                  }}
+                  className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+                    active
+                      ? "bg-[#1E293B] text-white shadow-sm"
+                      : "text-[#1E293B] hover:bg-amber-50"
                   }`}
                 >
-                  ({counts[opt.id]})
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  {opt.label}{" "}
+                  <span
+                    className={`ml-1 font-mono text-xs tabular-nums ${
+                      active ? "text-teal-300" : "text-slate-500"
+                    }`}
+                  >
+                    ({counts[opt.id]})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-        {/* Right Controls: Hidden Count Restore + Show/Hide Question List + Generate More */}
-        <div className="flex flex-wrap items-center gap-2">
-          {hiddenCountInFilter > 0 && (
+          {/* Right Controls: Write on Board + Full Screen + Hidden Restore + Question List + Add Fresh Qs */}
+          <div className="flex flex-wrap items-center gap-2">
+            {activeItem && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setWriteMode((v) => !v)}
+                  aria-pressed={writeMode}
+                  className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl border-2 text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+                    writeMode
+                      ? "bg-[#0F766E] text-white border-[#0F766E] shadow-sm"
+                      : "bg-white text-[#1E293B] border-teal-300 hover:bg-teal-50"
+                  }`}
+                  title="Draw and model directly over the question stage"
+                >
+                  <PenTool className="w-4 h-4" />
+                  {writeMode ? "Writing On" : "Write on Board"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleFullScreen}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl border-2 border-slate-300 bg-white text-xs sm:text-sm font-extrabold text-[#1E293B] hover:bg-slate-50 transition-all whitespace-nowrap"
+                  title="Expand question and whiteboard canvas to full screen"
+                >
+                  <Maximize2 className="w-4 h-4" />
+                  Full Screen
+                </button>
+              </>
+            )}
+
+            {hiddenCountInFilter > 0 && (
+              <button
+                type="button"
+                onClick={showAllHiddenInFilter}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl border-2 border-amber-300 bg-amber-50 text-xs font-extrabold text-[#92400E] hover:bg-amber-100 transition-colors whitespace-nowrap"
+                title="Restore all hidden/asked questions back into the active rotation"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Show {hiddenCountInFilter} Hidden
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={showAllHiddenInFilter}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl border-2 border-amber-300 bg-amber-50 text-xs font-extrabold text-[#92400E] hover:bg-amber-100 transition-colors whitespace-nowrap"
-              title="Restore all hidden/asked questions back into the active rotation"
+              onClick={() => setShowQuestionList((v) => !v)}
+              aria-expanded={showQuestionList}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+                showQuestionList
+                  ? "bg-[#1E293B] text-white border-[#1E293B] shadow-sm"
+                  : "bg-white text-[#1E293B] border-sky-200 hover:bg-sky-50"
+              }`}
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Show {hiddenCountInFilter} Hidden
+              <List className="w-4 h-4" />
+              {showQuestionList ? "Hide Question List" : "Show Question List"}
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={() => setShowQuestionList((v) => !v)}
-            aria-expanded={showQuestionList}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
-              showQuestionList
-                ? "bg-[#0F766E] text-white border-[#0F766E] shadow-sm"
-                : "bg-white text-[#1E293B] border-sky-200 hover:bg-sky-50"
-            }`}
-          >
-            <List className="w-4 h-4" />
-            {showQuestionList ? "Hide Question List" : "Show Question List"}
-          </button>
-
-          <button
-            type="button"
-            disabled={generatingMore}
-            onClick={onGenerateMore}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl border-2 border-emerald-600/30 bg-emerald-50 text-xs sm:text-sm font-extrabold text-emerald-950 hover:bg-emerald-100 disabled:opacity-60 transition-colors whitespace-nowrap"
-          >
-            {generatingMore ? (
-              <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
-            ) : (
-              <Plus className="w-4 h-4 text-emerald-700" />
-            )}
-            {generatingMore ? "Generating..." : "Add Fresh Qs"}
-          </button>
+            <button
+              type="button"
+              disabled={generatingMore}
+              onClick={onGenerateMore}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl border-2 border-emerald-600/30 bg-emerald-50 text-xs sm:text-sm font-extrabold text-emerald-950 hover:bg-emerald-100 disabled:opacity-60 transition-colors whitespace-nowrap"
+            >
+              {generatingMore ? (
+                <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
+              ) : (
+                <Plus className="w-4 h-4 text-emerald-700" />
+              )}
+              {generatingMore ? "Generating..." : "Add Fresh Qs"}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Collapsible Jump-To Question List (Defaults Closed; Reversible Hide/Show per Question) */}
-      {showQuestionList && (
+      {/* Collapsible Jump-To Question List (Defaults Closed; Hidden in Full Screen) */}
+      {!isFullScreen && showQuestionList && (
         <section
           aria-label="Question list"
           className="bg-white border-2 border-sky-200 rounded-3xl p-4 sm:p-5 shadow-md space-y-4"
@@ -346,6 +502,8 @@ export default function LessonQuestionsPage({
                     onClick={() => {
                       setActiveQuestionId(item.question.id);
                       setRevealAnswer(false);
+                      setShowWorking(false);
+                      if (autoClearOnNext) setStrokes([]);
                       setShowQuestionList(false);
                     }}
                     className="flex-1 text-left min-w-0 space-y-1.5"
@@ -427,20 +585,25 @@ export default function LessonQuestionsPage({
         </section>
       )}
 
-      {/* Dedicated Full-Screen Centred Promethean-Board Stage */}
+      {/* Dedicated Promethean-Board Stage (Expands to Full-Viewport Whiteboard Mode when isFullScreen = true) */}
       {activeItem ? (
         <section
+          ref={stageRootRef}
           aria-label="Active classroom question"
-          className="bg-[#FFFBEB] border-2 border-amber-200/90 rounded-3xl p-5 sm:p-8 lg:p-10 shadow-md"
+          className={
+            isFullScreen
+              ? "fixed inset-0 z-50 bg-[#FFFDF7] flex flex-col justify-between overflow-hidden"
+              : "bg-[#FFFBEB] border-2 border-amber-200/90 rounded-3xl p-5 sm:p-8 lg:p-10 shadow-md"
+          }
         >
-          <div className="max-w-4xl mx-auto space-y-7">
-            {/* Clean Unboxed Metadata Row + Reversible Hide/Show Toggle */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-amber-200/80">
+          {/* FULL-SCREEN MINIMAL FLOATING TOP BAR */}
+          {isFullScreen && (
+            <div className="relative z-30 px-5 sm:px-8 py-3 bg-[#FFFBEB]/95 border-b border-amber-200/90 flex flex-wrap items-center justify-between gap-3 shrink-0">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-bold text-slate-600">
                 <span className="font-mono font-extrabold text-[#1E293B] tabular-nums">
                   {activeVisibleIdx >= 0
                     ? `Question ${activeVisibleIdx + 1} of ${visibleItems.length}`
-                    : "Hidden Question Preview"}
+                    : "Hidden Question"}
                 </span>
                 <span aria-hidden="true" className="text-slate-400">
                   ·
@@ -460,44 +623,177 @@ export default function LessonQuestionsPage({
                 <span className="text-[#1E293B] font-extrabold">
                   {activeItem.verifiedTopicTag}
                 </span>
-                <span aria-hidden="true" className="text-slate-400">
-                  ·
-                </span>
-                <span className="text-xs font-semibold text-slate-500">
-                  {MODALITY_LABELS[activeItem.modality]}
-                </span>
               </div>
 
-              <button
-                type="button"
-                onClick={() => toggleHideQuestion(activeItem.question.id)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 text-xs font-extrabold transition-colors whitespace-nowrap ${
-                  isActiveHidden
-                    ? "bg-emerald-50 border-emerald-400 text-emerald-900 hover:bg-emerald-100"
-                    : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-[#1E293B]"
-                }`}
-                title={
-                  isActiveHidden
-                    ? "Restore this question to active rotation"
-                    : "Hide this question (marks it asked without deleting)"
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setWriteMode((v) => !v)}
+                  aria-pressed={writeMode}
+                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+                    writeMode
+                      ? "bg-[#0F766E] text-white border-[#0F766E] shadow-xs"
+                      : "bg-white text-[#1E293B] border-teal-300 hover:bg-teal-50"
+                  }`}
+                >
+                  <PenTool className="w-4 h-4" />
+                  {writeMode ? "Writing On" : "Write on Board"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleFullScreen}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1E293B] text-white text-xs sm:text-sm font-extrabold hover:bg-slate-800 transition-colors whitespace-nowrap"
+                >
+                  <Minimize2 className="w-4 h-4" />
+                  Exit Full Screen
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* MAIN WORKSPACE WRAPPER */}
+          <div
+            className={
+              isFullScreen
+                ? "relative flex-1 overflow-hidden whiteboard-grid"
+                : "max-w-4xl mx-auto space-y-6"
+            }
+          >
+            {/* Full-Screen Transparent Drawing Overlay (covers ENTIRE visible whiteboard area) */}
+            {isFullScreen && (
+              <WhiteboardInkOverlay
+                active={writeMode}
+                strokes={strokes}
+                penColor={penColor}
+                isEraser={isEraser}
+                onAddStroke={handleAddStroke}
+              />
+            )}
+
+            <div
+              className={
+                isFullScreen
+                  ? "h-full w-full overflow-y-auto flex flex-col px-6 sm:px-14 py-8"
+                  : "space-y-6"
+              }
+            >
+              {/* Normal-mode Metadata Row + Quick Hide Question Toggle */}
+              {!isFullScreen && (
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-amber-200/80">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-bold text-slate-600">
+                    <span className="font-mono font-extrabold text-[#1E293B] tabular-nums">
+                      {activeVisibleIdx >= 0
+                        ? `Question ${activeVisibleIdx + 1} of ${visibleItems.length}`
+                        : "Hidden Question Preview"}
+                    </span>
+                    <span aria-hidden="true" className="text-slate-400">
+                      ·
+                    </span>
+                    <span
+                      className={
+                        activeItem.origin === "today"
+                          ? "text-[#0F766E] font-extrabold"
+                          : "text-[#B45309] font-extrabold"
+                      }
+                    >
+                      {activeItem.sectionLabel}
+                    </span>
+                    <span aria-hidden="true" className="text-slate-400">
+                      ·
+                    </span>
+                    <span className="text-[#1E293B] font-extrabold">
+                      {activeItem.verifiedTopicTag}
+                    </span>
+                    <span aria-hidden="true" className="text-slate-400">
+                      ·
+                    </span>
+                    <span className="text-xs font-semibold text-slate-500">
+                      {MODALITY_LABELS[activeItem.modality]}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleHideQuestion(activeItem.question.id)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 text-xs font-extrabold transition-colors whitespace-nowrap ${
+                      isActiveHidden
+                        ? "bg-emerald-50 border-emerald-400 text-emerald-900 hover:bg-emerald-100"
+                        : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-[#1E293B]"
+                    }`}
+                    title={
+                      isActiveHidden
+                        ? "Restore this question to active rotation"
+                        : "Hide this question (marks it asked without deleting)"
+                    }
+                  >
+                    {isActiveHidden ? (
+                      <>
+                        <Eye className="w-4 h-4 text-emerald-700" />
+                        Show Question
+                      </>
+                    ) : (
+                      <>
+                        <EyeOff className="w-4 h-4" />
+                        Hide Question
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {/* Floating Compact Pen Toolbar when Write on Board is Active */}
+              {writeMode && (
+                <div
+                  className={
+                    isFullScreen
+                      ? "fixed top-[68px] left-1/2 -translate-x-1/2 z-40 max-w-[96vw]"
+                      : "flex justify-center"
+                  }
+                >
+                  <WhiteboardPenBar
+                    penColor={penColor}
+                    isEraser={isEraser}
+                    canUndo={strokes.length > 0}
+                    hasInk={strokes.length > 0}
+                    autoClearOnNext={autoClearOnNext}
+                    compact={isFullScreen}
+                    onSelectColor={(hex) => {
+                      setPenColor(hex);
+                      setIsEraser(false);
+                    }}
+                    onToggleEraser={() => setIsEraser((e) => !e)}
+                    onUndo={handleUndoStroke}
+                    onClearInk={handleClearInk}
+                    onToggleAutoClear={() => setAutoClearOnNext((v) => !v)}
+                    onStopWriting={() => setWriteMode(false)}
+                  />
+                </div>
+              )}
+
+              {/* Centred Multi-Modal Question Stage (+ Normal-Mode Transparent Drawing Canvas) */}
+              <div
+                className={
+                  isFullScreen
+                    ? "relative my-auto w-full max-w-4xl mx-auto px-4 sm:px-10 py-6 flex flex-col items-center justify-center text-center space-y-6 select-none"
+                    : `relative bg-white border-2 rounded-3xl px-6 sm:px-10 py-8 sm:py-12 shadow-xs flex flex-col items-center justify-center text-center space-y-7 min-h-[340px] sm:min-h-[410px] select-none transition-colors ${
+                        writeMode
+                          ? "border-teal-500 ring-2 ring-teal-200/70"
+                          : "border-amber-200/90"
+                      }`
                 }
               >
-                {isActiveHidden ? (
-                  <>
-                    <Eye className="w-4 h-4 text-emerald-700" />
-                    Show Question
-                  </>
-                ) : (
-                  <>
-                    <EyeOff className="w-4 h-4" />
-                    Hide Question
-                  </>
-                )}
-              </button>
-            </div>
+              {/* Normal-Mode Transparent Drawing Overlay over the centred stage */}
+              {!isFullScreen && (
+                <WhiteboardInkOverlay
+                  active={writeMode}
+                  strokes={strokes}
+                  penColor={penColor}
+                  isEraser={isEraser}
+                  onAddStroke={handleAddStroke}
+                />
+              )}
 
-            {/* Centred Multi-Modal Question Canvas */}
-            <div className="bg-white border-2 border-amber-200/90 rounded-3xl px-6 sm:px-10 py-8 sm:py-12 shadow-xs flex flex-col items-center justify-center text-center space-y-7 min-h-[320px] sm:min-h-[380px]">
               {/* Diagram / Visual Area (for Visual & Hybrid questions) */}
               {activeItem.visual && (
                 <div className="w-full flex justify-center">
@@ -509,32 +805,113 @@ export default function LessonQuestionsPage({
               <p
                 className={`font-display font-extrabold text-[#1E293B] leading-snug text-balance max-w-3xl ${
                   activeItem.visual
-                    ? "text-2xl sm:text-3xl lg:text-[34px]"
+                    ? isFullScreen
+                      ? "text-3xl sm:text-4xl lg:text-[40px]"
+                      : "text-2xl sm:text-3xl lg:text-[34px]"
+                    : isFullScreen
+                    ? "text-4xl sm:text-5xl lg:text-[52px]"
                     : "text-3xl sm:text-4xl lg:text-[42px]"
                 }`}
               >
                 {activeItem.question.prompt}
               </p>
 
-              {/* Revealed Answer Box */}
+              {/* Revealed Answer Badge + Distinct Collapsible "Show Working" Trigger */}
               {revealAnswer && (
-                <div className="inline-flex flex-wrap items-center justify-center gap-3 px-7 py-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-500 text-emerald-950 font-display text-2xl sm:text-3xl font-extrabold shadow-sm">
-                  <CheckCircle2 className="w-7 h-7 text-emerald-600 shrink-0" />
-                  <span className="text-emerald-800">Answer:</span>
-                  <span className="text-[#1E293B]">{activeItem.question.answer}</span>
+                <div className="relative z-30 flex flex-wrap items-center justify-center gap-3">
+                  <div className="inline-flex flex-wrap items-center justify-center gap-3 px-7 py-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-500 text-emerald-950 font-display text-2xl sm:text-3xl font-extrabold shadow-sm">
+                    <CheckCircle2 className="w-7 h-7 text-emerald-600 shrink-0" />
+                    <span className="text-emerald-800">Answer:</span>
+                    <span className="text-[#1E293B]">{activeItem.question.answer}</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowWorking((v) => !v)}
+                    aria-expanded={showWorking}
+                    className={`inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl border-2 text-sm sm:text-base font-display font-extrabold shadow-sm transition-all whitespace-nowrap ${
+                      showWorking
+                        ? "bg-[#1E293B] border-[#1E293B] text-white hover:bg-slate-800"
+                        : "bg-sky-50 border-sky-400 text-[#0F766E] hover:bg-sky-100"
+                    }`}
+                  >
+                    <Calculator className="w-5 h-5" />
+                    {showWorking ? "Hide Working" : "Show Working"}
+                  </button>
                 </div>
+              )}
+
+              {/* Collapsible Structured Step-by-Step Visual Working Panel (Off by Default) */}
+              {revealAnswer && showWorking && visualWorkingPlan && (
+                <VisualWorkingPanel
+                  plan={visualWorkingPlan}
+                  questionId={activeItem.question.id}
+                />
               )}
             </div>
 
-            {/* Large Touch-Friendly Board Controls Right Below Question */}
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-              {/* Navigation Pair: Prev & Next */}
-              <div className="flex items-center gap-3">
+            {/* Normal-Mode Large Touch-Friendly Board Controls Right Below Question */}
+            {!isFullScreen && (
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+                {/* Navigation Pair: Prev & Next */}
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={visibleItems.length <= 1}
+                    onClick={() => stepQuestion(-1)}
+                    className="inline-flex items-center justify-center gap-2 min-w-[128px] px-6 py-4 rounded-2xl bg-white border-2 border-sky-300 text-base sm:text-lg font-display font-extrabold text-[#1E293B] hover:bg-sky-50 active:scale-[0.99] disabled:opacity-45 shadow-sm transition-all whitespace-nowrap"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                    Prev
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={visibleItems.length <= 1}
+                    onClick={() => stepQuestion(1)}
+                    className="inline-flex items-center justify-center gap-2 min-w-[128px] px-6 py-4 rounded-2xl bg-white border-2 border-sky-300 text-base sm:text-lg font-display font-extrabold text-[#1E293B] hover:bg-sky-50 active:scale-[0.99] disabled:opacity-45 shadow-sm transition-all whitespace-nowrap"
+                  >
+                    Next
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Visually Distinct Reveal / Hide Answer Action */}
+                <button
+                  type="button"
+                  onClick={handleToggleRevealAnswer}
+                  className={`inline-flex items-center justify-center gap-2.5 min-w-[220px] px-7 py-4 rounded-2xl border-2 text-base sm:text-lg font-display font-extrabold shadow-md active:scale-[0.99] transition-all whitespace-nowrap ${
+                    revealAnswer
+                      ? "bg-[#F59E0B] border-[#D97706] text-white hover:bg-[#D97706]"
+                      : "bg-emerald-600 border-emerald-700 text-white hover:bg-emerald-700"
+                  }`}
+                >
+                  {revealAnswer ? (
+                    <>
+                      <EyeOff className="w-5 h-5" />
+                      Hide Answer
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="w-5 h-5" />
+                      Reveal Answer
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+            </div>
+          </div>
+
+          {/* FULL-SCREEN MINIMAL FLOATING BOTTOM DOCK */}
+          {isFullScreen && (
+            <div className="relative z-30 px-5 sm:px-8 py-3.5 bg-[#FFFBEB]/95 border-t border-amber-200/90 flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   disabled={visibleItems.length <= 1}
                   onClick={() => stepQuestion(-1)}
-                  className="inline-flex items-center justify-center gap-2 min-w-[128px] px-6 py-4 rounded-2xl bg-white border-2 border-sky-300 text-base sm:text-lg font-display font-extrabold text-[#1E293B] hover:bg-sky-50 active:scale-[0.99] disabled:opacity-45 shadow-sm transition-all whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 min-w-[116px] px-5 py-3 rounded-2xl bg-white border-2 border-sky-300 text-base font-display font-extrabold text-[#1E293B] hover:bg-sky-50 disabled:opacity-45 shadow-xs transition-all whitespace-nowrap"
                 >
                   <ChevronLeft className="w-5 h-5" />
                   Prev
@@ -544,43 +921,59 @@ export default function LessonQuestionsPage({
                   type="button"
                   disabled={visibleItems.length <= 1}
                   onClick={() => stepQuestion(1)}
-                  className="inline-flex items-center justify-center gap-2 min-w-[128px] px-6 py-4 rounded-2xl bg-white border-2 border-sky-300 text-base sm:text-lg font-display font-extrabold text-[#1E293B] hover:bg-sky-50 active:scale-[0.99] disabled:opacity-45 shadow-sm transition-all whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 min-w-[116px] px-5 py-3 rounded-2xl bg-white border-2 border-sky-300 text-base font-display font-extrabold text-[#1E293B] hover:bg-sky-50 disabled:opacity-45 shadow-xs transition-all whitespace-nowrap"
                 >
                   Next
                   <ChevronRight className="w-5 h-5" />
                 </button>
               </div>
 
-              {/* Visually Distinct Reveal / Hide Answer Action (separated so it isn't tapped by mistake) */}
-              <button
-                type="button"
-                onClick={() => setRevealAnswer((v) => !v)}
-                className={`inline-flex items-center justify-center gap-2.5 min-w-[220px] px-7 py-4 rounded-2xl border-2 text-base sm:text-lg font-display font-extrabold shadow-md active:scale-[0.99] transition-all whitespace-nowrap ${
-                  revealAnswer
-                    ? "bg-[#F59E0B] border-[#D97706] text-white hover:bg-[#D97706]"
-                    : "bg-emerald-600 border-emerald-700 text-white hover:bg-emerald-700"
-                }`}
-              >
-                {revealAnswer ? (
-                  <>
-                    <EyeOff className="w-5 h-5" />
-                    Hide Answer
-                  </>
-                ) : (
-                  <>
-                    <Eye className="w-5 h-5" />
-                    Reveal Answer
-                  </>
-                )}
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleToggleShowWorking}
+                  className={`inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl border-2 text-sm sm:text-base font-display font-extrabold shadow-xs transition-all whitespace-nowrap ${
+                    showWorking && revealAnswer
+                      ? "bg-[#1E293B] border-[#1E293B] text-white hover:bg-slate-800"
+                      : "bg-sky-50 border-sky-400 text-[#0F766E] hover:bg-sky-100"
+                  }`}
+                >
+                  <Calculator className="w-5 h-5" />
+                  {showWorking && revealAnswer
+                    ? "Hide Visual Working"
+                    : "Show Visual Working"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleToggleRevealAnswer}
+                  className={`inline-flex items-center justify-center gap-2 min-w-[190px] px-6 py-3 rounded-2xl border-2 text-sm sm:text-base font-display font-extrabold shadow-sm transition-all whitespace-nowrap ${
+                    revealAnswer
+                      ? "bg-[#F59E0B] border-[#D97706] text-white hover:bg-[#D97706]"
+                      : "bg-emerald-600 border-emerald-700 text-white hover:bg-emerald-700"
+                  }`}
+                >
+                  {revealAnswer ? (
+                    <>
+                      <EyeOff className="w-5 h-5" />
+                      Hide Answer
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="w-5 h-5" />
+                      Reveal Answer
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </section>
       ) : (
         /* Empty / All-Hidden Recovery State */
         <section className="bg-[#FFFBEB] border-2 border-amber-200/90 rounded-3xl p-10 text-center space-y-4 shadow-sm">
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-amber-100 text-[#B45309]">
-            <Sparkles className="w-7 h-7" />
+            <Calculator className="w-7 h-7" />
           </div>
           <h3 className="font-display text-2xl font-extrabold text-[#1E293B]">
             {hiddenCountInFilter > 0

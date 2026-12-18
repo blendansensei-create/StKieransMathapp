@@ -158,8 +158,8 @@ export default function WelcomeGate({
                     Teacher Hub
                   </h2>
                   <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                    Unlock the Weekly Planner, Classroom Projector, Group Check-In Launcher,
-                    Progress Charts, Teacher Log, and Printable Term Reports.
+                    Unlock the Weekly Planner, Classroom Lessons, Assessment Launcher,
+                    Progress Charts, Evaluation, and Printable Term Reports.
                   </p>
                 </div>
               </div>
