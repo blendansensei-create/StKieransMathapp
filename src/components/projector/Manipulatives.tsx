@@ -8,10 +8,14 @@ import {
   Shuffle,
   Undo2,
 } from "lucide-react";
-import { LessonVisualConfig } from "../../types";
+import { HandsOnSumExample, LessonVisualConfig } from "../../types";
 
 interface NumberToolProps {
   config?: LessonVisualConfig;
+}
+
+interface PartWholeToolProps extends NumberToolProps {
+  examples?: HandsOnSumExample[];
 }
 
 // ===========================================================================
@@ -675,71 +679,204 @@ export function Base10MatTool({ config }: NumberToolProps) {
 }
 
 // ===========================================================================
-// 4. PART-WHOLE (CHERRY & BAR MODEL) & INTERACTIVE NUMBER LINE (0-20 / 0-100)
+// 4. PART-WHOLE (CHERRY & BAR MODEL) & INTERACTIVE NUMBER LINE (DYNAMIC RANGE)
 // ===========================================================================
-export function PartWholeNumberLineTool({ config }: NumberToolProps) {
+function computeIdealNumberLineBounds(
+  start: number,
+  jumpList: number[],
+  requestedMin?: number,
+  requestedMax?: number
+): { min: number; max: number } {
+  const pts = [start];
+  let acc = start;
+  for (const j of jumpList) {
+    acc += j;
+    pts.push(acc);
+  }
+  const lo = Math.min(...pts);
+  const hi = Math.max(...pts);
+
+  if (
+    typeof requestedMin === "number" &&
+    typeof requestedMax === "number" &&
+    requestedMax > requestedMin &&
+    lo >= requestedMin &&
+    hi <= requestedMax
+  ) {
+    return { min: requestedMin, max: requestedMax };
+  }
+
+  if (lo >= 0 && hi <= 20) {
+    return { min: 0, max: 20 };
+  }
+
+  if (hi > 100) {
+    if (lo >= 70 && hi <= 130) {
+      return {
+        min: Math.min(80, Math.floor(lo / 10) * 10),
+        max: Math.max(120, Math.ceil(hi / 10) * 10),
+      };
+    }
+    return {
+      min: lo >= 0 ? 0 : Math.floor(lo / 10) * 10,
+      max: Math.max(120, Math.ceil(hi / 20) * 20),
+    };
+  }
+
+  return {
+    min: lo >= 0 ? 0 : Math.floor(lo / 10) * 10,
+    max: 100,
+  };
+}
+
+export function PartWholeNumberLineTool({
+  config,
+  examples = [],
+}: PartWholeToolProps) {
   const pw = config?.partWhole;
   const pwKey = JSON.stringify(pw ?? null);
+  const examplesKey = JSON.stringify(examples);
 
-  const [viewMode, setViewMode] = useState<"cherry" | "bar-model">(pw?.viewMode ?? "cherry");
-  const [partA, setPartA] = useState<string>(String(pw?.partA ?? 8));
-  const [partB, setPartB] = useState<string>(String(pw?.partB ?? 5));
-  const [whole, setWhole] = useState<string>(
-    String(pw?.whole ?? (pw?.partA ?? 8) + (pw?.partB ?? 5))
-  );
-  const [hiddenCircle, setHiddenCircle] = useState<"none" | "whole" | "partA" | "partB">("none");
-
-  const [maxRange, setMaxRange] = useState<20 | 100>(pw?.maxRange === 100 ? 100 : 20);
-  const [startVal, setStartVal] = useState<number>(pw?.startVal ?? 8);
-  const [jumps, setJumps] = useState<number[]>(() => {
+  const initialExample = examples.length >= 2 ? examples[0] : null;
+  const initialStart = initialExample?.startVal ?? pw?.startVal ?? 8;
+  const initialJumps = (() => {
+    if (initialExample) return initialExample.jumps;
     const arr: number[] = [];
     if (typeof pw?.jump1 === "number" && pw.jump1 !== 0) arr.push(pw.jump1);
     if (typeof pw?.jump2 === "number" && pw.jump2 !== 0) arr.push(pw.jump2);
     return arr.length > 0 ? arr : [2, 3];
-  });
+  })();
+  const initialBounds = computeIdealNumberLineBounds(
+    initialStart,
+    initialJumps,
+    pw?.minRange,
+    pw?.maxRange
+  );
+
+  const [viewMode, setViewMode] = useState<"cherry" | "bar-model">(
+    pw?.viewMode ?? "cherry"
+  );
+  const [partA, setPartA] = useState<string>(
+    String(initialExample?.partA ?? pw?.partA ?? 8)
+  );
+  const [partB, setPartB] = useState<string>(
+    String(initialExample?.partB ?? pw?.partB ?? 5)
+  );
+  const [whole, setWhole] = useState<string>(
+    String(
+      initialExample?.whole ??
+        pw?.whole ??
+        (pw?.partA ?? 8) + (pw?.partB ?? 5)
+    )
+  );
+  const [hiddenCircle, setHiddenCircle] = useState<
+    "none" | "whole" | "partA" | "partB"
+  >("none");
+
+  const [minRange, setMinRange] = useState<number>(initialBounds.min);
+  const [maxRange, setMaxRange] = useState<number>(initialBounds.max);
+  const [startVal, setStartVal] = useState<number>(initialStart);
+  const [jumps, setJumps] = useState<number[]>(initialJumps);
+  const [activeExampleIdx, setActiveExampleIdx] = useState<number | null>(
+    initialExample ? 0 : null
+  );
+
+  function applyExample(ex: HandsOnSumExample, idx: number) {
+    setActiveExampleIdx(idx);
+    setPartA(String(ex.partA));
+    setPartB(String(ex.partB));
+    setWhole(String(ex.whole));
+    setHiddenCircle("none");
+    setStartVal(ex.startVal);
+    setJumps(ex.jumps);
+    const bounds = computeIdealNumberLineBounds(ex.startVal, ex.jumps);
+    setMinRange(bounds.min);
+    setMaxRange(bounds.max);
+  }
 
   useEffect(() => {
+    if (pw?.viewMode === "cherry" || pw?.viewMode === "bar-model") {
+      setViewMode(pw.viewMode);
+    }
+
+    if (examples.length >= 2) {
+      applyExample(examples[0], 0);
+      return;
+    }
+
+    setActiveExampleIdx(null);
     if (!pw) return;
-    if (pw.viewMode === "cherry" || pw.viewMode === "bar-model") setViewMode(pw.viewMode);
-    if (typeof pw.partA === "number") setPartA(String(pw.partA));
-    if (typeof pw.partB === "number") setPartB(String(pw.partB));
-    if (typeof pw.whole === "number") {
-      setWhole(String(pw.whole));
-    } else if (typeof pw.partA === "number" && typeof pw.partB === "number") {
-      setWhole(String(pw.partA + pw.partB));
-    }
-    const nextMax: 20 | 100 = pw.maxRange === 100 || (pw.startVal ?? 0) > 20 ? 100 : 20;
-    setMaxRange(nextMax);
-    if (typeof pw.startVal === "number") {
-      setStartVal(Math.max(0, Math.min(nextMax, pw.startVal)));
-    }
+
+    const nextPartA = typeof pw.partA === "number" ? pw.partA : 8;
+    const nextPartB = typeof pw.partB === "number" ? pw.partB : 5;
+    const nextWhole =
+      typeof pw.whole === "number" ? pw.whole : nextPartA + nextPartB;
+    setPartA(String(nextPartA));
+    setPartB(String(nextPartB));
+    setWhole(String(nextWhole));
+    setHiddenCircle("none");
+
+    const nextStart = typeof pw.startVal === "number" ? pw.startVal : nextPartA;
     const nextJumps: number[] = [];
     if (typeof pw.jump1 === "number" && pw.jump1 !== 0) nextJumps.push(pw.jump1);
     if (typeof pw.jump2 === "number" && pw.jump2 !== 0) nextJumps.push(pw.jump2);
-    if (nextJumps.length > 0) setJumps(nextJumps);
-  }, [pwKey]);
+    const resolvedJumps = nextJumps.length > 0 ? nextJumps : [];
+
+    const bounds = computeIdealNumberLineBounds(
+      nextStart,
+      resolvedJumps,
+      pw.minRange,
+      pw.maxRange
+    );
+    setMinRange(bounds.min);
+    setMaxRange(bounds.max);
+    setStartVal(nextStart);
+    if (resolvedJumps.length > 0) setJumps(resolvedJumps);
+  }, [pwKey, examplesKey]);
 
   const currentPos = jumps.reduce((acc, j) => acc + j, startVal);
 
   function addJump(delta: number) {
     const next = currentPos + delta;
-    if (next < 0 || next > maxRange) return;
+    if (next < 0 || next > 500) return;
+    setActiveExampleIdx(null);
     setJumps((prev) => [...prev, delta]);
+    if (next > maxRange) {
+      setMaxRange(Math.ceil(next / 20) * 20);
+    }
+    if (next < minRange) {
+      setMinRange(Math.max(0, Math.floor(next / 10) * 10));
+    }
   }
 
-  function handleRangeSwitch(nextRange: 20 | 100) {
-    setMaxRange(nextRange);
-    setStartVal(nextRange === 20 ? 8 : 35);
-    setJumps(nextRange === 20 ? [2, 3] : [10, 10, 5]);
+  function handleRangePreset(nextMin: number, nextMax: number) {
+    setMinRange(nextMin);
+    setMaxRange(nextMax);
+
+    const pts = [startVal];
+    let acc = startVal;
+    for (const j of jumps) {
+      acc += j;
+      pts.push(acc);
+    }
+    const allFit = pts.every((p) => p >= nextMin && p <= nextMax);
+    if (allFit) return;
+
+    setActiveExampleIdx(null);
+    if (nextMax === 20) {
+      setStartVal(8);
+      setJumps([2, 3]);
+    } else if (nextMin === 80 && nextMax === 120) {
+      setStartVal(85);
+      setJumps([15, 10]);
+    } else if (nextMax >= 120) {
+      setStartVal(85);
+      setJumps([15, 10]);
+    } else {
+      setStartVal(35);
+      setJumps([10, 10, 5]);
+    }
   }
-
-  const tickStep = maxRange === 20 ? 1 : 5;
-  const ticks: number[] = [];
-  for (let v = 0; v <= maxRange; v += tickStep) ticks.push(v);
-
-  const svgWidth = 860;
-  const padX = 36;
-  const toX = (val: number) => padX + (val / maxRange) * (svgWidth - padX * 2);
 
   const arcSegments: Array<{ from: number; to: number; delta: number }> = [];
   let cursor = startVal;
@@ -748,75 +885,271 @@ export function PartWholeNumberLineTool({ config }: NumberToolProps) {
     cursor += j;
   }
 
+  // Guarantee display bounds always enclose startVal and every arc endpoint so nothing ever clips
+  const allPoints = [startVal, ...arcSegments.map((s) => s.to)];
+  const displayMin = Math.min(
+    minRange,
+    Math.max(0, Math.floor(Math.min(...allPoints) / 10) * 10)
+  );
+  const displayMax = Math.max(
+    maxRange,
+    Math.ceil(Math.max(...allPoints) / 10) * 10
+  );
+  const span = Math.max(1, displayMax - displayMin);
+
+  const tickStep = span <= 40 ? 1 : span <= 140 ? 5 : 10;
+  const labelStep = span <= 20 ? 1 : span <= 45 ? 5 : span <= 140 ? 10 : 20;
+  const majorStep = span <= 20 ? 5 : span <= 45 ? 5 : 10;
+
+  const ticks: number[] = [];
+  for (let v = displayMin; v <= displayMax; v += tickStep) ticks.push(v);
+
+  const svgWidth = 860;
+  const padX = 48;
+  const toX = (val: number) =>
+    padX + ((val - displayMin) / span) * (svgWidth - padX * 2);
+
   const numA = Math.max(0.5, Number(partA) || 1);
   const numB = Math.max(0.5, Number(partB) || 1);
-  const pctA = Math.max(18, Math.min(82, Math.round((numA / (numA + numB)) * 100)));
+  const pctA = Math.max(
+    18,
+    Math.min(82, Math.round((numA / (numA + numB)) * 100))
+  );
+
+  // Determine intermediate landing points (e.g. bridging through 100) for clear markers
+  const intermediateLandings = arcSegments
+    .slice(0, -1)
+    .map((s) => s.to)
+    .filter((v) => v !== startVal && v !== currentPos);
+
+  const jumpButtonDeltas =
+    span <= 20 ? [-5, -2, -1, 1, 2, 5, 10] : [-10, -5, -1, 1, 5, 10];
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-      {/* Left: Cherry Diagram OR Bar Model (5 cols) */}
-      <div className="xl:col-span-5 bg-white border-2 border-slate-200 rounded-2xl p-5 flex flex-col justify-between space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex p-1 bg-slate-100 rounded-xl">
-            <button
-              type="button"
-              onClick={() => setViewMode("cherry")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                viewMode === "cherry" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"
-              }`}
-            >
-              Part-Whole
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("bar-model")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                viewMode === "bar-model" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"
-              }`}
-            >
-              Bar Model
-            </button>
-          </div>
-          <div className="flex items-center gap-1 text-xs">
-            <button
-              type="button"
-              onClick={() =>
-                setHiddenCircle((prev) => (prev === "whole" ? "none" : "whole"))
-              }
-              className={`px-2.5 py-1 rounded-lg border font-bold ${
-                hiddenCircle === "whole"
-                  ? "bg-slate-900 text-white border-slate-900"
-                  : "bg-slate-50 text-slate-700 border-slate-200"
-              }`}
-            >
-              Hide Whole
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setHiddenCircle((prev) => (prev === "partB" ? "none" : "partB"))
-              }
-              className={`px-2.5 py-1 rounded-lg border font-bold ${
-                hiddenCircle === "partB"
-                  ? "bg-slate-900 text-white border-slate-900"
-                  : "bg-slate-50 text-slate-700 border-slate-200"
-              }`}
-            >
-              Hide Part
-            </button>
-          </div>
+    <div className="space-y-4">
+      {/* Clickable Hands-On Example Chips when multiple sums are listed */}
+      {examples.length >= 2 && (
+        <div className="flex flex-wrap items-center gap-2 bg-[#F8FAFC] border border-slate-200 rounded-xl px-3.5 py-2.5">
+          <span className="text-xs font-extrabold text-slate-600 whitespace-nowrap mr-1">
+            Try Examples:
+          </span>
+          {examples.map((ex, idx) => {
+            const isActive = activeExampleIdx === idx;
+            return (
+              <button
+                key={ex.label}
+                type="button"
+                onClick={() => applyExample(ex, idx)}
+                aria-pressed={isActive}
+                className={`px-3 py-1.5 rounded-lg border font-mono text-xs sm:text-sm font-extrabold tabular-nums transition-colors whitespace-nowrap ${
+                  isActive
+                    ? "bg-[#1E293B] border-[#1E293B] text-white"
+                    : "bg-white border-slate-300 text-[#1E293B] hover:bg-slate-100"
+                }`}
+              >
+                {ex.label}
+              </button>
+            );
+          })}
         </div>
+      )}
 
-        {viewMode === "cherry" ? (
-          <div className="relative py-4 flex flex-col items-center">
-            <div className="z-10 flex flex-col items-center">
-              <span className="text-[11px] font-bold text-teal-800 mb-1">Whole</span>
-              <div className="w-24 h-24 rounded-full border-4 border-teal-700 bg-teal-50 flex items-center justify-center">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+        {/* Left: Cherry Diagram OR Bar Model (5 cols) */}
+        <div className="xl:col-span-5 bg-white border-2 border-slate-200 rounded-2xl p-5 pb-7 sm:p-6 sm:pb-8 flex flex-col justify-between gap-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex p-1 bg-slate-100 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setViewMode("cherry")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                  viewMode === "cherry"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-600"
+                }`}
+              >
+                Part-Whole
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("bar-model")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                  viewMode === "bar-model"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-600"
+                }`}
+              >
+                Bar Model
+              </button>
+            </div>
+            <div className="flex items-center gap-1 text-xs">
+              <button
+                type="button"
+                onClick={() =>
+                  setHiddenCircle((prev) =>
+                    prev === "whole" ? "none" : "whole"
+                  )
+                }
+                className={`px-2.5 py-1 rounded-lg border font-bold ${
+                  hiddenCircle === "whole"
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "bg-slate-50 text-slate-700 border-slate-200"
+                }`}
+              >
+                Hide Whole
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setHiddenCircle((prev) =>
+                    prev === "partB" ? "none" : "partB"
+                  )
+                }
+                className={`px-2.5 py-1 rounded-lg border font-bold ${
+                  hiddenCircle === "partB"
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "bg-slate-50 text-slate-700 border-slate-200"
+                }`}
+              >
+                Hide Part
+              </button>
+            </div>
+          </div>
+
+          {viewMode === "cherry" ? (
+            <div className="relative py-3 flex flex-col items-center">
+              <div className="z-10 flex flex-col items-center">
+                <span className="text-[11px] font-bold text-teal-800 mb-1">
+                  Whole
+                </span>
+                <div className="w-24 h-24 rounded-full border-4 border-teal-700 bg-teal-50 flex items-center justify-center">
+                  {hiddenCircle === "whole" ? (
+                    <button
+                      type="button"
+                      onClick={() => setHiddenCircle("none")}
+                      className="font-display text-4xl font-extrabold text-teal-900 w-full h-full"
+                    >
+                      ?
+                    </button>
+                  ) : (
+                    <input
+                      type="text"
+                      value={whole}
+                      onChange={(e) => setWhole(e.target.value)}
+                      className="w-16 text-center bg-transparent font-display text-3xl font-extrabold text-slate-950 focus:outline-none"
+                      aria-label="Whole value"
+                    />
+                  )}
+                </div>
+              </div>
+
+              <svg width="240" height="58" viewBox="0 0 240 58" className="-my-2">
+                <line
+                  x1="120"
+                  y1="2"
+                  x2="52"
+                  y2="56"
+                  stroke="#334155"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                />
+                <line
+                  x1="120"
+                  y1="2"
+                  x2="188"
+                  y2="56"
+                  stroke="#334155"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                />
+              </svg>
+
+              <div className="flex items-center justify-center gap-12 z-10">
+                <div className="flex flex-col items-center">
+                  <div className="w-22 h-22 rounded-full border-4 border-blue-600 bg-blue-50 flex items-center justify-center">
+                    {hiddenCircle === "partA" ? (
+                      <button
+                        type="button"
+                        onClick={() => setHiddenCircle("none")}
+                        className="font-display text-3xl font-extrabold text-blue-900 w-full h-full"
+                      >
+                        ?
+                      </button>
+                    ) : (
+                      <input
+                        type="text"
+                        value={partA}
+                        onChange={(e) => {
+                          setPartA(e.target.value);
+                          const a = Number(e.target.value);
+                          const b = Number(partB);
+                          if (
+                            !Number.isNaN(a) &&
+                            !Number.isNaN(b) &&
+                            e.target.value !== ""
+                          ) {
+                            setWhole(String(a + b));
+                          }
+                        }}
+                        className="w-16 text-center bg-transparent font-display text-3xl font-extrabold text-slate-950 focus:outline-none"
+                        aria-label="First part"
+                      />
+                    )}
+                  </div>
+                  <span className="text-[11px] font-bold text-blue-800 mt-1">
+                    Part
+                  </span>
+                </div>
+
+                <div className="flex flex-col items-center">
+                  <div className="w-22 h-22 rounded-full border-4 border-amber-500 bg-amber-50 flex items-center justify-center">
+                    {hiddenCircle === "partB" ? (
+                      <button
+                        type="button"
+                        onClick={() => setHiddenCircle("none")}
+                        className="font-display text-3xl font-extrabold text-amber-900 w-full h-full"
+                      >
+                        ?
+                      </button>
+                    ) : (
+                      <input
+                        type="text"
+                        value={partB}
+                        onChange={(e) => {
+                          setPartB(e.target.value);
+                          const a = Number(partA);
+                          const b = Number(e.target.value);
+                          if (
+                            !Number.isNaN(a) &&
+                            !Number.isNaN(b) &&
+                            e.target.value !== ""
+                          ) {
+                            setWhole(String(a + b));
+                          }
+                        }}
+                        className="w-16 text-center bg-transparent font-display text-3xl font-extrabold text-slate-950 focus:outline-none"
+                        aria-label="Second part"
+                      />
+                    )}
+                  </div>
+                  <span className="text-[11px] font-bold text-amber-800 mt-1">
+                    Part
+                  </span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* Singapore / CCEA Proportional Bar Model */
+            <div className="py-4 space-y-3">
+              <div className="text-xs font-bold text-teal-800 text-center">
+                Whole Bar
+              </div>
+              <div className="h-16 rounded-xl border-4 border-teal-700 bg-teal-50 flex items-center justify-center">
                 {hiddenCircle === "whole" ? (
                   <button
                     type="button"
                     onClick={() => setHiddenCircle("none")}
-                    className="font-display text-4xl font-extrabold text-teal-900 w-full h-full"
+                    className="font-display text-3xl font-extrabold text-teal-900 w-full h-full"
                   >
                     ?
                   </button>
@@ -825,26 +1158,22 @@ export function PartWholeNumberLineTool({ config }: NumberToolProps) {
                     type="text"
                     value={whole}
                     onChange={(e) => setWhole(e.target.value)}
-                    className="w-16 text-center bg-transparent font-display text-3xl font-extrabold text-slate-950 focus:outline-none"
-                    aria-label="Whole value"
+                    className="w-28 text-center bg-transparent font-display text-3xl font-extrabold text-slate-950 focus:outline-none"
+                    aria-label="Bar model whole"
                   />
                 )}
               </div>
-            </div>
 
-            <svg width="240" height="58" viewBox="0 0 240 58" className="-my-2">
-              <line x1="120" y1="2" x2="52" y2="56" stroke="#334155" strokeWidth="5" strokeLinecap="round" />
-              <line x1="120" y1="2" x2="188" y2="56" stroke="#334155" strokeWidth="5" strokeLinecap="round" />
-            </svg>
-
-            <div className="flex items-center justify-center gap-12 z-10">
-              <div className="flex flex-col items-center">
-                <div className="w-22 h-22 rounded-full border-4 border-blue-600 bg-blue-50 flex items-center justify-center">
+              <div className="flex items-stretch h-16 rounded-xl overflow-hidden border-4 border-slate-900">
+                <div
+                  style={{ width: `${pctA}%` }}
+                  className="bg-blue-100 border-r-4 border-slate-900 flex items-center justify-center transition-all"
+                >
                   {hiddenCircle === "partA" ? (
                     <button
                       type="button"
                       onClick={() => setHiddenCircle("none")}
-                      className="font-display text-3xl font-extrabold text-blue-900 w-full h-full"
+                      className="font-display text-2xl font-extrabold text-blue-900 w-full h-full"
                     >
                       ?
                     </button>
@@ -856,25 +1185,28 @@ export function PartWholeNumberLineTool({ config }: NumberToolProps) {
                         setPartA(e.target.value);
                         const a = Number(e.target.value);
                         const b = Number(partB);
-                        if (!Number.isNaN(a) && !Number.isNaN(b) && e.target.value !== "") {
+                        if (
+                          !Number.isNaN(a) &&
+                          !Number.isNaN(b) &&
+                          e.target.value !== ""
+                        ) {
                           setWhole(String(a + b));
                         }
                       }}
-                      className="w-16 text-center bg-transparent font-display text-3xl font-extrabold text-slate-950 focus:outline-none"
-                      aria-label="First part"
+                      className="w-20 text-center bg-transparent font-display text-2xl font-extrabold text-blue-950 focus:outline-none"
+                      aria-label="Bar part A"
                     />
                   )}
                 </div>
-                <span className="text-[11px] font-bold text-blue-800 mt-1">Part</span>
-              </div>
-
-              <div className="flex flex-col items-center">
-                <div className="w-22 h-22 rounded-full border-4 border-amber-500 bg-amber-50 flex items-center justify-center">
+                <div
+                  style={{ width: `${100 - pctA}%` }}
+                  className="bg-amber-100 flex items-center justify-center transition-all"
+                >
                   {hiddenCircle === "partB" ? (
                     <button
                       type="button"
                       onClick={() => setHiddenCircle("none")}
-                      className="font-display text-3xl font-extrabold text-amber-900 w-full h-full"
+                      className="font-display text-2xl font-extrabold text-amber-900 w-full h-full"
                     >
                       ?
                     </button>
@@ -886,279 +1218,270 @@ export function PartWholeNumberLineTool({ config }: NumberToolProps) {
                         setPartB(e.target.value);
                         const a = Number(partA);
                         const b = Number(e.target.value);
-                        if (!Number.isNaN(a) && !Number.isNaN(b) && e.target.value !== "") {
+                        if (
+                          !Number.isNaN(a) &&
+                          !Number.isNaN(b) &&
+                          e.target.value !== ""
+                        ) {
                           setWhole(String(a + b));
                         }
                       }}
-                      className="w-16 text-center bg-transparent font-display text-3xl font-extrabold text-slate-950 focus:outline-none"
-                      aria-label="Second part"
+                      className="w-20 text-center bg-transparent font-display text-2xl font-extrabold text-amber-950 focus:outline-none"
+                      aria-label="Bar part B"
                     />
                   )}
                 </div>
-                <span className="text-[11px] font-bold text-amber-800 mt-1">Part</span>
+              </div>
+              <div className="flex justify-between text-xs font-bold text-slate-600 px-1">
+                <span className="text-blue-800">Part A</span>
+                <span className="text-amber-800">Part B</span>
               </div>
             </div>
-          </div>
-        ) : (
-          /* Singapore / CCEA Proportional Bar Model */
-          <div className="py-6 space-y-2.5">
-            <div className="text-[11px] font-bold text-teal-800 text-center uppercase tracking-wide">
-              Whole Bar
-            </div>
-            <div className="h-16 rounded-xl border-4 border-teal-700 bg-teal-50 flex items-center justify-center">
-              {hiddenCircle === "whole" ? (
-                <button
-                  type="button"
-                  onClick={() => setHiddenCircle("none")}
-                  className="font-display text-3xl font-extrabold text-teal-900 w-full h-full"
-                >
-                  ?
-                </button>
-              ) : (
-                <input
-                  type="text"
-                  value={whole}
-                  onChange={(e) => setWhole(e.target.value)}
-                  className="w-28 text-center bg-transparent font-display text-3xl font-extrabold text-slate-950 focus:outline-none"
-                  aria-label="Bar model whole"
-                />
-              )}
-            </div>
+          )}
 
-            <div className="flex items-stretch h-16 rounded-xl overflow-hidden border-4 border-slate-900">
-              <div
-                style={{ width: `${pctA}%` }}
-                className="bg-blue-100 border-r-4 border-slate-900 flex items-center justify-center transition-all"
-              >
-                {hiddenCircle === "partA" ? (
-                  <button
-                    type="button"
-                    onClick={() => setHiddenCircle("none")}
-                    className="font-display text-2xl font-extrabold text-blue-900 w-full h-full"
-                  >
-                    ?
-                  </button>
-                ) : (
-                  <input
-                    type="text"
-                    value={partA}
-                    onChange={(e) => {
-                      setPartA(e.target.value);
-                      const a = Number(e.target.value);
-                      const b = Number(partB);
-                      if (!Number.isNaN(a) && !Number.isNaN(b) && e.target.value !== "") {
-                        setWhole(String(a + b));
-                      }
-                    }}
-                    className="w-20 text-center bg-transparent font-display text-2xl font-extrabold text-blue-950 focus:outline-none"
-                    aria-label="Bar part A"
-                  />
-                )}
-              </div>
-              <div
-                style={{ width: `${100 - pctA}%` }}
-                className="bg-amber-100 flex items-center justify-center transition-all"
-              >
-                {hiddenCircle === "partB" ? (
-                  <button
-                    type="button"
-                    onClick={() => setHiddenCircle("none")}
-                    className="font-display text-2xl font-extrabold text-amber-900 w-full h-full"
-                  >
-                    ?
-                  </button>
-                ) : (
-                  <input
-                    type="text"
-                    value={partB}
-                    onChange={(e) => {
-                      setPartB(e.target.value);
-                      const a = Number(partA);
-                      const b = Number(e.target.value);
-                      if (!Number.isNaN(a) && !Number.isNaN(b) && e.target.value !== "") {
-                        setWhole(String(a + b));
-                      }
-                    }}
-                    className="w-20 text-center bg-transparent font-display text-2xl font-extrabold text-amber-950 focus:outline-none"
-                    aria-label="Bar part B"
-                  />
-                )}
-              </div>
-            </div>
-            <div className="flex justify-between text-[11px] font-bold text-slate-600 px-1">
-              <span className="text-blue-800">Part A</span>
-              <span className="text-amber-800">Part B</span>
-            </div>
-          </div>
-        )}
-
-        <p className="text-xs text-slate-500 text-center">
-          Click any box or circle to edit numbers, or hide a value to model inverse problems.
-        </p>
-      </div>
-
-      {/* Right: Interactive Number Line (7 cols) */}
-      <div className="xl:col-span-7 bg-white border-2 border-slate-200 rounded-2xl p-5 flex flex-col justify-between space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-display text-lg font-extrabold text-slate-900">
-            Interactive Number Line
-          </h3>
-          <div className="flex items-center gap-2">
-            <div className="flex p-1 bg-slate-100 rounded-xl">
-              <button
-                type="button"
-                onClick={() => handleRangeSwitch(20)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                  maxRange === 20 ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"
-                }`}
-              >
-                0 – 20
-              </button>
-              <button
-                type="button"
-                onClick={() => handleRangeSwitch(100)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                  maxRange === 100 ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"
-                }`}
-              >
-                0 – 100
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={() => setJumps((prev) => prev.slice(0, -1))}
-              disabled={jumps.length === 0}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-            >
-              <Undo2 className="w-3.5 h-3.5" />
-              Undo
-            </button>
-            <button
-              type="button"
-              onClick={() => setJumps([])}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Clear Jumps
-            </button>
-          </div>
+          <p className="text-xs text-slate-500 text-center leading-relaxed pt-1 pb-1">
+            Click any box or circle to edit numbers, or hide a value to model
+            inverse problems.
+          </p>
         </div>
 
-        {/* Equation Strip */}
-        <div className="bg-[#FFFDF7] border border-slate-200 rounded-xl px-4 py-3 text-center font-display text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
-          <span>{startVal}</span>
-          {jumps.map((j, idx) => (
-            <span
-              key={idx}
-              className={j > 0 ? "text-blue-700" : "text-rose-600"}
-            >
-              {j > 0 ? ` + ${j}` : ` − ${Math.abs(j)}`}
-            </span>
-          ))}
-          <span className="text-slate-400"> = </span>
-          <span className="text-teal-800">{currentPos}</span>
-        </div>
-
-        {/* SVG Number Line */}
-        <div className="overflow-x-auto">
-          <svg
-            viewBox={`0 0 ${svgWidth} 175`}
-            className="w-full min-w-[540px] select-none"
-          >
-            {arcSegments.map((seg, idx) => {
-              const x1 = toX(seg.from);
-              const x2 = toX(seg.to);
-              const midX = (x1 + x2) / 2;
-              const isForward = seg.delta > 0;
-              const arcPeak = isForward ? 26 : 16;
-              return (
-                <g key={idx}>
-                  <path
-                    d={`M ${x1} 106 Q ${midX} ${arcPeak} ${x2} 106`}
-                    fill="none"
-                    stroke={isForward ? "#2563EB" : "#E11D48"}
-                    strokeWidth="4"
-                  />
-                  <rect
-                    x={midX - 22}
-                    y={arcPeak + 8}
-                    width="44"
-                    height="24"
-                    rx="8"
-                    fill={isForward ? "#2563EB" : "#E11D48"}
-                  />
-                  <text
-                    x={midX}
-                    y={arcPeak + 25}
-                    textAnchor="middle"
-                    className="fill-white text-[13px] font-bold"
-                  >
-                    {isForward ? `+${seg.delta}` : seg.delta}
-                  </text>
-                </g>
-              );
-            })}
-
-            <line
-              x1={padX}
-              y1="112"
-              x2={svgWidth - padX}
-              y2="112"
-              stroke="#0F172A"
-              strokeWidth="5"
-              strokeLinecap="round"
-            />
-
-            {ticks.map((t) => {
-              const x = toX(t);
-              const isMajor = maxRange === 20 ? t % 5 === 0 : t % 10 === 0;
-              const isStart = t === startVal;
-              const isCurrent = t === currentPos;
-              return (
-                <g
-                  key={t}
-                  onClick={() => {
-                    setStartVal(t);
-                    setJumps([]);
-                  }}
-                  className="cursor-pointer"
-                >
-                  <line
-                    x1={x}
-                    y1={isMajor ? 98 : 104}
-                    x2={x}
-                    y2={isMajor ? 126 : 120}
-                    stroke="#0F172A"
-                    strokeWidth={isMajor ? 3.5 : 2}
-                  />
-                  {(maxRange === 20 || isMajor) && (
-                    <text
-                      x={x}
-                      y="150"
-                      textAnchor="middle"
-                      className={`text-[15px] font-bold ${
-                        isCurrent ? "fill-teal-800" : "fill-slate-800"
+        {/* Right: Interactive Number Line (7 cols) */}
+        <div className="xl:col-span-7 bg-white border-2 border-slate-200 rounded-2xl p-5 pb-7 sm:p-6 sm:pb-8 flex flex-col justify-between gap-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-lg font-extrabold text-slate-900">
+              Interactive Number Line
+            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex p-1 bg-slate-100 rounded-xl">
+                {(
+                  [
+                    { label: "0 – 20", min: 0, max: 20 },
+                    { label: "0 – 100", min: 0, max: 100 },
+                    { label: "0 – 120", min: 0, max: 120 },
+                    { label: "80 – 120", min: 80, max: 120 },
+                  ] as const
+                ).map((preset) => {
+                  const isSelected =
+                    displayMin === preset.min && displayMax === preset.max;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => handleRangePreset(preset.min, preset.max)}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
+                        isSelected
+                          ? "bg-white text-slate-900 shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
-                      {t}
-                    </text>
-                  )}
-                  {isStart && (
-                    <circle cx={x} cy="112" r="8" fill="#0F766E" stroke="#FFFFFF" strokeWidth="2.5" />
-                  )}
-                  {isCurrent && (
-                    <circle cx={x} cy="112" r="10" fill="#D97706" stroke="#FFFFFF" strokeWidth="3" />
-                  )}
-                </g>
-              );
-            })}
-          </svg>
-        </div>
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveExampleIdx(null);
+                  setJumps((prev) => prev.slice(0, -1));
+                }}
+                disabled={jumps.length === 0}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+                Undo
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveExampleIdx(null);
+                  setJumps([]);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Clear Jumps
+              </button>
+            </div>
+          </div>
 
-        {/* Forward / Backward Jump Buttons */}
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-          {(maxRange === 20 ? [-5, -2, -1, 1, 2, 5, 10] : [-10, -5, -1, 1, 5, 10]).map(
-            (delta) => (
+          {/* Equation Strip */}
+          <div className="bg-[#FFFDF7] border border-slate-200 rounded-xl px-4 py-3 text-center font-display text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
+            <span>{startVal}</span>
+            {jumps.map((j, idx) => (
+              <span
+                key={idx}
+                className={j > 0 ? "text-blue-700" : "text-rose-600"}
+              >
+                {j > 0 ? ` + ${j}` : ` − ${Math.abs(j)}`}
+              </span>
+            ))}
+            <span className="text-slate-400"> = </span>
+            <span className="text-teal-800">{currentPos}</span>
+          </div>
+
+          {/* SVG Number Line (Dynamic Bounds — Never Clips Past 100) */}
+          <div className="overflow-x-auto">
+            <svg
+              viewBox={`0 0 ${svgWidth} 192`}
+              className="w-full min-w-[540px] select-none"
+              role="img"
+              aria-label={`Interactive number line from ${displayMin} to ${displayMax}`}
+            >
+              {/* Jump Arcs & Badges */}
+              {arcSegments.map((seg, idx) => {
+                const x1 = toX(seg.from);
+                const x2 = toX(seg.to);
+                const rawMidX = (x1 + x2) / 2;
+                const badgeX = Math.max(
+                  28,
+                  Math.min(svgWidth - 28, rawMidX)
+                );
+                const isForward = seg.delta > 0;
+                const arcPeak = isForward ? 26 : 16;
+                return (
+                  <g key={idx}>
+                    <path
+                      d={`M ${x1} 106 Q ${rawMidX} ${arcPeak} ${x2} 106`}
+                      fill="none"
+                      stroke={isForward ? "#2563EB" : "#E11D48"}
+                      strokeWidth="4"
+                    />
+                    <rect
+                      x={badgeX - 24}
+                      y={arcPeak + 6}
+                      width="48"
+                      height="26"
+                      rx="8"
+                      fill={isForward ? "#2563EB" : "#E11D48"}
+                    />
+                    <text
+                      x={badgeX}
+                      y={arcPeak + 24}
+                      textAnchor="middle"
+                      className="fill-white text-[13px] font-bold"
+                    >
+                      {isForward ? `+${seg.delta}` : seg.delta}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* Main Number Line Axis */}
+              <line
+                x1={padX}
+                y1="112"
+                x2={svgWidth - padX}
+                y2="112"
+                stroke="#0F172A"
+                strokeWidth="5"
+                strokeLinecap="round"
+              />
+
+              {/* Ticks & Scale Labels */}
+              {ticks.map((t) => {
+                const x = toX(t);
+                const isBenchmark100 = t === 100 && displayMin < 100 && displayMax > 100;
+                const isMajor = t % majorStep === 0;
+                const showLabel = t % labelStep === 0 || isBenchmark100;
+                return (
+                  <g
+                    key={t}
+                    onClick={() => {
+                      setActiveExampleIdx(null);
+                      setStartVal(t);
+                      setJumps([]);
+                    }}
+                    className="cursor-pointer"
+                  >
+                    <line
+                      x1={x}
+                      y1={isBenchmark100 ? 94 : isMajor ? 98 : 105}
+                      x2={x}
+                      y2={isBenchmark100 ? 130 : isMajor ? 126 : 119}
+                      stroke={isBenchmark100 ? "#0F766E" : "#0F172A"}
+                      strokeWidth={isBenchmark100 ? 4 : isMajor ? 3 : 1.8}
+                    />
+                    {showLabel && (
+                      <text
+                        x={x}
+                        y="150"
+                        textAnchor="middle"
+                        className={`text-[14px] font-bold ${
+                          isBenchmark100
+                            ? "fill-teal-700 font-extrabold"
+                            : "fill-slate-700"
+                        }`}
+                      >
+                        {t}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+
+              {/* Explicit Start Marker (works even between ticks, e.g. 86 or 94) */}
+              <g>
+                <circle
+                  cx={toX(startVal)}
+                  cy="112"
+                  r="8"
+                  fill="#0F766E"
+                  stroke="#FFFFFF"
+                  strokeWidth="2.5"
+                />
+                {startVal % labelStep !== 0 && (
+                  <text
+                    x={toX(startVal)}
+                    y="174"
+                    textAnchor="middle"
+                    className="fill-teal-800 text-[14px] font-extrabold"
+                  >
+                    {startVal}
+                  </text>
+                )}
+              </g>
+
+              {/* Intermediate Bridge Landing Markers (e.g. landing on 100) */}
+              {intermediateLandings.map((val, i) => (
+                <circle
+                  key={`${val}-${i}`}
+                  cx={toX(val)}
+                  cy="112"
+                  r="7"
+                  fill="#2563EB"
+                  stroke="#FFFFFF"
+                  strokeWidth="2.5"
+                />
+              ))}
+
+              {/* Explicit Current Landing Marker (works even between ticks, e.g. 112) */}
+              <g>
+                <circle
+                  cx={toX(currentPos)}
+                  cy="112"
+                  r="10"
+                  fill="#D97706"
+                  stroke="#FFFFFF"
+                  strokeWidth="3"
+                />
+                {currentPos % labelStep !== 0 && currentPos !== startVal && (
+                  <text
+                    x={toX(currentPos)}
+                    y="174"
+                    textAnchor="middle"
+                    className="fill-amber-700 text-[14px] font-extrabold"
+                  >
+                    {currentPos}
+                  </text>
+                )}
+              </g>
+            </svg>
+          </div>
+
+          {/* Forward / Backward Jump Buttons */}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            {jumpButtonDeltas.map((delta) => (
               <button
                 key={delta}
                 type="button"
@@ -1171,12 +1494,14 @@ export function PartWholeNumberLineTool({ config }: NumberToolProps) {
               >
                 {delta > 0 ? `+${delta}` : delta}
               </button>
-            )
-          )}
+            ))}
+          </div>
+
+          <p className="text-xs text-slate-500 text-center leading-relaxed pt-1 pb-1">
+            Click any tick on the line to move your starting number, then tap
+            forward or backward jumps.
+          </p>
         </div>
-        <p className="text-xs text-slate-500 text-center">
-          Click any tick on the line to move your starting number, then tap forward or backward jumps.
-        </p>
       </div>
     </div>
   );

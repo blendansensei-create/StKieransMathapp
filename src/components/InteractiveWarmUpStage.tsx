@@ -358,15 +358,15 @@ export default function InteractiveWarmUpStage({
           onAddStroke={(s) => setStrokes((prev) => [...prev, s])}
         />
 
-        {/* Optional Matching Diagram / Visual */}
+        {/* Optional Matching Diagram / Visual (Focal Point: ~75–85% stage width) */}
         {activeItem.visual && (
-          <div className="w-full flex justify-center">
+          <div className="w-full sm:w-[88%] lg:w-[82%] mx-auto flex justify-center">
             {visualHidden ? (
-              <div className="w-full max-w-xl bg-[#F8FAFC] border-2 border-dashed border-slate-300 rounded-2xl px-8 py-9 space-y-3 relative z-30">
+              <div className="w-full max-w-2xl bg-[#F8FAFC] border-2 border-dashed border-slate-300 rounded-2xl px-8 py-10 space-y-3 relative z-30">
                 <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-slate-200/80 text-slate-700 mx-auto">
                   <EyeOff className="w-5 h-5" />
                 </div>
-                <div className="font-display text-xl sm:text-2xl font-extrabold text-[#1E293B]">
+                <div className="font-display text-xl sm:text-2xl font-bold text-[#1E293B]">
                   Visual Hidden — What did you spot?
                 </div>
                 <button
@@ -386,18 +386,18 @@ export default function InteractiveWarmUpStage({
                     Hiding in {flashingCountdown}s...
                   </div>
                 )}
-                <SpiralQuestionVisualCard visual={activeItem.visual} />
+                <SpiralQuestionVisualCard visual={activeItem.visual} featured />
               </div>
             )}
           </div>
         )}
 
-        {/* Large High-Contrast Centred Pupil Prompt */}
+        {/* Centred Pupil Prompt (Cleanly scaled beneath visual so diagram stays the focal point) */}
         <p
-          className={`font-display font-extrabold text-[#1E293B] leading-snug text-balance max-w-3xl ${
+          className={`font-display font-bold text-[#1E293B] leading-snug text-balance max-w-3xl ${
             activeItem.visual
-              ? "text-2xl sm:text-3xl lg:text-[36px]"
-              : "text-3xl sm:text-4xl lg:text-[42px]"
+              ? "text-xl sm:text-2xl lg:text-[26px]"
+              : "text-2xl sm:text-3xl lg:text-[34px]"
           }`}
         >
           {formatMathUnits(activeItem.prompt)}
@@ -448,17 +448,17 @@ export default function InteractiveWarmUpStage({
           </button>
         </div>
 
-        {/* Right Controls: Optional Show Hint + Reveal Answer */}
+        {/* Right Controls: Compact Show/Hide Hint Toggle + Reveal Answer */}
         <div className="flex flex-wrap items-center gap-2.5">
           {activeItem.hint && (
             <button
               type="button"
               onClick={() => setShowHint((v) => !v)}
               aria-pressed={showHint}
-              className={`inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl border-2 text-sm sm:text-base font-display font-extrabold transition-all whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
                 showHint
                   ? "bg-amber-100 border-amber-400 text-amber-950"
-                  : "bg-white border-amber-300 text-[#92400E] hover:bg-amber-50"
+                  : "bg-white border-slate-300 text-slate-700 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-950"
               }`}
             >
               <Lightbulb className="w-4 h-4 shrink-0" />

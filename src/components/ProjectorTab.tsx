@@ -8,6 +8,8 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardList,
+  Eye,
+  EyeOff,
   Hash,
   Layers,
   PenTool,
@@ -18,7 +20,6 @@ import {
   SplitSquareHorizontal,
   Target,
   Users,
-  X,
 } from "lucide-react";
 import {
   CCEA_STRANDS,
@@ -37,6 +38,7 @@ import {
 } from "../types";
 import { getDefaultScheduledDay, getLessonForDay } from "../utils/analytics";
 import {
+  extractHandsOnSumExamples,
   resolveHandsOnPlan,
   resolveShowMeQuestion,
   resolveWarmUpItems,
@@ -229,6 +231,11 @@ export default function ProjectorTab({
   const handsOnPlan = useMemo(() => {
     if (!activeDayLesson) return null;
     return resolveHandsOnPlan(activeDayLesson);
+  }, [activeDayLesson]);
+
+  const handsOnSumExamples = useMemo(() => {
+    if (!activeDayLesson) return [];
+    return extractHandsOnSumExamples(activeDayLesson.handsOnActivity);
   }, [activeDayLesson]);
 
   const showMeResolution = useMemo(() => {
@@ -814,9 +821,9 @@ export default function ProjectorTab({
         {/* SUB-VIEW 1B: GUIDED STEP 02 — FULL-WIDTH INTERACTIVE VISUAL & WHITEBOARD STAGE */}
         {isHandsOnView && (
           <div className="space-y-4">
-            {/* Synced Hands-On Concrete Activity Strip (Reads directly from lesson.handsOnActivity) */}
-            {showHandsOnBanner && handsOnPlan && activeDayLesson && (
-              <div className="bg-white border border-slate-200 border-l-4 border-l-[#0F766E] rounded-xl px-4 py-3 space-y-2">
+            {/* Pupil-Clean Hands-On Activity Strip with Reversible Hide / Show Toggle */}
+            {handsOnPlan && activeDayLesson && (
+              <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm">
                     <span className="font-extrabold text-[#0F766E] whitespace-nowrap">
@@ -833,39 +840,38 @@ export default function ProjectorTab({
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
+                      onClick={() => setShowHandsOnBanner((v) => !v)}
+                      aria-expanded={showHandsOnBanner}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-slate-200 bg-[#F8FAFC] text-xs font-bold text-slate-700 hover:bg-slate-100 hover:text-[#1E293B] transition-colors whitespace-nowrap"
+                    >
+                      {showHandsOnBanner ? (
+                        <>
+                          <EyeOff className="w-3.5 h-3.5 shrink-0" />
+                          Hide
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="w-3.5 h-3.5 shrink-0" />
+                          Show
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => launchShowMe(false)}
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#EA580C] text-white text-xs font-bold hover:bg-[#C2410C] transition-colors whitespace-nowrap"
                     >
                       Next: Show-Me
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowHandsOnBanner(false)}
-                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-                      aria-label="Dismiss hands-on prompt"
-                      title="Hide hands-on prompt"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
                   </div>
                 </div>
 
-                <p className="text-xs sm:text-sm font-medium text-[#1E293B] leading-relaxed">
-                  {formatMathUnits(handsOnPlan.instructions)}
-                </p>
-
-                {handsOnPlan.keyPrompts && handsOnPlan.keyPrompts.length > 0 && (
-                  <div className="flex flex-wrap gap-2 pt-0.5">
-                    {handsOnPlan.keyPrompts.map((promptText, idx) => (
-                      <span
-                        key={idx}
-                        className="text-xs font-semibold text-slate-700 bg-[#F8FAFC] border border-slate-200 rounded-lg px-2.5 py-1 leading-snug"
-                      >
-                        {formatMathUnits(promptText)}
-                      </span>
-                    ))}
-                  </div>
+                {showHandsOnBanner && handsOnPlan.instructions && (
+                  <p className="text-xs sm:text-sm font-medium text-[#1E293B] leading-relaxed">
+                    {formatMathUnits(handsOnPlan.instructions)}
+                  </p>
                 )}
               </div>
             )}
@@ -918,7 +924,10 @@ export default function ProjectorTab({
                     <Base10MatTool config={resolvedVisualConfig} />
                   )}
                   {activeTool === "part-whole-number-line" && (
-                    <PartWholeNumberLineTool config={resolvedVisualConfig} />
+                    <PartWholeNumberLineTool
+                      config={resolvedVisualConfig}
+                      examples={isShowingLessonTool ? handsOnSumExamples : undefined}
+                    />
                   )}
                   {activeTool === "fraction-visual" && (
                     <FractionVisualizerTool config={resolvedVisualConfig} />

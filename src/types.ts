@@ -178,7 +178,8 @@ export interface LessonVisualConfig {
     startVal?: number;
     jump1?: number;
     jump2?: number;
-    maxRange?: 20 | 50 | 100;
+    minRange?: number;
+    maxRange?: number;
   };
   fractions?: {
     mode?: "bars" | "circles" | "both";
@@ -509,6 +510,16 @@ export interface StructuredWarmUpPlan {
   revealSteps?: string[];
   sprintItems?: WarmUpSprintItem[];
   linkedFactLabel?: string;
+}
+
+export interface HandsOnSumExample {
+  label: string;
+  operation: "+" | "-";
+  partA: number;
+  partB: number;
+  whole: number;
+  startVal: number;
+  jumps: number[];
 }
 
 export interface StructuredHandsOnPlan {

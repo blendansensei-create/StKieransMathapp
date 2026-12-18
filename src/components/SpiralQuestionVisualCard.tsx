@@ -4,6 +4,7 @@ import { formatMathUnits } from "../utils/questionEnhancer";
 
 interface SpiralQuestionVisualCardProps {
   visual: SpiralQuestionVisual;
+  featured?: boolean;
 }
 
 const DEFAULT_BAR_COLOURS = ["#0D9488", "#F59E0B", "#3B82F6", "#8B5CF6", "#F97316", "#EC4899"];
@@ -45,17 +46,30 @@ function renderTenFrame(red: number, yellow: number, frames: 1 | 2) {
   );
 }
 
-function renderBase10(hundreds: number, tens: number, ones: number) {
+function renderBase10(
+  hundreds: number,
+  tens: number,
+  ones: number,
+  featured = false
+) {
+  const flatSize = featured ? 104 : 84;
+  const rodW = featured ? 22 : 18;
   return (
-    <div className="inline-flex flex-wrap items-end justify-center gap-8 bg-white border-2 border-amber-200/80 rounded-2xl px-7 py-5">
+    <div
+      className={`inline-flex flex-wrap items-end justify-center bg-white border-2 border-slate-200 rounded-2xl ${
+        featured
+          ? "w-full max-w-4xl mx-auto gap-10 px-8 sm:px-10 py-7 sm:py-8"
+          : "gap-8 px-7 py-5"
+      }`}
+    >
       {hundreds > 0 && (
-        <div className="flex flex-col items-center gap-2">
-          <div className="flex flex-wrap gap-2.5 justify-center">
+        <div className="flex flex-col items-center gap-2.5">
+          <div className="flex flex-wrap gap-3 justify-center">
             {Array.from({ length: hundreds }).map((_, i) => (
               <svg
                 key={i}
-                width="82"
-                height="82"
+                width={flatSize}
+                height={flatSize}
                 viewBox="0 0 100 100"
                 className="rounded-sm border-2 border-sky-800 bg-sky-500"
               >
@@ -82,18 +96,20 @@ function renderBase10(hundreds: number, tens: number, ones: number) {
               </svg>
             ))}
           </div>
-          <span className="text-xs font-extrabold text-slate-600">Hundreds</span>
+          <span className={`${featured ? "text-sm sm:text-base" : "text-xs"} font-extrabold text-slate-600`}>
+            Hundreds
+          </span>
         </div>
       )}
 
       {tens > 0 && (
-        <div className="flex flex-col items-center gap-2">
-          <div className="flex gap-2 items-end">
+        <div className="flex flex-col items-center gap-2.5">
+          <div className="flex gap-2.5 items-end">
             {Array.from({ length: tens }).map((_, i) => (
               <svg
                 key={i}
-                width="18"
-                height="82"
+                width={rodW}
+                height={flatSize}
                 viewBox="0 0 18 100"
                 className="rounded-xs border-2 border-teal-800 bg-teal-500"
               >
@@ -111,21 +127,27 @@ function renderBase10(hundreds: number, tens: number, ones: number) {
               </svg>
             ))}
           </div>
-          <span className="text-xs font-extrabold text-slate-600">Tens</span>
+          <span className={`${featured ? "text-sm sm:text-base" : "text-xs"} font-extrabold text-slate-600`}>
+            Tens
+          </span>
         </div>
       )}
 
       {ones > 0 && (
-        <div className="flex flex-col items-center gap-2">
-          <div className="grid grid-cols-5 gap-2">
+        <div className="flex flex-col items-center gap-2.5">
+          <div className="grid grid-cols-5 gap-2.5">
             {Array.from({ length: ones }).map((_, i) => (
               <div
                 key={i}
-                className="w-6 h-6 rounded-xs bg-amber-400 border-2 border-amber-700"
+                className={`${
+                  featured ? "w-8 h-8" : "w-6 h-6"
+                } rounded-xs bg-amber-400 border-2 border-amber-700`}
               />
             ))}
           </div>
-          <span className="text-xs font-extrabold text-slate-600">Ones</span>
+          <span className={`${featured ? "text-sm sm:text-base" : "text-xs"} font-extrabold text-slate-600`}>
+            Ones
+          </span>
         </div>
       )}
     </div>
@@ -135,7 +157,8 @@ function renderBase10(hundreds: number, tens: number, ones: number) {
 function renderBarModel(
   whole: number | "?",
   parts: Array<number | "?">,
-  label?: string
+  label?: string,
+  featured = false
 ) {
   const numericWhole = typeof whole === "number" ? whole : null;
   const weights = parts.map((p) => {
@@ -156,15 +179,25 @@ function renderBarModel(
   ];
 
   return (
-    <div className="w-full max-w-xl mx-auto bg-white border-2 border-amber-200/80 rounded-2xl p-5 space-y-2.5">
+    <div
+      className={`w-full mx-auto bg-white border-2 border-slate-200 rounded-2xl space-y-3 ${
+        featured ? "max-w-4xl px-7 sm:px-9 py-6 sm:py-7" : "max-w-2xl p-5"
+      }`}
+    >
       {label && (
-        <div className="text-xs font-extrabold text-slate-600 text-center">
+        <div
+          className={`${
+            featured ? "text-sm sm:text-base" : "text-xs"
+          } font-extrabold text-slate-600 text-center`}
+        >
           {formatMathUnits(label)}
         </div>
       )}
       {/* Top Whole Bar */}
       <div
-        className={`w-full h-14 rounded-xl border-[3px] flex items-center justify-center font-display text-2xl font-extrabold tabular-nums ${
+        className={`w-full rounded-xl border-[3px] flex items-center justify-center font-display font-extrabold tabular-nums ${
+          featured ? "h-16 sm:h-20 text-3xl sm:text-4xl" : "h-14 text-2xl"
+        } ${
           whole === "?"
             ? "bg-rose-50 border-rose-500 text-rose-700"
             : "bg-slate-900 border-slate-900 text-white"
@@ -173,7 +206,7 @@ function renderBarModel(
         {whole}
       </div>
       {/* Bottom Part Bars */}
-      <div className="flex gap-1.5 w-full h-14">
+      <div className={`flex gap-2 w-full ${featured ? "h-16 sm:h-20" : "h-14"}`}>
         {parts.map((part, idx) => {
           const pct = Math.max(16, (weights[idx] / totalWeight) * 100);
           const isUnknown = part === "?";
@@ -181,7 +214,9 @@ function renderBarModel(
             <div
               key={idx}
               style={{ flexBasis: `${pct}%`, flexGrow: weights[idx] }}
-              className={`rounded-xl border-[3px] flex items-center justify-center font-display text-2xl font-extrabold tabular-nums ${
+              className={`rounded-xl border-[3px] flex items-center justify-center font-display font-extrabold tabular-nums ${
+                featured ? "text-3xl sm:text-4xl" : "text-2xl"
+              } ${
                 isUnknown
                   ? "bg-rose-50 border-rose-500 text-rose-700"
                   : partColours[idx % partColours.length]
@@ -202,31 +237,40 @@ function renderNumberLine(
   step: number,
   start: number,
   jump?: number,
-  mystery?: boolean
+  mystery?: boolean,
+  featured = false
 ) {
-  const width = 520;
-  const pad = 38;
-  const toX = (val: number) => pad + ((val - min) / (max - min)) * (width - pad * 2);
+  const endVal = jump !== undefined ? start + jump : start;
+  const safeStep = Math.max(1, step);
+  const effectiveMin = Math.min(min, Math.floor(Math.min(start, endVal) / safeStep) * safeStep);
+  const effectiveMax = Math.max(max, Math.ceil(Math.max(start, endVal) / safeStep) * safeStep);
+  const span = Math.max(1, effectiveMax - effectiveMin);
+
+  const width = 580;
+  const pad = 44;
+  const toX = (val: number) => pad + ((val - effectiveMin) / span) * (width - pad * 2);
   const ticks: number[] = [];
-  for (let v = min; v <= max + 0.0001; v += step) {
+  for (let v = effectiveMin; v <= effectiveMax + 0.0001; v += safeStep) {
     ticks.push(Number(v.toFixed(2)));
   }
   const startX = toX(start);
-  const endVal = jump !== undefined ? start + jump : start;
   const endX = toX(endVal);
+  const midX = Math.max(36, Math.min(width - 36, (startX + endX) / 2));
 
   return (
     <svg
-      viewBox={`0 0 ${width} 135`}
-      className="w-full max-w-xl mx-auto bg-white border-2 border-amber-200/80 rounded-2xl p-2"
+      viewBox={`0 0 ${width} 145`}
+      className={`w-full mx-auto bg-white border-2 border-slate-200 rounded-2xl p-3 ${
+        featured ? "max-w-4xl" : "max-w-2xl"
+      }`}
       role="img"
-      aria-label={`Number line from ${min} to ${max}`}
+      aria-label={`Number line from ${effectiveMin} to ${effectiveMax}`}
     >
       <line
         x1={pad}
-        y1="88"
+        y1="92"
         x2={width - pad}
-        y2="88"
+        y2="92"
         stroke="#1E293B"
         strokeWidth="4.5"
         strokeLinecap="round"
@@ -235,10 +279,10 @@ function renderNumberLine(
         const x = toX(t);
         return (
           <g key={t}>
-            <line x1={x} y1="77" x2={x} y2="99" stroke="#1E293B" strokeWidth="3" />
+            <line x1={x} y1="81" x2={x} y2="103" stroke="#1E293B" strokeWidth="3" />
             <text
               x={x}
-              y="122"
+              y="128"
               textAnchor="middle"
               className="fill-[#1E293B] text-[15px] font-extrabold"
             >
@@ -247,12 +291,12 @@ function renderNumberLine(
           </g>
         );
       })}
-      <circle cx={startX} cy="88" r="8" fill="#0D9488" />
+      <circle cx={startX} cy="92" r="8" fill="#0D9488" />
       <text
         x={startX}
-        y="71"
+        y="74"
         textAnchor="middle"
-        className="fill-teal-800 text-[14px] font-extrabold"
+        className="fill-teal-800 text-[15px] font-extrabold"
       >
         {start}
       </text>
@@ -260,32 +304,32 @@ function renderNumberLine(
       {jump !== undefined && (
         <>
           <path
-            d={`M ${startX} 80 Q ${(startX + endX) / 2} 14 ${endX} 80`}
+            d={`M ${startX} 84 Q ${midX} 16 ${endX} 84`}
             fill="none"
             stroke="#2563EB"
             strokeWidth="4"
             strokeDasharray="7 5"
           />
           <rect
-            x={(startX + endX) / 2 - 30}
+            x={midX - 32}
             y="14"
-            width="60"
-            height="28"
+            width="64"
+            height="30"
             rx="10"
             fill="#2563EB"
           />
           <text
-            x={(startX + endX) / 2}
-            y="33"
+            x={midX}
+            y="34"
             textAnchor="middle"
             className="fill-white text-[15px] font-extrabold"
           >
             {jump > 0 ? `+${jump}` : jump}
           </text>
-          <circle cx={endX} cy="88" r="12" fill="#E11D48" />
+          <circle cx={endX} cy="92" r="13" fill="#E11D48" />
           <text
             x={endX}
-            y="93"
+            y="97"
             textAnchor="middle"
             className="fill-white text-[14px] font-extrabold"
           >
@@ -297,15 +341,20 @@ function renderNumberLine(
   );
 }
 
-function renderClock(hour: number, minute: number) {
+function renderClock(hour: number, minute: number, featured = false) {
   const minuteAngle = minute * 6;
   const hourAngle = ((hour % 12) + minute / 60) * 30;
+  const clockSize = featured ? 260 : 210;
 
   return (
-    <div className="inline-flex items-center justify-center bg-white border-2 border-amber-200/80 rounded-3xl p-4 shadow-xs">
+    <div
+      className={`inline-flex items-center justify-center bg-white border-2 border-slate-200 rounded-3xl shadow-xs ${
+        featured ? "p-6" : "p-4"
+      }`}
+    >
       <svg
-        width="210"
-        height="210"
+        width={clockSize}
+        height={clockSize}
         viewBox="0 0 200 200"
         role="img"
         aria-label="Analogue clock face"
@@ -430,13 +479,100 @@ function renderUKCoins(
 function PictogramGlyph({
   symbol,
   half = false,
+  size = 32,
 }: {
   symbol: "star" | "apple" | "book" | "circle";
   half?: boolean;
+  size?: number;
 }) {
   const clipId = React.useId();
+
+  const renderShapePath = (ghost = false) => {
+    const strokeOpacity = ghost ? 0.35 : 1;
+    const fillOpacity = ghost ? 0.08 : 1;
+    return (
+      <>
+        {symbol === "star" && (
+          <polygon
+            points="14,2 17.6,9.5 26,10.6 19.9,16.4 21.4,24.6 14,20.6 6.6,24.6 8.1,16.4 2,10.6 10.4,9.5"
+            fill={ghost ? "#F59E0B" : "#F59E0B"}
+            fillOpacity={fillOpacity}
+            stroke={ghost ? "#94A3B8" : "#B45309"}
+            strokeOpacity={strokeOpacity}
+            strokeDasharray={ghost ? "2.5 2" : undefined}
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+        )}
+        {symbol === "apple" && (
+          <g>
+            <circle
+              cx="14"
+              cy="16"
+              r="9.5"
+              fill="#EF4444"
+              fillOpacity={fillOpacity}
+              stroke={ghost ? "#94A3B8" : "#991B1B"}
+              strokeOpacity={strokeOpacity}
+              strokeDasharray={ghost ? "2.5 2" : undefined}
+              strokeWidth="1.8"
+            />
+            {!ghost && (
+              <path
+                d="M14 6.5 Q16 2 20 3"
+                fill="none"
+                stroke="#15803D"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+            )}
+          </g>
+        )}
+        {symbol === "book" && (
+          <g>
+            <rect
+              x="4"
+              y="4"
+              width="20"
+              height="20"
+              rx="3"
+              fill="#3B82F6"
+              fillOpacity={fillOpacity}
+              stroke={ghost ? "#94A3B8" : "#1D4ED8"}
+              strokeOpacity={strokeOpacity}
+              strokeDasharray={ghost ? "2.5 2" : undefined}
+              strokeWidth="1.8"
+            />
+            {!ghost && (
+              <line x1="14" y1="4" x2="14" y2="24" stroke="#DBEAFE" strokeWidth="2" />
+            )}
+          </g>
+        )}
+        {symbol === "circle" && (
+          <circle
+            cx="14"
+            cy="14"
+            r="10"
+            fill="#14B8A6"
+            fillOpacity={fillOpacity}
+            stroke={ghost ? "#94A3B8" : "#0F766E"}
+            strokeOpacity={strokeOpacity}
+            strokeDasharray={ghost ? "2.5 2" : undefined}
+            strokeWidth="2"
+          />
+        )}
+      </>
+    );
+  };
+
   return (
-    <svg width="28" height="28" viewBox="0 0 28 28" className="shrink-0">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 28 28"
+      className="shrink-0"
+      aria-label={half ? `Half ${symbol}` : `Full ${symbol}`}
+    >
       {half && (
         <defs>
           <clipPath id={clipId}>
@@ -444,32 +580,21 @@ function PictogramGlyph({
           </clipPath>
         </defs>
       )}
+      {half && renderShapePath(true)}
       <g clipPath={half ? `url(#${clipId})` : undefined}>
-        {symbol === "star" && (
-          <polygon
-            points="14,2 17.6,9.5 26,10.6 19.9,16.4 21.4,24.6 14,20.6 6.6,24.6 8.1,16.4 2,10.6 10.4,9.5"
-            fill="#F59E0B"
-            stroke="#B45309"
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-          />
-        )}
-        {symbol === "apple" && (
-          <g>
-            <circle cx="14" cy="16" r="9.5" fill="#EF4444" stroke="#991B1B" strokeWidth="1.8" />
-            <path d="M14 6.5 Q16 2 20 3" fill="none" stroke="#15803D" strokeWidth="2.4" strokeLinecap="round" />
-          </g>
-        )}
-        {symbol === "book" && (
-          <g>
-            <rect x="4" y="4" width="20" height="20" rx="3" fill="#3B82F6" stroke="#1D4ED8" strokeWidth="1.8" />
-            <line x1="14" y1="4" x2="14" y2="24" stroke="#DBEAFE" strokeWidth="2" />
-          </g>
-        )}
-        {symbol === "circle" && (
-          <circle cx="14" cy="14" r="10" fill="#14B8A6" stroke="#0F766E" strokeWidth="2" />
-        )}
+        {renderShapePath(false)}
       </g>
+      {half && (
+        <line
+          x1="14"
+          y1="4"
+          x2="14"
+          y2="25.5"
+          stroke="#1E293B"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+      )}
     </svg>
   );
 }
@@ -478,35 +603,68 @@ function renderPictogram(
   title: string,
   keyVal: number,
   symbol: "star" | "apple" | "book" | "circle",
-  rows: Array<{ label: string; value: number }>
+  rows: Array<{ label: string; value: number }>,
+  featured = false
 ) {
+  const glyphSize = featured ? 48 : 34;
+  const keyGlyphSize = featured ? 34 : 26;
+
   return (
-    <div className="w-full max-w-xl mx-auto bg-white border-2 border-amber-200/80 rounded-2xl p-5 space-y-3 text-left">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
-        <span className="font-display text-base font-extrabold text-[#1E293B]">
+    <div
+      className={`w-full mx-auto bg-white border-2 border-slate-200 rounded-2xl text-left ${
+        featured
+          ? "max-w-4xl px-6 sm:px-9 py-6 sm:py-7 space-y-4"
+          : "max-w-2xl p-5 space-y-3"
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-slate-200">
+        <span
+          className={`font-display font-extrabold text-[#1E293B] ${
+            featured ? "text-xl sm:text-2xl" : "text-base sm:text-lg"
+          }`}
+        >
           {title}
         </span>
-        <span className="inline-flex items-center gap-2 text-xs font-extrabold text-[#1E293B] bg-amber-50 border border-amber-200 rounded-xl px-3 py-1">
-          <span>Key:</span>
-          <PictogramGlyph symbol={symbol} />
-          <span>= {keyVal}</span>
+        <span
+          className={`inline-flex items-center gap-2.5 font-extrabold text-[#1E293B] bg-[#F8FAFC] border border-slate-200 rounded-xl px-3.5 py-1.5 ${
+            featured ? "text-base sm:text-lg" : "text-xs sm:text-sm"
+          }`}
+        >
+          <span className="text-slate-600">Key:</span>
+          <PictogramGlyph symbol={symbol} size={keyGlyphSize} />
+          <span className="font-mono tabular-nums">= {keyVal}</span>
         </span>
       </div>
 
-      <div className="divide-y divide-slate-100">
+      <div className="divide-y divide-slate-200/80">
         {rows.map((row) => {
           const wholeCount = Math.floor(row.value / keyVal);
           const hasHalf = row.value % keyVal >= keyVal / 2;
           return (
-            <div key={row.label} className="py-2.5 flex items-center gap-4">
-              <div className="w-28 sm:w-32 text-sm font-extrabold text-[#1E293B] shrink-0">
+            <div
+              key={row.label}
+              className={`flex items-center ${
+                featured ? "py-4 sm:py-5 gap-5 sm:gap-7" : "py-3 gap-4"
+              }`}
+            >
+              <div
+                className={`font-display font-extrabold text-[#1E293B] shrink-0 ${
+                  featured
+                    ? "w-32 sm:w-44 text-lg sm:text-2xl"
+                    : "w-28 sm:w-36 text-sm sm:text-base"
+                }`}
+              >
                 {row.label}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div
+                className={`flex flex-wrap items-center ${
+                  featured ? "gap-3 sm:gap-4" : "gap-2.5"
+                }`}
+              >
                 {Array.from({ length: Math.min(wholeCount, 12) }).map((_, i) => (
-                  <PictogramGlyph key={i} symbol={symbol} />
+                  <PictogramGlyph key={i} symbol={symbol} size={glyphSize} />
                 ))}
-                {hasHalf && <PictogramGlyph symbol={symbol} half />}
+                {hasHalf && <PictogramGlyph symbol={symbol} half size={glyphSize} />}
               </div>
             </div>
           );
@@ -520,7 +678,8 @@ function renderBarChart(
   title: string,
   unit: string,
   bars: Array<{ label: string; value: number; color?: string }>,
-  hideValues = true
+  hideValues = true,
+  featured = false
 ) {
   const maxVal = Math.max(...bars.map((b) => b.value), 10);
   const step = maxVal <= 12 ? 2 : maxVal <= 25 ? 5 : 10;
@@ -529,18 +688,34 @@ function renderBarChart(
   for (let v = 0; v <= niceMax; v += step) ticks.push(v);
 
   return (
-    <div className="w-full max-w-xl mx-auto bg-white border-2 border-amber-200/80 rounded-2xl p-5">
-      <div className="text-center font-display text-base font-extrabold text-[#1E293B] mb-4">
+    <div
+      className={`w-full mx-auto bg-white border-2 border-slate-200 rounded-2xl ${
+        featured ? "max-w-4xl px-7 sm:px-9 py-6 sm:py-7" : "max-w-2xl p-5"
+      }`}
+    >
+      <div
+        className={`text-center font-display font-extrabold text-[#1E293B] mb-5 ${
+          featured ? "text-xl sm:text-2xl" : "text-base"
+        }`}
+      >
         {title} ({unit})
       </div>
-      <div className="flex items-end gap-5 h-48 pl-10 pr-4 border-b-[3px] border-l-[3px] border-[#1E293B] relative ml-4">
+      <div
+        className={`flex items-end gap-5 pl-12 pr-4 border-b-[3px] border-l-[3px] border-[#1E293B] relative ml-4 ${
+          featured ? "h-56 sm:h-64" : "h-48"
+        }`}
+      >
         {ticks.map((t) => (
           <div
             key={t}
             style={{ bottom: `${(t / niceMax) * 100}%` }}
             className="absolute left-0 right-0 border-t border-dashed border-slate-200 pointer-events-none"
           >
-            <span className="absolute -left-9 -top-2.5 text-xs font-mono font-extrabold text-slate-600 tabular-nums w-7 text-right">
+            <span
+              className={`absolute -left-11 -top-2.5 font-mono font-extrabold text-slate-600 tabular-nums w-9 text-right ${
+                featured ? "text-sm sm:text-base" : "text-xs"
+              }`}
+            >
               {t}
             </span>
           </div>
@@ -551,21 +726,28 @@ function renderBarChart(
           return (
             <div key={bar.label} className="flex-1 flex flex-col items-center justify-end h-full z-10">
               {!hideValues && (
-                <span className="text-xs font-extrabold text-[#1E293B] mb-1 tabular-nums">
+                <span className="text-sm font-extrabold text-[#1E293B] mb-1 tabular-nums">
                   {bar.value}
                 </span>
               )}
               <div
                 style={{ height: `${heightPct}%`, backgroundColor: barColor }}
-                className="w-full max-w-[68px] rounded-t-xl border-2 border-slate-900/20"
+                className={`w-full rounded-t-xl border-2 border-slate-900/20 ${
+                  featured ? "max-w-[92px]" : "max-w-[68px]"
+                }`}
               />
             </div>
           );
         })}
       </div>
-      <div className="flex gap-5 pl-10 pr-4 pt-2.5 ml-4">
+      <div className="flex gap-5 pl-12 pr-4 pt-3 ml-4">
         {bars.map((bar) => (
-          <div key={bar.label} className="flex-1 text-center text-sm font-extrabold text-[#1E293B]">
+          <div
+            key={bar.label}
+            className={`flex-1 text-center font-extrabold text-[#1E293B] ${
+              featured ? "text-base sm:text-lg" : "text-sm"
+            }`}
+          >
             {bar.label}
           </div>
         ))}
@@ -576,11 +758,22 @@ function renderBarChart(
 
 function renderShape(
   shape: Extract<SpiralQuestionVisual, { type: "shape" }>["shape"],
-  dimensionLabels?: string[]
+  dimensionLabels?: string[],
+  featured = false
 ) {
   return (
-    <div className="inline-flex items-center justify-center bg-white border-2 border-amber-200/80 rounded-2xl px-7 py-5">
-      <svg width="240" height="170" viewBox="0 0 240 170" role="img" aria-label={shape}>
+    <div
+      className={`inline-flex items-center justify-center bg-white border-2 border-slate-200 rounded-2xl ${
+        featured ? "px-10 py-6" : "px-7 py-5"
+      }`}
+    >
+      <svg
+        width={featured ? 300 : 240}
+        height={featured ? 210 : 170}
+        viewBox="0 0 240 170"
+        role="img"
+        aria-label={shape}
+      >
         {shape === "triangle" && (
           <polygon
             points="120,18 205,146 35,146"
@@ -707,13 +900,22 @@ function renderMeasure(
   max: number,
   unit: string,
   label?: string,
-  hideReading = true
+  hideReading = true,
+  featured = false
 ) {
   if (kind === "ruler") {
     const pct = Math.min(100, (value / max) * 100);
     return (
-      <div className="w-full max-w-xl mx-auto bg-white border-2 border-amber-200/80 rounded-2xl p-5 space-y-3">
-        <div className="text-xs font-extrabold text-slate-600 text-left">
+      <div
+        className={`w-full mx-auto bg-white border-2 border-slate-200 rounded-2xl space-y-3 ${
+          featured ? "max-w-4xl px-7 sm:px-9 py-6" : "max-w-2xl p-5"
+        }`}
+      >
+        <div
+          className={`${
+            featured ? "text-sm sm:text-base" : "text-xs"
+          } font-extrabold text-slate-600 text-left`}
+        >
           {label || "Object to measure"}
         </div>
         <div className="h-9 bg-slate-100 rounded-xl relative overflow-hidden">
@@ -836,16 +1038,25 @@ function renderFractionBar(
   totalParts: number,
   shadedParts: number,
   label?: string,
-  secondBar?: { totalParts: number; shadedParts: number; label?: string }
+  secondBar?: { totalParts: number; shadedParts: number; label?: string },
+  featured = false
 ) {
   const drawStrip = (total: number, shaded: number, colour: string, caption?: string) => (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       {caption && (
-        <div className="text-xs font-extrabold text-slate-600 text-left">{caption}</div>
+        <div
+          className={`${
+            featured ? "text-sm sm:text-base" : "text-xs"
+          } font-extrabold text-slate-600 text-left`}
+        >
+          {caption}
+        </div>
       )}
       <div
         style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}
-        className="grid h-14 border-[3px] border-[#1E293B] rounded-xl overflow-hidden"
+        className={`grid border-[3px] border-[#1E293B] rounded-xl overflow-hidden ${
+          featured ? "h-16 sm:h-20" : "h-14"
+        }`}
       >
         {Array.from({ length: total }).map((_, idx) => (
           <div
@@ -860,7 +1071,11 @@ function renderFractionBar(
   );
 
   return (
-    <div className="w-full max-w-xl mx-auto bg-white border-2 border-amber-200/80 rounded-2xl p-5 space-y-3">
+    <div
+      className={`w-full mx-auto bg-white border-2 border-slate-200 rounded-2xl space-y-4 ${
+        featured ? "max-w-4xl px-7 sm:px-9 py-6 sm:py-7" : "max-w-2xl p-5"
+      }`}
+    >
       {drawStrip(totalParts, shadedParts, "bg-teal-500", label)}
       {secondBar &&
         drawStrip(secondBar.totalParts, secondBar.shadedParts, "bg-amber-400", secondBar.label)}
@@ -870,14 +1085,15 @@ function renderFractionBar(
 
 export default function SpiralQuestionVisualCard({
   visual,
+  featured = false,
 }: SpiralQuestionVisualCardProps) {
   switch (visual.type) {
     case "ten-frame":
       return renderTenFrame(visual.red, visual.yellow ?? 0, visual.frames);
     case "base-10":
-      return renderBase10(visual.hundreds, visual.tens, visual.ones);
+      return renderBase10(visual.hundreds, visual.tens, visual.ones, featured);
     case "bar-model":
-      return renderBarModel(visual.whole, visual.parts, visual.label);
+      return renderBarModel(visual.whole, visual.parts, visual.label, featured);
     case "number-line":
       return renderNumberLine(
         visual.min,
@@ -885,18 +1101,19 @@ export default function SpiralQuestionVisualCard({
         visual.step,
         visual.start,
         visual.jump,
-        visual.mystery
+        visual.mystery,
+        featured
       );
     case "clock":
-      return renderClock(visual.hour, visual.minute);
+      return renderClock(visual.hour, visual.minute, featured);
     case "uk-coins":
       return renderUKCoins(visual.coins);
     case "pictogram":
-      return renderPictogram(visual.title, visual.keyVal, visual.symbol, visual.rows);
+      return renderPictogram(visual.title, visual.keyVal, visual.symbol, visual.rows, featured);
     case "bar-chart":
-      return renderBarChart(visual.title, visual.unit, visual.bars, visual.hideValues);
+      return renderBarChart(visual.title, visual.unit, visual.bars, visual.hideValues, featured);
     case "shape":
-      return renderShape(visual.shape, visual.dimensionLabels);
+      return renderShape(visual.shape, visual.dimensionLabels, featured);
     case "measure":
       return renderMeasure(
         visual.kind,
@@ -904,14 +1121,16 @@ export default function SpiralQuestionVisualCard({
         visual.max,
         visual.unit,
         visual.label,
-        visual.hideReading
+        visual.hideReading,
+        featured
       );
     case "fraction-bar":
       return renderFractionBar(
         visual.totalParts,
         visual.shadedParts,
         visual.label,
-        visual.secondBar
+        visual.secondBar,
+        featured
       );
   }
 }

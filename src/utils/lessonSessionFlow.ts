@@ -1,4 +1,5 @@
 import {
+  HandsOnSumExample,
   LessonPlan,
   SpiralQuestion,
   SpiralQuestionBank,
@@ -87,9 +88,64 @@ export function isTeacherInstructionAnswer(answer: string): boolean {
 }
 
 /**
+ * Moves redundant strategy lead-in clauses (e.g., "Use the key (1 apple = 2 pupils)."
+ * or "Use the pictogram key:" or "Use partitioning to calculate mentally:") out of
+ * the visible Warm-Up prompt and into the collapsible `hint` so pupils see only the
+ * clean question until the teacher taps "Show Hint".
+ */
+export function splitLeadInStrategyHint(
+  rawPrompt: string,
+  existingHint?: string
+): { prompt: string; hint?: string } {
+  const prompt = rawPrompt.trim();
+  const baseHint = existingHint?.trim() || "";
+
+  const leadInPatterns: RegExp[] = [
+    /^(Use the (?:pictogram |chart )?key(?:\s*\([^)]*\))?)\s*[.:]\s*(.+)$/i,
+    /^(Using the (?:pictogram |chart )?key(?:\s*\([^)]*\))?)\s*[,.:]\s*(.+)$/i,
+    /^(Use partitioning to calculate mentally)\s*[:.]\s*(.+)$/i,
+    /^(Remember|Hint|Tip)\s*[:\-–]\s*([^?.!]+[.?]?)\s+(.+)$/i,
+  ];
+
+  for (const rx of leadInPatterns) {
+    const match = prompt.match(rx);
+    if (!match) continue;
+
+    let extractedHint = "";
+    let remainder = "";
+    if (match.length === 4) {
+      extractedHint = match[2].trim();
+      remainder = match[3].trim();
+    } else {
+      extractedHint = match[1].trim();
+      remainder = match[2].trim();
+    }
+
+    if (remainder.length < 6) continue;
+
+    // Capitalise first letter of the cleaned question cleanly
+    const cleanPrompt = remainder.charAt(0).toUpperCase() + remainder.slice(1);
+    const normalisedExtracted = extractedHint.endsWith(".")
+      ? extractedHint
+      : `${extractedHint}.`;
+
+    const combinedHint = !baseHint
+      ? normalisedExtracted
+      : baseHint.toLowerCase().includes(extractedHint.toLowerCase().slice(0, 18))
+      ? baseHint
+      : `${normalisedExtracted} ${baseHint}`;
+
+    return { prompt: cleanPrompt, hint: combinedHint };
+  }
+
+  return { prompt, ...(baseHint ? { hint: baseHint } : {}) };
+}
+
+/**
  * Resolves strictly pupil-facing Warm-Up carousel items for the active lesson.
  * - NEVER regex-scrapes numbers out of teacher prose (`lesson.warmUp`).
  * - NEVER dumps raw teacher notes or pupil names onto the pupil board.
+ * - Moves redundant strategy lead-ins into the collapsible `hint` (hidden by default).
  * - Returns `[]` for older saved lessons that lack clean structured `warmUpItems`
  *   so the UI shows a calm one-tap "Generate Clean Warm-Ups" card instead.
  */
@@ -118,17 +174,22 @@ export function resolveWarmUpItems(
         if (containsTeacherBoardLeak(item.answer, pupilNames)) return false;
         return true;
       })
-      .map((item, idx) => ({
-        id: item.id || `wu-${lesson.day ?? "day"}-${idx + 1}`,
-        prompt: item.prompt.trim(),
-        answer: item.answer.trim(),
-        ...(item.visual && isVisualAllowed(item.visual) ? { visual: item.visual } : {}),
-        ...(item.hint &&
-        item.hint.trim() &&
-        !containsTeacherBoardLeak(item.hint, pupilNames)
-          ? { hint: item.hint.trim() }
-          : {}),
-      }));
+      .map((item, idx) => {
+        const safeRawHint =
+          item.hint &&
+          item.hint.trim() &&
+          !containsTeacherBoardLeak(item.hint, pupilNames)
+            ? item.hint.trim()
+            : undefined;
+        const { prompt, hint } = splitLeadInStrategyHint(item.prompt, safeRawHint);
+        return {
+          id: item.id || `wu-${lesson.day ?? "day"}-${idx + 1}`,
+          prompt,
+          answer: item.answer.trim(),
+          ...(item.visual && isVisualAllowed(item.visual) ? { visual: item.visual } : {}),
+          ...(hint ? { hint } : {}),
+        };
+      });
 
     if (cleanItems.length > 0) {
       return cleanItems;
@@ -148,13 +209,14 @@ export function resolveWarmUpItems(
       sw.revealSteps && sw.revealSteps.length > 0
         ? sw.revealSteps.find((s) => !containsTeacherBoardLeak(s, pupilNames))
         : undefined;
+    const { prompt, hint } = splitLeadInStrategyHint(sw.prompt, hintText);
     return [
       {
         id: `wu-structured-${lesson.day ?? "day"}-1`,
-        prompt: sw.prompt.trim(),
+        prompt,
         answer: sw.answer.trim(),
         ...(sw.visual && isVisualAllowed(sw.visual) ? { visual: sw.visual } : {}),
-        ...(hintText ? { hint: hintText.trim() } : {}),
+        ...(hint ? { hint } : {}),
       },
     ];
   }
@@ -165,27 +227,110 @@ export function resolveWarmUpItems(
 }
 
 /**
- * Resolves the Hands-On Activity plan strictly synced to `lesson.handsOnActivity`
- * so the Hands-On banner and the Lesson Notes drawer stay aligned.
+ * Cleans the pupil-facing Hands-On banner text by stripping teacher timing tags
+ * (e.g., "15-min", "10 min") while keeping all task details intact.
+ */
+export function sanitiseHandsOnForBoard(raw: string): string {
+  const cleaned = raw
+    .trim()
+    .replace(/^\s*\d+\s*[-–]?\s*min(?:ute)?s?\s*[:\-–]?\s*/i, "")
+    .replace(/\(\s*\d+\s*[-–]?\s*min(?:ute)?s?\s*\)/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return cleaned;
+}
+
+/**
+ * Extracts explicit arithmetic sum examples (e.g., "85 + 25", "94 + 18", "86 + 24")
+ * from a Hands-On activity description so interactive visualisers can pre-load the
+ * first example and show one-tap switching chips for each sum.
+ */
+export function extractHandsOnSumExamples(text: string): HandsOnSumExample[] {
+  if (!text) return [];
+  const results: HandsOnSumExample[] = [];
+  const seen = new Set<string>();
+  const rx = /\b(\d{1,3})\s*([+\-−])\s*(\d{1,3})\b/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = rx.exec(text)) !== null) {
+    const a = Number(match[1]);
+    const op: "+" | "-" = match[2] === "+" ? "+" : "-";
+    const b = Number(match[3]);
+    if (Number.isNaN(a) || Number.isNaN(b) || b === 0) continue;
+    if (op === "-" && a < b) continue;
+
+    const label = op === "+" ? `${a} + ${b}` : `${a} − ${b}`;
+    if (seen.has(label)) continue;
+    seen.add(label);
+
+    if (op === "+") {
+      const whole = a + b;
+      let jumps: number[];
+      if (a < 100 && whole > 100) {
+        const toHundred = 100 - a;
+        const remainder = b - toHundred;
+        jumps = remainder > 0 ? [toHundred, remainder] : [toHundred];
+      } else if (a < 10 && whole > 10) {
+        const toTen = 10 - a;
+        const remainder = b - toTen;
+        jumps = remainder > 0 ? [toTen, remainder] : [toTen];
+      } else if (a % 10 !== 0 && Math.floor(a / 10) !== Math.floor(whole / 10) && b > 10 - (a % 10)) {
+        const toNextTen = 10 - (a % 10);
+        jumps = [toNextTen, b - toNextTen];
+      } else {
+        jumps = [b];
+      }
+      results.push({
+        label,
+        operation: "+",
+        partA: a,
+        partB: b,
+        whole,
+        startVal: a,
+        jumps,
+      });
+    } else {
+      const diff = a - b;
+      let jumps: number[];
+      if (a > 100 && diff < 100) {
+        const backToHundred = a - 100;
+        const remainder = b - backToHundred;
+        jumps = remainder > 0 ? [-backToHundred, -remainder] : [-backToHundred];
+      } else if (a > 10 && diff < 10) {
+        const backToTen = a - 10;
+        const remainder = b - backToTen;
+        jumps = remainder > 0 ? [-backToTen, -remainder] : [-backToTen];
+      } else {
+        jumps = [-b];
+      }
+      results.push({
+        label,
+        operation: "-",
+        partA: diff,
+        partB: b,
+        whole: a,
+        startVal: a,
+        jumps,
+      });
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Resolves the pupil-facing Hands-On Activity plan strictly synced to `lesson.handsOnActivity`.
+ * Strips timing labels (like "15-min") and omits teacher-only prompts from the pupil board
+ * (full teacher cues remain in the Lesson Notes drawer).
  */
 export function resolveHandsOnPlan(lesson: LessonPlan): StructuredHandsOnPlan {
   const toolName = TOOL_LABELS[lesson.recommendedTool];
-  const syncedInstructions = lesson.handsOnActivity.trim()
+  const rawInstructions = lesson.handsOnActivity.trim()
     ? lesson.handsOnActivity
     : lesson.structuredHandsOn?.instructions ?? "";
 
-  const keyPrompts =
-    lesson.structuredHandsOn?.keyPrompts &&
-    lesson.structuredHandsOn.keyPrompts.length > 0
-      ? lesson.structuredHandsOn.keyPrompts
-      : [
-          `Model the first example together on the ${toolName} before pupils try independently.`,
-          `Ask: "How did you know? Can you prove it using the visual?"`,
-        ];
-
   return {
-    instructions: syncedInstructions,
-    keyPrompts,
+    instructions: sanitiseHandsOnForBoard(rawInstructions),
     preloadCaption: toolName,
   };
 }

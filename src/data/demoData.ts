@@ -133,18 +133,19 @@ export function createDemoHubState(): HubState {
       "CCEA KS1 Number: Add and subtract 2-digit numbers by bridging through 100 using part-whole models and number lines.",
     targetStrand: "Number",
     recommendedTool: "part-whole-number-line",
-    visualSummary: "Bar Model & Number Line · Bridging 86 + 24 across 100",
+    visualSummary: "Bar Model & Number Line · Bridging 85 + 25 across 100",
     visualConfig: {
-      caption: "Split 24 into +14 to reach 100 cleanly, then +10 to land on 110.",
+      caption: "Split 25 into +15 to reach 100 cleanly, then +10 to land on 110.",
       partWhole: {
         viewMode: "bar-model",
         whole: 110,
-        partA: 86,
-        partB: 24,
-        startVal: 86,
-        jump1: 14,
+        partA: 85,
+        partB: 25,
+        startVal: 85,
+        jump1: 15,
         jump2: 10,
-        maxRange: 100,
+        minRange: 80,
+        maxRange: 120,
       },
     },
     focusReminder:
@@ -378,7 +379,7 @@ export function createDemoHubState(): HubState {
     warmUpItems: [
       {
         id: "wu-p4-fri-1",
-        prompt: "Use the key (1 apple = 2 pupils). How many pupils chose Apples?",
+        prompt: "How many pupils chose Apples?",
         visual: {
           type: "pictogram",
           title: "Favourite Healthy Break",
@@ -390,7 +391,7 @@ export function createDemoHubState(): HubState {
           ],
         },
         answer: "7 pupils  (3 full apples = 6, plus 1 half apple = 1)",
-        hint: "Count in 2s for each full apple, then add 1 for the half apple.",
+        hint: "Use the key (1 apple = 2 pupils). Count in 2s for each full apple, then add 1 for the half apple.",
       },
       {
         id: "wu-p4-fri-2",
@@ -400,7 +401,7 @@ export function createDemoHubState(): HubState {
       },
       {
         id: "wu-p4-fri-3",
-        prompt: "Use the pictogram key: how many more pupils chose Apples than Pears?",
+        prompt: "How many more pupils chose Apples than Pears?",
         visual: {
           type: "pictogram",
           title: "Favourite Healthy Break",
@@ -412,7 +413,7 @@ export function createDemoHubState(): HubState {
           ],
         },
         answer: "6 more pupils  (11 − 5 = 6)",
-        hint: "Find each row's total first, then subtract.",
+        hint: "Use the pictogram key (1 apple = 2 pupils) to find each row's total first, then subtract.",
       },
       {
         id: "wu-p4-fri-4",
@@ -723,9 +724,9 @@ export function createDemoHubState(): HubState {
     warmUpItems: [
       {
         id: "wu-p5-thu-1",
-        prompt: "Use partitioning to calculate mentally: 240 × 3 = ?",
+        prompt: "Calculate mentally: 240 × 3 = ?",
         answer: "720",
-        hint: "200 × 3 = 600 and 40 × 3 = 120; add them together.",
+        hint: "Partition into 200 × 3 = 600 and 40 × 3 = 120, then add them together.",
       },
       {
         id: "wu-p5-thu-2",
