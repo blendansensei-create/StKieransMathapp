@@ -22,6 +22,7 @@ import {
 } from "../types";
 import { getAssessmentAccuracyPct, getPupilAssessments } from "./analytics";
 import { PrivacyContext, createPrivacyContext } from "./privacyLayer";
+import { parseSpiralVisualJson, verifyTopicTag } from "./questionEnhancer";
 
 export const GEMINI_MODEL = "gemini-3.5-flash-lite";
 export const GEMINI_KEY_STORAGE = "ni_numeracy_hub_gemini_key";
@@ -951,23 +952,39 @@ export async function requestLessonQuestionBankAI({
 
   const countsInstruction = appendMode
     ? `Generate FRESH ADDITIONAL questions to append (DO NOT repeat or closely paraphrase any prompt in existingPrompts):
-- warmupRetrieval: exactly 4 fresh prior-topic retrieval questions
-- coreFocus: exactly 4 fresh core lesson focus questions
-- stretchReasoning: exactly 3 fresh stretch & reasoning word/application problems`
-    : `Generate a complete 23-question spiral practice bank:
-- warmupRetrieval: exactly 9 questions drawing on previously covered topics from priorCheckInNotes, earlierWeekTopics, and weakStrandsSummary to build long-term retention
-- coreFocus: exactly 9 questions directly practising today's exact lesson objective and hands-on focus
-- stretchReasoning: exactly 5 rich word, reasoning, or "spot the mistake" application problems`;
+- warmupRetrieval: exactly 4 fresh PRIOR-TOPIC retrieval questions spanning 4 DIFFERENT earlier topics (e.g., place value, mental calculation, number facts, fractions, time, UK money, measures, or 2D/3D shapes — NEVER cluster more than 1 question on the same prior topic)
+- coreFocus: exactly 4 fresh core questions directly practising TODAY'S lesson objective
+- stretchReasoning: exactly 3 fresh stretch, word problem, or "spot the mistake" questions for TODAY'S lesson`
+    : `Generate a complete 23-question balanced spiral practice bank:
+- warmupRetrieval: exactly 9 PRIOR-TOPIC retrieval questions spread evenly across earlier strands (place value, mental calculation, number facts/times tables, fractions, time, UK money, metric measures, 2D/3D shapes). STRICT: NEVER put more than 2 questions on the same prior topic!
+- coreFocus: exactly 9 questions directly practising TODAY'S exact lesson objective and hands-on focus
+- stretchReasoning: exactly 5 rich word, reasoning, or "spot the mistake" application problems building on TODAY'S lesson`;
 
-  const rawPrompt = `You are a Northern Ireland primary school numeracy specialist creating classroom whiteboard/projector practice questions aligned with the CCEA Northern Ireland Curriculum (${yearSummary}).
+  const rawPrompt = `You are a Northern Ireland primary school numeracy specialist creating classroom Promethean-board practice questions aligned with the CCEA Northern Ireland Curriculum (${yearSummary}).
 
 ${countsInstruction}
 
 STRICT RULES:
-- Use British English spelling and Northern Ireland / UK units ONLY: pounds and pence (£ / p), cm, m, g, kg, ml, l, analogue/digital clocks, Primary 2–7 context.
-- Every question must have a crisp, clear classroom-ready "prompt" (readable on a whiteboard/projector), an accurate concise "answer", and a short 2–4 word "topicTag" (e.g., "Prior: Bonds to 10", "Core: Bridging 10", "UK Coins £/p").
-- In word problems, use everyday classroom objects or generic wording rather than "Pupil A" labels.
-- Double-check all arithmetic so every single answer is 100% mathematically correct.
+1. LOCALISATION: Use British English spelling and Northern Ireland / UK units ONLY: pounds and pence (£ / p), cm, m, g, kg, ml, l, analogue/digital clocks, Primary 2–7 context.
+2. ACCURATE TOPIC TAGS (CRITICAL): Every question's "topicTag" (2–4 words) MUST accurately match THAT SPECIFIC QUESTION's actual mathematical content (e.g., "Place Value", "Time & Clocks", "UK Money (£/p)", "Fractions", "Pictograms", "2D Shapes", "Mental Addition", "Times Tables"). NEVER copy an unrelated lesson title or strand onto a different topic (for example, never label a place-value question as "Clocks").
+3. MULTI-MODAL VARIETY: Mix all three formats across the bank:
+   - "text": clean Words / Numbers only (number sentences, missing digits, worded prompts, spot-the-mistake) — set "visualJson" to ""
+   - "visual": diagram-led question where pupils read the visual (clock face, pictogram, bar chart, Base-10 blocks, shape, measuring jug/scales/ruler, coins, bar model, ten-frame, number line) — provide a compact valid "visualJson"
+   - "hybrid": short worded/reasoning prompt paired with a helpful diagram — provide a compact valid "visualJson"
+   Aim for roughly 40% visual/hybrid questions and 60% clean text/number questions.
+4. VALID "visualJson" FORMATS (use "" for text-only questions):
+   - clock: {"type":"clock","hour":7,"minute":45}
+   - ten-frame: {"type":"ten-frame","red":8,"yellow":5,"frames":2}
+   - base-10: {"type":"base-10","hundreds":2,"tens":4,"ones":6}
+   - bar-model: {"type":"bar-model","whole":42,"parts":[18,"?"],"label":"Find the missing part"}
+   - number-line: {"type":"number-line","min":0,"max":50,"step":10,"start":18,"jump":14,"mystery":true}
+   - uk-coins: {"type":"uk-coins","coins":["50p","20p","10p","5p"]}
+   - pictogram: {"type":"pictogram","title":"Books Read","keyVal":2,"symbol":"book","rows":[{"label":"Mon","value":8},{"label":"Tue","value":5}]}
+   - bar-chart: {"type":"bar-chart","title":"Class Pets","unit":"pupils","bars":[{"label":"Dog","value":12},{"label":"Cat","value":8}],"hideValues":true}
+   - shape: {"type":"shape","shape":"rectangle","dimensionLabels":["8 cm","5 cm"]} (shape: triangle|square|rectangle|pentagon|hexagon|octagon|cube|cuboid|cylinder|square-pyramid|symmetry-butterfly|right-angle)
+   - measure: {"type":"measure","kind":"jug","value":650,"max":1000,"unit":"ml","hideReading":true} (kind: ruler|jug|scale)
+   - fraction-bar: {"type":"fraction-bar","totalParts":4,"shadedParts":3,"label":"Whole = 24"}
+5. ARITHMETIC ACCURACY & PRIVACY: Double-check every calculation so every answer is 100% mathematically correct (and matches any visualJson numbers!). Never include "Pupil A" labels inside question prompts; use everyday classroom context.
 
 ANONYMISED LESSON & GROUP CONTEXT:
 ${JSON.stringify(
@@ -1000,8 +1017,17 @@ ${JSON.stringify(
       prompt: { type: Type.STRING },
       answer: { type: Type.STRING },
       topicTag: { type: Type.STRING },
+      modality: {
+        type: Type.STRING,
+        description: "One of: text, visual, or hybrid",
+      },
+      visualJson: {
+        type: Type.STRING,
+        description:
+          "Compact valid JSON string matching a supported diagram schema, or empty string for text-only questions",
+      },
     },
-    required: ["prompt", "answer", "topicTag"],
+    required: ["prompt", "answer", "topicTag", "modality", "visualJson"],
   };
 
   const response = await ai.models.generateContent({
@@ -1050,17 +1076,33 @@ ${JSON.stringify(
         typeof rec?.answer === "string"
           ? privacy.deanonymizeText(rec.answer.trim())
           : "";
-      const qTag =
+      const rawTag =
         typeof rec?.topicTag === "string"
           ? privacy.deanonymizeText(rec.topicTag.trim())
           : "";
       if (!qPrompt) return;
+
+      const parsedVisual = parseSpiralVisualJson(rec?.visualJson);
+      const rawModality =
+        rec?.modality === "visual" || rec?.modality === "hybrid" || rec?.modality === "text"
+          ? rec.modality
+          : parsedVisual
+          ? "hybrid"
+          : "text";
+      const safeModality = parsedVisual
+        ? rawModality === "text"
+          ? "hybrid"
+          : rawModality
+        : "text";
+
       out.push({
         id: `aiq-${day}-${section}-${stamp}-${idx}`,
         prompt: qPrompt,
         answer: qAnswer || "Discuss working on board",
-        ...(qTag ? { topicTag: qTag } : {}),
+        topicTag: verifyTopicTag(qPrompt, rawTag),
         section,
+        modality: safeModality,
+        ...(parsedVisual ? { visual: parsedVisual } : {}),
       });
     });
     return out;

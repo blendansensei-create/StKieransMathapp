@@ -28,7 +28,7 @@ import { BulkPtmUpdateItem } from "./components/BulkPtmImportModal";
 import PlannerTab from "./components/PlannerTab";
 import PrincipalReportTab from "./components/PrincipalReportTab";
 import ProgressTab from "./components/ProgressTab";
-import ProjectorTab from "./components/ProjectorTab";
+import ProjectorTab, { LessonSubView } from "./components/ProjectorTab";
 import PupilIpadMode from "./components/PupilIpadMode";
 import PupilProfileCard from "./components/PupilProfileCard";
 import SchoolBadge from "./components/SchoolBadge";
@@ -214,7 +214,7 @@ const NAV_TABS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: "planner", label: "Planner", icon: CalendarDays },
-  { id: "projector", label: "Projector", icon: MonitorPlay },
+  { id: "projector", label: "Lessons", icon: MonitorPlay },
   { id: "log", label: "Teacher Log", icon: ClipboardEdit },
   { id: "progress", label: "Progress", icon: BarChart3 },
   { id: "assessment", label: "Assessment", icon: ClipboardCheck },
@@ -247,6 +247,7 @@ export default function App() {
   });
   const [projectedQuestions, setProjectedQuestions] =
     useState<ProjectedQuestionSet | null>(null);
+  const [lessonsSubView, setLessonsSubView] = useState<LessonSubView>("visual");
 
   // Gemini API key modal state
   const [geminiKey, setGeminiKey] = useState<string>(getSavedGeminiKey);
@@ -1293,6 +1294,7 @@ export default function App() {
         });
       }
     }
+    setLessonsSubView("questions");
     setActiveTab("projector");
   }
 
@@ -1743,6 +1745,7 @@ export default function App() {
                 setSelectedDay(day);
                 setProjectorTool(tool);
                 setProjectorVisualConfig(visualConfig);
+                setLessonsSubView("visual");
                 setActiveTab("projector");
               }}
               onOpenQuestionBankInProjector={handleOpenQuestionBankInProjector}
@@ -1803,6 +1806,7 @@ export default function App() {
               selectedDay={selectedDay}
               activeTool={projectorTool}
               activeVisualConfig={projectorVisualConfig}
+              activeSubView={lessonsSubView}
               projectedQuestions={projectedQuestions}
               generatingQuestionsKey={generatingQuestionsKey}
               onSelectGroup={setSelectedGroupId}
@@ -1811,6 +1815,7 @@ export default function App() {
                 setProjectorTool(tool);
                 setProjectorVisualConfig(cfg);
               }}
+              onChangeSubView={setLessonsSubView}
               onUpdateProjectedQuestions={setProjectedQuestions}
               onGenerateMoreQuestions={handleGenerateMoreQuestions}
             />

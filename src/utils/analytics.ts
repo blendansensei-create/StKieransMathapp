@@ -9,10 +9,12 @@ import {
   Pupil,
   PupilDifferentiationItem,
   PupilSnapshot,
+  QuestionModality,
   SCHEDULE_DAYS,
   SessionLogEntry,
   SpiralQuestion,
   SpiralQuestionBank,
+  SpiralQuestionVisual,
   SupportGroup,
   TOOL_LABELS,
   TOOL_STRAND_MAP,
@@ -525,247 +527,1182 @@ function getPrimaryYearBand(pupils: Pupil[]): "lower" | "middle" | "upper" {
   return "upper";
 }
 
+type StarterQuestionSpec = {
+  prompt: string;
+  answer: string;
+  topicTag: string;
+  modality?: QuestionModality;
+  visual?: SpiralQuestionVisual;
+};
+
 /**
- * Builds a complete 23-question NI-localised spiral question bank (9 Warm-Up/Prior Retrieval,
- * 9 Core Lesson Focus, 5 Stretch & Reasoning) calibrated to year band, CCEA strand, and prior logs.
+ * Builds a complete 23-question NI-localised spiral question bank:
+ * - 9 varied Prior Topics retrieval questions across earlier strands (no clustering)
+ * - 9 Core Lesson Focus questions tailored to all 4 CCEA strands
+ * - 5 Stretch & Reasoning application / spot-the-mistake problems
+ * Every question carries an exact content-matched topicTag and genuine multi-modal variety
+ * (Image/Diagram, Words/Numbers only, and Hybrid).
  */
 export function buildStarterQuestionBank(
   group: Pick<SupportGroup, "name" | "currentFocus" | "pupils">,
   lesson: Pick<LessonPlan, "title" | "targetStrand" | "day">,
-  sessionLogs: SessionLogEntry[] = [],
+  _sessionLogs: SessionLogEntry[] = [],
   dayOffset = 0
 ): SpiralQuestionBank {
   const band = getPrimaryYearBand(group.pupils);
-  const priorTopic =
-    sessionLogs[sessionLogs.length - 1]?.lessonTitle ??
-    (band === "lower"
-      ? "Number Bonds to 10 & Counting"
-      : band === "middle"
-      ? "Place Value (H, T, O) & 10 More/Less"
-      : "Times Tables, Fractions & Metric Measures");
   const strand = lesson.targetStrand;
-  const focusShort = group.currentFocus.split(",")[0]?.trim() || lesson.title;
   const shift = dayOffset % 3;
   const uid = (sec: string, i: number) =>
     `sq-${lesson.day ?? "d"}-${sec}-${i}-${shift}`;
 
-  let warmupPairs: Array<[string, string, string]> = [];
-  let corePairs: Array<[string, string, string]> = [];
-  let stretchPairs: Array<[string, string, string]> = [];
+  let warmupSpecs: StarterQuestionSpec[] = [];
+  let coreSpecs: StarterQuestionSpec[] = [];
+  let stretchSpecs: StarterQuestionSpec[] = [];
 
   if (band === "lower") {
-    warmupPairs = [
-      [`What number makes 10 with ${3 + shift}?`, `${7 - shift}`, priorTopic],
-      [`Count on 3 from ${14 + shift}.`, `${17 + shift}`, "Counting On"],
-      [`What is 10 more than ${24 + shift * 2}?`, `${34 + shift * 2}`, "100-Square Jump"],
-      [`Double ${4 + shift} = ?`, `${(4 + shift) * 2}`, "Doubles"],
-      [`Half of ${12 + shift * 2} = ?`, `${6 + shift}`, "Halving"],
-      [`What coin is worth 10p + 5p + 2p?`, `17p`, "UK Coins (£/p)"],
-      [`Which number is 1 less than ${30 + shift * 10}?`, `${29 + shift * 10}`, "1 More / 1 Less"],
-      [`Fill the missing number: ${18 + shift}, __, ${20 + shift}`, `${19 + shift}`, "Number Sequence"],
-      [`How many tens are in ${40 + shift * 10}?`, `${4 + shift} tens`, "Tens & Ones"],
+    // Varied Prior Topics across Place Value, Bonds, Mental Calc, Doubles, Money, Time, Shapes, Measures, Data
+    warmupSpecs = [
+      {
+        prompt: `What number makes 10 with ${3 + shift}?`,
+        answer: `${7 - shift}`,
+        topicTag: "Number Bonds to 10",
+        modality: "hybrid",
+        visual: { type: "ten-frame", red: 3 + shift, yellow: 0, frames: 1 },
+      },
+      {
+        prompt: `What is 10 more than ${24 + shift * 2}?`,
+        answer: `${34 + shift * 2}`,
+        topicTag: "Place Value",
+        modality: "text",
+      },
+      {
+        prompt: `Double ${4 + shift} = ?`,
+        answer: `${(4 + shift) * 2}`,
+        topicTag: "Doubles & Halves",
+        modality: "text",
+      },
+      {
+        prompt: `How much money is shown altogether?`,
+        answer: `17p`,
+        topicTag: "UK Money (£/p)",
+        modality: "visual",
+        visual: { type: "uk-coins", coins: ["10p", "5p", "2p"] },
+      },
+      {
+        prompt: `What time does this clock show?`,
+        answer: `Half past ${3 + shift}`,
+        topicTag: "Time & Clocks",
+        modality: "visual",
+        visual: { type: "clock", hour: 3 + shift, minute: 30 },
+      },
+      {
+        prompt: `Fill the missing number: ${18 + shift}, __, ${20 + shift}`,
+        answer: `${19 + shift}`,
+        topicTag: "Number Sequence",
+        modality: "text",
+      },
+      {
+        prompt: `How many straight sides does this 2D shape have?`,
+        answer: `5 sides (pentagon)`,
+        topicTag: "2D Shapes",
+        modality: "visual",
+        visual: { type: "shape", shape: "pentagon" },
+      },
+      {
+        prompt: `Half of ${12 + shift * 2} = ?`,
+        answer: `${6 + shift}`,
+        topicTag: "Doubles & Halves",
+        modality: "text",
+      },
+      {
+        prompt: `Which number is 1 less than ${30 + shift * 10}?`,
+        answer: `${29 + shift * 10}`,
+        topicTag: "Place Value",
+        modality: "text",
+      },
     ];
 
-    corePairs =
-      strand === "Measures"
-        ? [
-            [`A pencil is ${12 + shift} cm long. A crayon is 5 cm shorter. How long is the crayon?`, `${7 + shift} cm`, "Length (cm)"],
-            [`How many pence are in 20p + 10p + 5p?`, `35p`, "Money (£/p)"],
-            [`Show half past ${3 + shift} on your clock. Where does the minute hand point?`, `To the 6`, "Time"],
-            [`Which is heavier: a 1 kg bag of flour or a 100 g apple?`, `1 kg bag of flour`, "Mass (g/kg)"],
-            [`Two ribbons measure ${8 + shift} cm and 7 cm. What is their total length?`, `${15 + shift} cm`, "Length (cm)"],
-            [`What change do you get from 20p if an apple costs ${13 + shift}p?`, `${7 - shift}p`, "Change from 20p"],
-            [`Put these in order from shortest to longest: 18 cm, 9 cm, 25 cm.`, `9 cm, 18 cm, 25 cm`, "Ordering Length"],
-            [`A jug holds 500 ml of water. You pour out 200 ml. How much is left?`, `300 ml`, "Capacity (ml)"],
-            [`How many 10p coins make 60p?`, `6 coins`, "UK Coins"],
-          ]
-        : [
-            [`Use a ten-frame to bridge through 10: ${8 + shift} + 5 = ?`, `${13 + shift}`, focusShort],
-            [`Bridge through 10: ${7 + shift} + 6 = ?`, `${13 + shift}`, focusShort],
-            [`Calculate ${9} + ${4 + shift} = ?`, `${13 + shift}`, focusShort],
-            [`Subtract through 10: ${14 + shift} - 6 = ?`, `${8 + shift}`, "Bridging Back"],
-            [`Partition 7 to solve ${8} + 7 = 8 + 2 + __ = ?`, `5, answer 15`, "Make 10 Strategy"],
-            [`What is ${15 + shift} - 8?`, `${7 + shift}`, "Bridging Back"],
-            [`Add a ten and ones: ${23 + shift} + 10 = ?`, `${33 + shift}`, "Place Value"],
-            [`Find the missing part: ${12 + shift} = 10 + __`, `${2 + shift}`, "Part-Whole"],
-            [`Calculate ${16 + shift} + 4 = ?`, `${20 + shift}`, "Bonds to 20"],
-          ];
+    if (strand === "Measures") {
+      coreSpecs = [
+        {
+          prompt: `Read the ruler: how long is this crayon?`,
+          answer: `${7 + shift} cm`,
+          topicTag: "Length (cm)",
+          modality: "visual",
+          visual: { type: "measure", kind: "ruler", value: 7 + shift, max: 10, unit: "cm", label: "Crayon", hideReading: true },
+        },
+        {
+          prompt: `A pencil is ${12 + shift} cm long. A rubber is 5 cm shorter. How long is the rubber?`,
+          answer: `${7 + shift} cm`,
+          topicTag: "Length (cm)",
+          modality: "text",
+        },
+        {
+          prompt: `How much money is shown in these UK coins?`,
+          answer: `35p`,
+          topicTag: "UK Money (£/p)",
+          modality: "visual",
+          visual: { type: "uk-coins", coins: ["20p", "10p", "5p"] },
+        },
+        {
+          prompt: `What time does the clock show?`,
+          answer: `${4 + shift} o'clock`,
+          topicTag: "Time & Clocks",
+          modality: "visual",
+          visual: { type: "clock", hour: 4 + shift, minute: 0 },
+        },
+        {
+          prompt: `Which is heavier: a 1 kg bag of flour or a 100 g apple?`,
+          answer: `1 kg bag of flour`,
+          topicTag: "Mass (g / kg)",
+          modality: "text",
+        },
+        {
+          prompt: `Two ribbons measure ${8 + shift} cm and 7 cm. What is their total length?`,
+          answer: `${15 + shift} cm`,
+          topicTag: "Length (cm)",
+          modality: "hybrid",
+          visual: { type: "bar-model", whole: "?", parts: [8 + shift, 7], label: "Total ribbon length (cm)" },
+        },
+        {
+          prompt: `What change do you get from 20p if an apple costs ${13 + shift}p?`,
+          answer: `${7 - shift}p`,
+          topicTag: "UK Money (£/p)",
+          modality: "text",
+        },
+        {
+          prompt: `How much water is in the measuring jug?`,
+          answer: `${400 + shift * 200} ml`,
+          topicTag: "Capacity (ml)",
+          modality: "visual",
+          visual: { type: "measure", kind: "jug", value: 400 + shift * 200, max: 1000, unit: "ml", hideReading: true },
+        },
+        {
+          prompt: `How many 10p coins make 60p?`,
+          answer: `6 coins`,
+          topicTag: "UK Money (£/p)",
+          modality: "text",
+        },
+      ];
+    } else if (strand === "Shape & Space") {
+      coreSpecs = [
+        {
+          prompt: `Name this 2D shape and count its straight sides.`,
+          answer: `Hexagon — 6 sides`,
+          topicTag: "2D Shapes",
+          modality: "visual",
+          visual: { type: "shape", shape: "hexagon" },
+        },
+        {
+          prompt: `How many vertices (corners) does a triangle have?`,
+          answer: `3 vertices`,
+          topicTag: "2D Shapes",
+          modality: "visual",
+          visual: { type: "shape", shape: "triangle" },
+        },
+        {
+          prompt: `Name this 3D shape. Can it roll?`,
+          answer: `Cylinder — yes, it has a curved surface`,
+          topicTag: "3D Shapes",
+          modality: "visual",
+          visual: { type: "shape", shape: "cylinder" },
+        },
+        {
+          prompt: `How many flat square faces does a cube have?`,
+          answer: `6 square faces`,
+          topicTag: "3D Shapes",
+          modality: "visual",
+          visual: { type: "shape", shape: "cube" },
+        },
+        {
+          prompt: `Does the red dashed line show a true line of symmetry?`,
+          answer: `Yes — both sides match when folded`,
+          topicTag: "Symmetry",
+          modality: "visual",
+          visual: { type: "shape", shape: "symmetry-butterfly" },
+        },
+        {
+          prompt: `What special name do we give to a square corner angle?`,
+          answer: `A right angle`,
+          topicTag: "Angles",
+          modality: "visual",
+          visual: { type: "shape", shape: "right-angle" },
+        },
+        {
+          prompt: `How many sides do 2 squares have altogether?`,
+          answer: `8 sides`,
+          topicTag: "2D Shapes",
+          modality: "text",
+        },
+        {
+          prompt: `Which 3D shape is shaped like a cereal box: a cylinder, a cuboid, or a sphere?`,
+          answer: `Cuboid`,
+          topicTag: "3D Shapes",
+          modality: "text",
+        },
+        {
+          prompt: `Name a 2D shape that has 4 equal sides and 4 right angles.`,
+          answer: `Square`,
+          topicTag: "2D Shapes",
+          modality: "text",
+        },
+      ];
+    } else if (strand === "Handling Data") {
+      coreSpecs = [
+        {
+          prompt: `Use the pictogram key: how many apples did P3 choose?`,
+          answer: `6 apples`,
+          topicTag: "Pictograms",
+          modality: "visual",
+          visual: {
+            type: "pictogram",
+            title: "Favourite Fruit",
+            keyVal: 2,
+            symbol: "apple",
+            rows: [
+              { label: "Apples", value: 6 },
+              { label: "Bananas", value: 4 },
+              { label: "Grapes", value: 8 },
+            ],
+          },
+        },
+        {
+          prompt: `Look at the bar chart: which pet is the most popular?`,
+          answer: `Dog (8 pupils)`,
+          topicTag: "Bar Charts",
+          modality: "visual",
+          visual: {
+            type: "bar-chart",
+            title: "Class Pets",
+            unit: "pupils",
+            bars: [
+              { label: "Dog", value: 8 },
+              { label: "Cat", value: 6 },
+              { label: "Fish", value: 4 },
+            ],
+            hideValues: true,
+          },
+        },
+        {
+          prompt: `In a pictogram where 1 star = 2 points, how many points do 4 stars show?`,
+          answer: `8 points`,
+          topicTag: "Pictograms",
+          modality: "text",
+        },
+        {
+          prompt: `How many pupils voted altogether in this tally: 5 + 5 + 3?`,
+          answer: `13 pupils`,
+          topicTag: "Tally & Frequency",
+          modality: "text",
+        },
+        {
+          prompt: `If 1 book symbol = 2 books, what does HALF a book symbol represent?`,
+          answer: `1 book`,
+          topicTag: "Pictograms",
+          modality: "text",
+        },
+        {
+          prompt: `Look at the pictogram: how many MORE stars does Red team have than Blue team?`,
+          answer: `4 stars (10 − 6)`,
+          topicTag: "Pictograms",
+          modality: "hybrid",
+          visual: {
+            type: "pictogram",
+            title: "House Stars",
+            keyVal: 2,
+            symbol: "star",
+            rows: [
+              { label: "Red", value: 10 },
+              { label: "Blue", value: 6 },
+              { label: "Green", value: 8 },
+            ],
+          },
+        },
+        {
+          prompt: `A class tally shows 7 Walk, 9 Car, and 4 Bus. Which way of travelling has the fewest pupils?`,
+          answer: `Bus (4 pupils)`,
+          topicTag: "Tally & Frequency",
+          modality: "text",
+        },
+        {
+          prompt: `Which number belongs in BOTH circles: "Even numbers" and "Less than 10" — 6 or 12?`,
+          answer: `6`,
+          topicTag: "Sorting Diagrams",
+          modality: "text",
+        },
+        {
+          prompt: `How many full tally gates of 5 make 20?`,
+          answer: `4 tally gates`,
+          topicTag: "Tally & Frequency",
+          modality: "text",
+        },
+      ];
+    } else {
+      coreSpecs = [
+        {
+          prompt: `Use the ten-frames to bridge through 10: ${8 + shift} + 5 = ?`,
+          answer: `${13 + shift}`,
+          topicTag: "Bridging 10",
+          modality: "hybrid",
+          visual: { type: "ten-frame", red: 8 + shift, yellow: 5, frames: 2 },
+        },
+        {
+          prompt: `Bridge through 10: ${7 + shift} + 6 = ?`,
+          answer: `${13 + shift}`,
+          topicTag: "Bridging 10",
+          modality: "text",
+        },
+        {
+          prompt: `Use the number line jump to find the missing answer.`,
+          answer: `${13 + shift}`,
+          topicTag: "Number Line Jumps",
+          modality: "visual",
+          visual: { type: "number-line", min: 0, max: 20, step: 2, start: 9, jump: 4 + shift, mystery: true },
+        },
+        {
+          prompt: `Subtract through 10: ${14 + shift} − 6 = ?`,
+          answer: `${8 + shift}`,
+          topicTag: "Bridging Back",
+          modality: "text",
+        },
+        {
+          prompt: `Partition 7 to solve: 8 + 7 = 8 + 2 + __ = ?`,
+          answer: `5, answer 15`,
+          topicTag: "Make 10 Strategy",
+          modality: "text",
+        },
+        {
+          prompt: `Find the missing part on the bar model.`,
+          answer: `${7 + shift}`,
+          topicTag: "Part-Whole",
+          modality: "visual",
+          visual: { type: "bar-model", whole: 15 + shift, parts: [8, "?"], label: "Find the missing part" },
+        },
+        {
+          prompt: `What number is shown by these Base-10 blocks?`,
+          answer: `${23 + shift}`,
+          topicTag: "Place Value",
+          modality: "visual",
+          visual: { type: "base-10", hundreds: 0, tens: 2, ones: 3 + shift },
+        },
+        {
+          prompt: `Find the missing number: ${12 + shift} = 10 + __`,
+          answer: `${2 + shift}`,
+          topicTag: "Place Value",
+          modality: "text",
+        },
+        {
+          prompt: `Calculate: ${16 + shift} + 4 = ?`,
+          answer: `${20 + shift}`,
+          topicTag: "Number Bonds to 20",
+          modality: "text",
+        },
+      ];
+    }
 
-    stretchPairs = [
-      [
-        `Caoimhe has ${8 + shift}p in her purse and finds a 5p coin. How much does she have altogether? Show your bridging step.`,
-        `${13 + shift}p`,
-        "Money Word Problem",
-      ],
-      [
-        `There are ${15 + shift} red and blue counters on two ten-frames. 7 are red. How many are blue?`,
-        `${8 + shift} blue counters`,
-        "Part-Whole Reasoning",
-      ],
-      [
-        `A ruler is 30 cm long. Oisín cuts a paper strip of ${12 + shift} cm and another of 9 cm. Will both strips fit end-to-end along the ruler?`,
-        `Yes (${21 + shift} cm is less than 30 cm)`,
-        "Measures Reasoning",
-      ],
-      [
-        `Niamh says 8 + 6 = 13 because 8 + 2 = 10 and 10 + 3 = 13. Spot and fix her mistake.`,
-        `6 splits into 2 and 4 (not 3), so 10 + 4 = 14`,
-        "Spot the Mistake",
-      ],
-      [
-        `Make 15p using exactly 3 UK coins. Write one possible combination.`,
-        `5p + 5p + 5p`,
-        "UK Coin Reasoning",
-      ],
+    stretchSpecs = [
+      {
+        prompt: `Caoimhe has ${8 + shift}p in her purse and finds a 5p coin. How much does she have altogether?`,
+        answer: `${13 + shift}p`,
+        topicTag: "UK Money (£/p)",
+        modality: "text",
+      },
+      {
+        prompt: `There are ${15 + shift} counters on two ten-frames. 7 are red. How many are blue?`,
+        answer: `${8 + shift} blue counters`,
+        topicTag: "Part-Whole",
+        modality: "hybrid",
+        visual: { type: "bar-model", whole: 15 + shift, parts: [7, "?"] },
+      },
+      {
+        prompt: `A ruler is 30 cm long. Oisín puts a ${12 + shift} cm strip and a 9 cm strip end-to-end. Do both fit along the ruler?`,
+        answer: `Yes (${21 + shift} cm is less than 30 cm)`,
+        topicTag: "Length (cm)",
+        modality: "text",
+      },
+      {
+        prompt: `Spot the mistake: Niamh says 8 + 6 = 13 because 8 + 2 = 10 and 10 + 3 = 13. Explain and fix it.`,
+        answer: `6 splits into 2 and 4 (not 3), so 10 + 4 = 14`,
+        topicTag: "Bridging 10",
+        modality: "text",
+      },
+      {
+        prompt: `Make 15p using exactly 3 identical UK coins. Which coin will you use?`,
+        answer: `Three 5p coins (5p + 5p + 5p)`,
+        topicTag: "UK Money (£/p)",
+        modality: "text",
+      },
     ];
   } else if (band === "middle") {
-    warmupPairs = [
-      [`What is 100 more than ${245 + shift * 10}?`, `${345 + shift * 10}`, priorTopic],
-      [`Write the value of the digit 6 in ${638 + shift}.`, `600 (6 hundreds)`, "3-Digit Place Value"],
-      [`Calculate ${48 + shift} + 20 mentally.`, `${68 + shift}`, "Mental Addition"],
-      [`What is ${3 + shift} × 5?`, `${(3 + shift) * 5}`, "5x Table"],
-      [`How many pence are in £1.${25 + shift * 5}?`, `${125 + shift * 5}p`, "Pounds & Pence"],
-      [`Round ${67 + shift * 10} to the nearest 10.`, `${70 + shift * 10}`, "Rounding"],
-      [`Subtract 10 from ${405 + shift}.`, `${395 + shift}`, "Crossing Hundreds"],
-      [`How many minutes are in half an hour?`, `30 minutes`, "Time Retrieval"],
-      [`Double ${24 + shift} = ?`, `${48 + shift * 2}`, "Mental Doubles"],
+    // Varied Prior Topics across Place Value, Mental Calc, Times Tables, Money, Time, Fractions, Shapes, Measures, Rounding
+    warmupSpecs = [
+      {
+        prompt: `What is 100 more than ${245 + shift * 10}?`,
+        answer: `${345 + shift * 10}`,
+        topicTag: "Place Value",
+        modality: "text",
+      },
+      {
+        prompt: `What time does this clock show?`,
+        answer: `Quarter past ${7 + shift}`,
+        topicTag: "Time & Clocks",
+        modality: "visual",
+        visual: { type: "clock", hour: 7 + shift, minute: 15 },
+      },
+      {
+        prompt: `Calculate ${48 + shift} + 20 mentally.`,
+        answer: `${68 + shift}`,
+        topicTag: "Mental Addition",
+        modality: "text",
+      },
+      {
+        prompt: `What is ${3 + shift} × 5?`,
+        answer: `${(3 + shift) * 5}`,
+        topicTag: "Times Tables",
+        modality: "text",
+      },
+      {
+        prompt: `What fraction of this bar is shaded?`,
+        answer: `3/4`,
+        topicTag: "Fractions",
+        modality: "visual",
+        visual: { type: "fraction-bar", totalParts: 4, shadedParts: 3 },
+      },
+      {
+        prompt: `How much money is shown altogether?`,
+        answer: `£1.35`,
+        topicTag: "UK Money (£/p)",
+        modality: "visual",
+        visual: { type: "uk-coins", coins: ["£1", "20p", "10p", "5p"] },
+      },
+      {
+        prompt: `Round ${67 + shift * 10} to the nearest 10.`,
+        answer: `${70 + shift * 10}`,
+        topicTag: "Rounding",
+        modality: "text",
+      },
+      {
+        prompt: `Name this 2D shape and state how many sides it has.`,
+        answer: `Hexagon (6 sides)`,
+        topicTag: "2D Shapes",
+        modality: "visual",
+        visual: { type: "shape", shape: "hexagon" },
+      },
+      {
+        prompt: `Double ${24 + shift} = ?`,
+        answer: `${48 + shift * 2}`,
+        topicTag: "Doubles & Halves",
+        modality: "text",
+      },
     ];
 
-    corePairs =
-      strand === "Measures"
-        ? [
-            [`Convert ${120 + shift * 10} cm into metres and centimetres.`, `1 m ${20 + shift * 10} cm`, "Metric Length"],
-            [`How many grams are in ${1 + shift} kg?`, `${(1 + shift) * 1000} g`, "Mass (g/kg)"],
-            [`A bottle holds 1 litre of juice. You pour 350 ml. How many ml remain?`, `650 ml`, "Capacity (ml/l)"],
-            [`A cartoon starts at 4:15 pm and lasts 30 minutes. What time does it finish?`, `4:45 pm`, "Elapsed Time"],
-            [`Add £1.${40 + shift * 10} and 55p.`, `£1.${95 + shift * 10 > 99 ? `05 (actually £${((140 + shift * 10 + 55) / 100).toFixed(2)})` : `${95}`}`.replace(/£1\.\d+ \(actually ([^)]+)\)/, "$1"), "Money Addition"],
-            [`What is the perimeter of a rectangle measuring 6 cm by ${4 + shift} cm?`, `${20 + shift * 2} cm`, "Perimeter"],
-            [`Read the scale: halfway between 200 g and 300 g is __ g.`, `250 g`, "Reading Scales"],
-            [`Change from £2.00 after spending £1.${35 + shift * 5}?`, `${65 - shift * 5}p`, "UK Change"],
-            [`How many 20p coins make £1.40?`, `7 coins`, "UK Coins"],
-          ]
-        : [
-            [`Use Base-10 exchange: ${146 + shift * 10} + 38 = ?`, `${184 + shift * 10}`, focusShort],
-            [`Subtract with exchange: ${252 + shift * 10} - 127 = ?`, `${125 + shift * 10}`, focusShort],
-            [`Partition ${348 + shift} into Hundreds, Tens and Ones.`, `300 + 40 + ${8 + shift}`, "Place Value"],
-            [`Calculate ${175 + shift * 10} + 65 = ?`, `${240 + shift * 10}`, "Bridging 100"],
-            [`Subtract across a zero: ${304 + shift} - 18 = ?`, `${286 + shift}`, "Zero Place Holder"],
-            [`What is ${264 + shift} + 148?`, `${412 + shift}`, "Column Addition"],
-            [`Find the difference between ${420 + shift * 10} and 385.`, `${35 + shift * 10}`, "Number Line Jump"],
-            [`Fill the missing digit: 2_6 + 130 = 386`, `5 (256 + 130 = 386)`, "Inverse Check"],
-            [`Calculate ${510 + shift * 10} - 235 = ?`, `${275 + shift * 10}`, "Column Subtraction"],
-          ];
+    if (strand === "Measures") {
+      const moneySumPence = 140 + shift * 10 + 55;
+      coreSpecs = [
+        {
+          prompt: `What time does this clock show? Write it in words and digital form.`,
+          answer: `Quarter to ${4 + shift} (${3 + shift}:45)`,
+          topicTag: "Time & Clocks",
+          modality: "visual",
+          visual: { type: "clock", hour: 3 + shift, minute: 45 },
+        },
+        {
+          prompt: `Convert ${120 + shift * 10} cm into metres and centimetres.`,
+          answer: `1 m ${20 + shift * 10} cm`,
+          topicTag: "Length (cm / m)",
+          modality: "text",
+        },
+        {
+          prompt: `Read the measuring jug: how many millilitres of water are shown?`,
+          answer: `${600 + shift * 100} ml`,
+          topicTag: "Capacity (ml / l)",
+          modality: "visual",
+          visual: { type: "measure", kind: "jug", value: 600 + shift * 100, max: 1000, unit: "ml", hideReading: true },
+        },
+        {
+          prompt: `A cartoon starts at 4:15 pm and lasts 30 minutes. What time does it finish?`,
+          answer: `4:45 pm`,
+          topicTag: "Time & Clocks",
+          modality: "text",
+        },
+        {
+          prompt: `Add £1.${40 + shift * 10} and 55p.`,
+          answer: `£${(moneySumPence / 100).toFixed(2)}`,
+          topicTag: "UK Money (£/p)",
+          modality: "text",
+        },
+        {
+          prompt: `Find the perimeter of this rectangle.`,
+          answer: `${20 + shift * 2} cm`,
+          topicTag: "Area & Perimeter",
+          modality: "visual",
+          visual: { type: "shape", shape: "rectangle", dimensionLabels: ["6 cm", `${4 + shift} cm`] },
+        },
+        {
+          prompt: `Read the weighing scales: how heavy is the parcel?`,
+          answer: `${250 + shift * 250} g`,
+          topicTag: "Mass (g / kg)",
+          modality: "visual",
+          visual: { type: "measure", kind: "scale", value: 250 + shift * 250, max: 1000, unit: "g", label: "Parcel", hideReading: true },
+        },
+        {
+          prompt: `What change do you get from £2.00 after spending £1.${35 + shift * 5}?`,
+          answer: `${65 - shift * 5}p`,
+          topicTag: "UK Money (£/p)",
+          modality: "text",
+        },
+        {
+          prompt: `How many 20p coins make £1.40?`,
+          answer: `7 coins`,
+          topicTag: "UK Money (£/p)",
+          modality: "text",
+        },
+      ];
+    } else if (strand === "Shape & Space") {
+      coreSpecs = [
+        {
+          prompt: `How many right angles does this rectangle have?`,
+          answer: `4 right angles`,
+          topicTag: "Angles",
+          modality: "visual",
+          visual: { type: "shape", shape: "rectangle" },
+        },
+        {
+          prompt: `Name this 3D shape and count its faces.`,
+          answer: `Square-based pyramid (5 faces)`,
+          topicTag: "3D Shapes",
+          modality: "visual",
+          visual: { type: "shape", shape: "square-pyramid" },
+        },
+        {
+          prompt: `How many lines of symmetry does a square have?`,
+          answer: `4 lines of symmetry`,
+          topicTag: "Symmetry",
+          modality: "visual",
+          visual: { type: "shape", shape: "square" },
+        },
+        {
+          prompt: `Is an angle smaller than a right angle called acute or obtuse?`,
+          answer: `Acute angle`,
+          topicTag: "Angles",
+          modality: "text",
+        },
+        {
+          prompt: `You are facing North and make a quarter turn clockwise. Which direction are you facing now?`,
+          answer: `East`,
+          topicTag: "Coordinates & Turns",
+          modality: "text",
+        },
+        {
+          prompt: `How many edges does a cuboid have?`,
+          answer: `12 edges`,
+          topicTag: "3D Shapes",
+          modality: "visual",
+          visual: { type: "shape", shape: "cuboid" },
+        },
+        {
+          prompt: `Which 2D shape has 8 straight sides?`,
+          answer: `Octagon`,
+          topicTag: "2D Shapes",
+          modality: "visual",
+          visual: { type: "shape", shape: "octagon" },
+        },
+        {
+          prompt: `A rectangle has 2 pairs of parallel sides. True or false?`,
+          answer: `True`,
+          topicTag: "2D Shapes",
+          modality: "text",
+        },
+        {
+          prompt: `How many quarter turns make a full 360° turn?`,
+          answer: `4 quarter turns`,
+          topicTag: "Coordinates & Turns",
+          modality: "text",
+        },
+      ];
+    } else if (strand === "Handling Data") {
+      coreSpecs = [
+        {
+          prompt: `Look at the bar chart: how many pupils travel by Walk and Bus altogether?`,
+          answer: `24 pupils (16 + 8)`,
+          topicTag: "Bar Charts",
+          modality: "visual",
+          visual: {
+            type: "bar-chart",
+            title: "How P4 Travels to School",
+            unit: "pupils",
+            bars: [
+              { label: "Walk", value: 16 },
+              { label: "Car", value: 10 },
+              { label: "Bus", value: 8 },
+              { label: "Bike", value: 6 },
+            ],
+            hideValues: true,
+          },
+        },
+        {
+          prompt: `Use the pictogram key: how many books were read on Monday?`,
+          answer: `9 books (4 full + 1 half symbol)`,
+          topicTag: "Pictograms",
+          modality: "visual",
+          visual: {
+            type: "pictogram",
+            title: "Books Read This Week",
+            keyVal: 2,
+            symbol: "book",
+            rows: [
+              { label: "Mon", value: 9 },
+              { label: "Tue", value: 12 },
+              { label: "Wed", value: 7 },
+            ],
+          },
+        },
+        {
+          prompt: `In a pictogram where 1 star = 5 house points, how many stars represent 35 points?`,
+          answer: `7 stars`,
+          topicTag: "Pictograms",
+          modality: "text",
+        },
+        {
+          prompt: `Where would the number 15 go in a Venn diagram for "Even Numbers" and "Multiples of 5"?`,
+          answer: `In "Multiples of 5" only (not even)`,
+          topicTag: "Sorting Diagrams",
+          modality: "text",
+        },
+        {
+          prompt: `Where would the number 20 go in a Venn diagram for "Even Numbers" and "Multiples of 5"?`,
+          answer: `In the middle overlap (both Even and a Multiple of 5)`,
+          topicTag: "Sorting Diagrams",
+          modality: "text",
+        },
+        {
+          prompt: `On a bar chart with an axis going up in 2s, what value sits halfway between 12 and 14?`,
+          answer: `13`,
+          topicTag: "Bar Charts",
+          modality: "text",
+        },
+        {
+          prompt: `Look at the pictogram: how many books were read on Monday and Wednesday combined?`,
+          answer: `16 books (9 + 7)`,
+          topicTag: "Pictograms",
+          modality: "hybrid",
+          visual: {
+            type: "pictogram",
+            title: "Books Read This Week",
+            keyVal: 2,
+            symbol: "book",
+            rows: [
+              { label: "Mon", value: 9 },
+              { label: "Tue", value: 12 },
+              { label: "Wed", value: 7 },
+            ],
+          },
+        },
+        {
+          prompt: `A tally table shows Apples: 14, Grapes: 19, Oranges: 11. What is the difference between the most and least popular?`,
+          answer: `8 pupils (19 − 11)`,
+          topicTag: "Tally & Frequency",
+          modality: "text",
+        },
+        {
+          prompt: `Where would the number 13 go in a Venn diagram for "Even Numbers" and "Multiples of 5"?`,
+          answer: `Outside both circles`,
+          topicTag: "Sorting Diagrams",
+          modality: "text",
+        },
+      ];
+    } else {
+      coreSpecs = [
+        {
+          prompt: `What 3-digit number is shown by these Base-10 blocks?`,
+          answer: `${240 + shift * 10 + 6}`,
+          topicTag: "Place Value",
+          modality: "visual",
+          visual: { type: "base-10", hundreds: 2, tens: 4 + shift, ones: 6 },
+        },
+        {
+          prompt: `Calculate with exchange: ${146 + shift * 10} + 38 = ?`,
+          answer: `${184 + shift * 10}`,
+          topicTag: "Column Addition",
+          modality: "text",
+        },
+        {
+          prompt: `Find the missing part on this bar model.`,
+          answer: `${125 + shift * 10}`,
+          topicTag: "Part-Whole",
+          modality: "visual",
+          visual: { type: "bar-model", whole: 252 + shift * 10, parts: [127, "?"] },
+        },
+        {
+          prompt: `Partition ${348 + shift} into Hundreds, Tens and Ones.`,
+          answer: `300 + 40 + ${8 + shift}`,
+          topicTag: "Place Value",
+          modality: "text",
+        },
+        {
+          prompt: `Calculate: ${175 + shift * 10} + 65 = ?`,
+          answer: `${240 + shift * 10}`,
+          topicTag: "Bridging 100",
+          modality: "text",
+        },
+        {
+          prompt: `Subtract across a zero: ${304 + shift} − 18 = ?`,
+          answer: `${286 + shift}`,
+          topicTag: "Column Subtraction",
+          modality: "text",
+        },
+        {
+          prompt: `Use the number line jump: what number do you land on?`,
+          answer: `${420 + shift * 10}`,
+          topicTag: "Number Line Jumps",
+          modality: "visual",
+          visual: { type: "number-line", min: 380, max: 460, step: 20, start: 385, jump: 35 + shift * 10, mystery: true },
+        },
+        {
+          prompt: `Fill in the missing digit: 2_6 + 130 = 386`,
+          answer: `5 (256 + 130 = 386)`,
+          topicTag: "Place Value",
+          modality: "text",
+        },
+        {
+          prompt: `Calculate: ${510 + shift * 10} − 235 = ?`,
+          answer: `${275 + shift * 10}`,
+          topicTag: "Column Subtraction",
+          modality: "text",
+        },
+      ];
+    }
 
-    stretchPairs = [
-      [
-        `A Primary 4 class collects £${2 + shift}.45 on Monday and £1.75 on Tuesday for charity. How much have they raised altogether?`,
-        `£${(4.2 + shift).toFixed(2)}`,
-        "Money Word Problem",
-      ],
-      [
-        `A wooden plank is 2 m long. Seán saws off a piece measuring ${65 + shift * 10} cm. How many cm of plank are left?`,
-        `${135 - shift * 10} cm`,
-        "Metric Conversion Reasoning",
-      ],
-      [
-        `Eoin worked out 302 - 147 and wrote 245. Explain where his exchange went wrong and find the true answer.`,
-        `He forgot to exchange from the hundreds across the 0 tens; true answer is 155`,
-        "Spot the Mistake",
-      ],
-      [
-        `Three parcels weigh 450 g, 350 g and ${250 + shift * 50} g. Is their total mass more or less than 1 kg? By how many grams?`,
-        `More than 1 kg by ${50 + shift * 50} g (total ${1050 + shift * 50} g)`,
-        "Mass Multi-Step",
-      ],
-      [
-        `Use the digits 2, 5 and 8 once each to make the largest even 3-digit number, then subtract 199 from it.`,
-        `852 - 199 = 653`,
-        "Place Value Reasoning",
-      ],
+    stretchSpecs = [
+      {
+        prompt: `A Primary 4 class collects £${2 + shift}.45 on Monday and £1.75 on Tuesday for charity. How much altogether?`,
+        answer: `£${(4.2 + shift).toFixed(2)}`,
+        topicTag: "UK Money (£/p)",
+        modality: "hybrid",
+        visual: { type: "bar-model", whole: "?", parts: [245 + shift * 100, 175], label: "Total raised (pence)" },
+      },
+      {
+        prompt: `A wooden plank is 2 m long. Seán saws off ${65 + shift * 10} cm. How many cm of plank remain?`,
+        answer: `${135 - shift * 10} cm`,
+        topicTag: "Length (cm / m)",
+        modality: "text",
+      },
+      {
+        prompt: `Spot the mistake: Eoin worked out 302 − 147 and wrote 245. Explain his mistake and find the true answer.`,
+        answer: `He did not exchange from the hundreds across the 0 tens; true answer is 155`,
+        topicTag: "Column Subtraction",
+        modality: "text",
+      },
+      {
+        prompt: `Three parcels weigh 450 g, 350 g and ${250 + shift * 50} g. Is their total more or less than 1 kg? By how much?`,
+        answer: `More than 1 kg by ${50 + shift * 50} g (total ${1050 + shift * 50} g)`,
+        topicTag: "Mass (g / kg)",
+        modality: "text",
+      },
+      {
+        prompt: `Use the digits 2, 5 and 8 once each to make the largest even 3-digit number, then subtract 199.`,
+        answer: `852 − 199 = 653`,
+        topicTag: "Place Value",
+        modality: "text",
+      },
     ];
   } else {
-    warmupPairs = [
-      [`Calculate ${7 + shift} × 8 = ?`, `${(7 + shift) * 8}`, priorTopic],
-      [`What is 1000 more than ${3460 + shift * 100}?`, `${4460 + shift * 100}`, "4-Digit Place Value"],
-      [`Divide ${54 + shift * 9} by 9.`, `${6 + shift}`, "Division Facts"],
-      [`Find 1/4 of ${48 + shift * 4}.`, `${12 + shift}`, "Unit Fractions"],
-      [`Convert ${2.4 + shift * 0.2} kg into grams.`, `${Math.round((2.4 + shift * 0.2) * 1000)} g`, "Metric Conversion"],
-      [`What is 0.${6 + shift} as a fraction in tenths?`, `${6 + shift}/10`, "Decimals & Fractions"],
-      [`Calculate £5.00 - £2.${65 + shift * 5}.`, `£${(2.35 - shift * 0.05).toFixed(2)}`, "UK Money"],
-      [`How many minutes are between 10:40 am and 11:25 am?`, `45 minutes`, "Time Intervals"],
-      [`Round ${4682 + shift * 100} to the nearest 100.`, `${4700 + shift * 100}`, "Rounding"],
+    // Upper KS2 (P5-P7) — Varied Prior Topics across Multiplication, Place Value, Fractions, Measures, Money, Time, Shapes, Rounding, Decimals
+    warmupSpecs = [
+      {
+        prompt: `Calculate: ${7 + shift} × 8 = ?`,
+        answer: `${(7 + shift) * 8}`,
+        topicTag: "Times Tables",
+        modality: "text",
+      },
+      {
+        prompt: `What is 1,000 more than ${3460 + shift * 100}?`,
+        answer: `${4460 + shift * 100}`,
+        topicTag: "Place Value",
+        modality: "text",
+      },
+      {
+        prompt: `Look at the fraction bars: what fraction in eighths is equivalent to 3/4?`,
+        answer: `6/8`,
+        topicTag: "Fractions",
+        modality: "visual",
+        visual: {
+          type: "fraction-bar",
+          totalParts: 4,
+          shadedParts: 3,
+          label: "3/4",
+          secondBar: { totalParts: 8, shadedParts: 6, label: "? / 8" },
+        },
+      },
+      {
+        prompt: `Convert ${(2.4 + shift * 0.2).toFixed(1)} kg into grams.`,
+        answer: `${Math.round((2.4 + shift * 0.2) * 1000)} g`,
+        topicTag: "Mass (g / kg)",
+        modality: "text",
+      },
+      {
+        prompt: `Calculate: £5.00 − £2.${65 + shift * 5} = ?`,
+        answer: `£${(2.35 - shift * 0.05).toFixed(2)}`,
+        topicTag: "UK Money (£/p)",
+        modality: "text",
+      },
+      {
+        prompt: `What time is shown on this clock? Write it in 12-hour digital format.`,
+        answer: `${10 + (shift % 2)}:20`,
+        topicTag: "Time & Clocks",
+        modality: "visual",
+        visual: { type: "clock", hour: 10 + (shift % 2), minute: 20 },
+      },
+      {
+        prompt: `Divide ${54 + shift * 9} by 9.`,
+        answer: `${6 + shift}`,
+        topicTag: "Division Facts",
+        modality: "text",
+      },
+      {
+        prompt: `How many vertices does a cuboid have?`,
+        answer: `8 vertices`,
+        topicTag: "3D Shapes",
+        modality: "visual",
+        visual: { type: "shape", shape: "cuboid" },
+      },
+      {
+        prompt: `Round ${4682 + shift * 100} to the nearest 100.`,
+        answer: `${4700 + shift * 100}`,
+        topicTag: "Rounding",
+        modality: "text",
+      },
     ];
 
-    corePairs =
-      strand === "Measures"
-        ? [
-            [`A rectangle is ${9 + shift} cm long and 6 cm wide. Find its area AND perimeter.`, `Area ${(9 + shift) * 6} cm², Perimeter ${30 + shift * 2} cm`, focusShort],
-            [`Convert ${1850 + shift * 100} ml into litres and millilitres.`, `1 l ${850 + shift * 100} ml`, "Capacity (ml/l)"],
-            [`A bus leaves Belfast at 09:35 and arrives at 10:20. How long is the journey?`, `45 minutes`, "24-Hour Time"],
-            [`How many cm are in ${3.4 + shift * 0.5} m?`, `${Math.round((3.4 + shift * 0.5) * 100)} cm`, "Metric Length"],
-            [`A 2.5 kg sack of potatoes has 750 g used for dinner. How much remains in kg?`, `1.75 kg (1750 g)`, "Mass (kg/g)"],
-            [`Find the missing side of a rectangle with area 48 cm² and width 6 cm.`, `8 cm`, "Area Inverse"],
-            [`Three identical books cost £13.50 in total. What does one book cost?`, `£4.50`, "Money Division"],
-            [`Order from smallest to largest: 0.7 m, 65 cm, 1.2 m, 850 mm.`, `65 cm, 0.7 m, 850 mm, 1.2 m`, "Comparing Units"],
-            [`A square has a perimeter of ${32 + shift * 4} cm. What is its area?`, `${(8 + shift) * (8 + shift)} cm²`, "Perimeter to Area"],
-          ]
-        : [
-            [`Find 3/4 of £${24 + shift * 4}.`, `£${((24 + shift * 4) * 3) / 4}`, focusShort],
-            [`Write two fractions equivalent to 2/3.`, `4/6, 6/9 (or 8/12)`, "Equivalent Fractions"],
-            [`Calculate ${234 + shift * 10} × 4.`, `${(234 + shift * 10) * 4}`, "Short Multiplication"],
-            [`Calculate ${426 + shift * 3} ÷ 3.`, `${142 + shift}`, "Short Division"],
-            [`Add the fractions: 3/8 + 4/8 = ?`, `7/8`, "Fraction Addition"],
-            [`Write 0.75 as a simplified fraction.`, `3/4`, "Fractions & Decimals"],
-            [`Calculate ${14.6 + shift} - 6.85.`, `${(7.75 + shift).toFixed(2)}`, "Decimal Subtraction"],
-            [`Find 2/5 of ${45 + shift * 5}.`, `${((45 + shift * 5) * 2) / 5}`, "Fractions of Amounts"],
-            [`What is ${3600 + shift * 100} ÷ 100?`, `${36 + shift}`, "Place Value Scaling"],
-          ];
+    if (strand === "Measures") {
+      coreSpecs = [
+        {
+          prompt: `Find BOTH the area and the perimeter of this rectangle.`,
+          answer: `Area ${(9 + shift) * 6} cm², Perimeter ${30 + shift * 2} cm`,
+          topicTag: "Area & Perimeter",
+          modality: "visual",
+          visual: { type: "shape", shape: "rectangle", dimensionLabels: [`${9 + shift} cm`, "6 cm"] },
+        },
+        {
+          prompt: `Read the measuring jug: how much more water is needed to reach 1 litre (1000 ml)?`,
+          answer: `${350 - shift * 50} ml`,
+          topicTag: "Capacity (ml / l)",
+          modality: "hybrid",
+          visual: { type: "measure", kind: "jug", value: 650 + shift * 50, max: 1000, unit: "ml", hideReading: true },
+        },
+        {
+          prompt: `A bus leaves Belfast at 09:35 and arrives at 10:20. How long is the journey?`,
+          answer: `45 minutes`,
+          topicTag: "Time & Clocks",
+          modality: "text",
+        },
+        {
+          prompt: `How many centimetres are in ${(3.4 + shift * 0.5).toFixed(1)} m?`,
+          answer: `${Math.round((3.4 + shift * 0.5) * 100)} cm`,
+          topicTag: "Length (cm / m)",
+          modality: "text",
+        },
+        {
+          prompt: `Read the weighing scales: express this mass in kilograms (decimal).`,
+          answer: `${((500 + shift * 250) / 1000).toFixed(2)} kg`,
+          topicTag: "Mass (g / kg)",
+          modality: "visual",
+          visual: { type: "measure", kind: "scale", value: 500 + shift * 250, max: 1000, unit: "g", label: "Flour Bag", hideReading: true },
+        },
+        {
+          prompt: `A rectangle has an area of 48 cm² and a width of 6 cm. What is its length?`,
+          answer: `8 cm`,
+          topicTag: "Area & Perimeter",
+          modality: "text",
+        },
+        {
+          prompt: `Three identical books cost £13.50 in total. What does one book cost?`,
+          answer: `£4.50`,
+          topicTag: "UK Money (£/p)",
+          modality: "text",
+        },
+        {
+          prompt: `Order from smallest to largest: 0.7 m, 65 cm, 1.2 m, 850 mm.`,
+          answer: `65 cm, 0.7 m, 850 mm, 1.2 m`,
+          topicTag: "Length (cm / m)",
+          modality: "text",
+        },
+        {
+          prompt: `A square has a perimeter of ${32 + shift * 4} cm. What is its area?`,
+          answer: `${(8 + shift) * (8 + shift)} cm²`,
+          topicTag: "Area & Perimeter",
+          modality: "text",
+        },
+      ];
+    } else if (strand === "Shape & Space") {
+      coreSpecs = [
+        {
+          prompt: `How many faces, edges and vertices does a cube have?`,
+          answer: `6 faces, 12 edges, 8 vertices`,
+          topicTag: "3D Shapes",
+          modality: "visual",
+          visual: { type: "shape", shape: "cube" },
+        },
+        {
+          prompt: `An angle measures 125°. Is it acute, right, obtuse, or reflex?`,
+          answer: `Obtuse (between 90° and 180°)`,
+          topicTag: "Angles",
+          modality: "text",
+        },
+        {
+          prompt: `Two angles on a straight line add up to 180°. One angle is ${65 + shift * 10}°. Find the other.`,
+          answer: `${115 - shift * 10}°`,
+          topicTag: "Angles",
+          modality: "hybrid",
+          visual: { type: "bar-model", whole: 180, parts: [65 + shift * 10, "?"], label: "Angles on a straight line (°)" },
+        },
+        {
+          prompt: `A point sits at (2, 3) and moves 3 squares right and 2 squares up. What are its new coordinates?`,
+          answer: `(5, 5)`,
+          topicTag: "Coordinates & Turns",
+          modality: "text",
+        },
+        {
+          prompt: `How many lines of symmetry does a regular hexagon have?`,
+          answer: `6 lines of symmetry`,
+          topicTag: "Symmetry",
+          modality: "visual",
+          visual: { type: "shape", shape: "hexagon" },
+        },
+        {
+          prompt: `You face North-East and turn 90° clockwise. Which compass direction are you facing now?`,
+          answer: `South-East`,
+          topicTag: "Coordinates & Turns",
+          modality: "text",
+        },
+        {
+          prompt: `Angles in any triangle add up to 180°. Two angles are 60° and ${50 + shift * 5}°. Find the third angle.`,
+          answer: `${70 - shift * 5}°`,
+          topicTag: "Angles",
+          modality: "text",
+        },
+        {
+          prompt: `What shapes make up the net of a square-based pyramid?`,
+          answer: `1 square and 4 triangles`,
+          topicTag: "3D Shapes",
+          modality: "visual",
+          visual: { type: "shape", shape: "square-pyramid" },
+        },
+        {
+          prompt: `How many degrees are in three-quarters of a full turn?`,
+          answer: `270°`,
+          topicTag: "Angles",
+          modality: "text",
+        },
+      ];
+    } else if (strand === "Handling Data") {
+      coreSpecs = [
+        {
+          prompt: `Look at the bar chart: how many more kg did P5 recycle than P3?`,
+          answer: `30 kg (65 − 35)`,
+          topicTag: "Bar Charts",
+          modality: "visual",
+          visual: {
+            type: "bar-chart",
+            title: "Eco-Club Recycling",
+            unit: "kg",
+            bars: [
+              { label: "P3", value: 35 },
+              { label: "P4", value: 50 },
+              { label: "P5", value: 65 },
+              { label: "P6", value: 55 },
+            ],
+            hideValues: true,
+          },
+        },
+        {
+          prompt: `Use the pictogram key: how many house stars did Oak House earn?`,
+          answer: `25 stars (2 full + 1 half symbol)`,
+          topicTag: "Pictograms",
+          modality: "visual",
+          visual: {
+            type: "pictogram",
+            title: "Term House Stars",
+            keyVal: 10,
+            symbol: "star",
+            rows: [
+              { label: "Oak", value: 25 },
+              { label: "Ash", value: 30 },
+              { label: "Birch", value: 15 },
+            ],
+          },
+        },
+        {
+          prompt: `Find the mean (average) of these 4 quiz scores: 8, 10, 12, 10.`,
+          answer: `10 (40 ÷ 4)`,
+          topicTag: "Handling Data",
+          modality: "text",
+        },
+        {
+          prompt: `Find the range of these temperatures: 4°C, 11°C, 7°C, 15°C, 9°C.`,
+          answer: `11°C (15 − 4)`,
+          topicTag: "Handling Data",
+          modality: "text",
+        },
+        {
+          prompt: `A Carroll diagram sorts numbers by "Multiple of 3" and "Even". Which box does 18 belong in?`,
+          answer: `Multiple of 3 AND Even`,
+          topicTag: "Sorting Diagrams",
+          modality: "text",
+        },
+        {
+          prompt: `In a pictogram where 1 symbol = 10 pupils, how many pupils are shown by 3 full symbols and 1 half symbol?`,
+          answer: `35 pupils`,
+          topicTag: "Pictograms",
+          modality: "text",
+        },
+        {
+          prompt: `Look at the bar chart: what is the total mass recycled by P4 and P6 together?`,
+          answer: `105 kg (50 + 55)`,
+          topicTag: "Bar Charts",
+          modality: "hybrid",
+          visual: {
+            type: "bar-chart",
+            title: "Eco-Club Recycling",
+            unit: "kg",
+            bars: [
+              { label: "P3", value: 35 },
+              { label: "P4", value: 50 },
+              { label: "P5", value: 65 },
+              { label: "P6", value: 55 },
+            ],
+            hideValues: true,
+          },
+        },
+        {
+          prompt: `A class of 28 pupils votes: 12 Football, 9 Gaelic, and the rest Swimming. How many chose Swimming?`,
+          answer: `7 pupils`,
+          topicTag: "Handling Data",
+          modality: "hybrid",
+          visual: { type: "bar-model", whole: 28, parts: [12, 9, "?"], label: "Class Votes" },
+        },
+        {
+          prompt: `On a bar chart with an axis step of 20, where does a value of 50 sit?`,
+          answer: `Halfway between 40 and 60`,
+          topicTag: "Bar Charts",
+          modality: "text",
+        },
+      ];
+    } else {
+      coreSpecs = [
+        {
+          prompt: `Use the fraction bar to help find 3/4 of £${24 + shift * 4}.`,
+          answer: `£${((24 + shift * 4) * 3) / 4}`,
+          topicTag: "Fractions",
+          modality: "hybrid",
+          visual: { type: "fraction-bar", totalParts: 4, shadedParts: 3, label: `Whole bar = £${24 + shift * 4}` },
+        },
+        {
+          prompt: `Write two fractions equivalent to 2/3.`,
+          answer: `4/6 and 6/9 (or 8/12)`,
+          topicTag: "Fractions",
+          modality: "text",
+        },
+        {
+          prompt: `Calculate: ${234 + shift * 10} × 4 = ?`,
+          answer: `${(234 + shift * 10) * 4}`,
+          topicTag: "Multiplication",
+          modality: "text",
+        },
+        {
+          prompt: `Calculate: ${426 + shift * 3} ÷ 3 = ?`,
+          answer: `${142 + shift}`,
+          topicTag: "Division",
+          modality: "text",
+        },
+        {
+          prompt: `Add the fractions: 3/8 + 4/8 = ?`,
+          answer: `7/8`,
+          topicTag: "Fractions",
+          modality: "visual",
+          visual: { type: "fraction-bar", totalParts: 8, shadedParts: 7, label: "3/8 + 4/8" },
+        },
+        {
+          prompt: `Write 0.75 as a simplified fraction.`,
+          answer: `3/4`,
+          topicTag: "Fractions & Decimals",
+          modality: "text",
+        },
+        {
+          prompt: `Calculate: ${(14.6 + shift).toFixed(1)} − 6.85 = ?`,
+          answer: `${(7.75 + shift).toFixed(2)}`,
+          topicTag: "Decimals",
+          modality: "text",
+        },
+        {
+          prompt: `Find 2/5 of ${45 + shift * 5}.`,
+          answer: `${((45 + shift * 5) * 2) / 5}`,
+          topicTag: "Fractions",
+          modality: "hybrid",
+          visual: { type: "fraction-bar", totalParts: 5, shadedParts: 2, label: `Whole bar = ${45 + shift * 5}` },
+        },
+        {
+          prompt: `What is ${3600 + shift * 100} ÷ 100?`,
+          answer: `${36 + shift}`,
+          topicTag: "Place Value",
+          modality: "text",
+        },
+      ];
+    }
 
-    stretchPairs = [
-      [
-        `A school sports day track is 400 m long. Aoife runs 3.5 laps. How many kilometres has she run?`,
-        `1.4 km (1400 m)`,
-        "Measures Multi-Step",
-      ],
-      [
-        `A P5 shop sells notebooks at £1.35 each and pens at 65p each. Ciarán buys 3 notebooks and 2 pens with a £10 note. How much change does he get?`,
-        `£4.65 (spent £4.05 + £1.30 = £5.35)`,
-        "UK Money Multi-Step",
-      ],
-      [
-        `Which is larger: 3/5 of 45 or 2/3 of 39? Show both calculations to prove your answer.`,
-        `3/5 of 45 = 27 is larger than 2/3 of 39 = 26 (by 1)`,
-        "Fraction Comparison",
-      ],
-      [
-        `A rectangular garden measures 12 m by 7 m. Grass seed costs £4 per 10 m² (rounded up to whole bags). How much will it cost to seed the whole garden?`,
-        `Area = 84 m², needs 9 bags × £4 = £36`,
-        "Area & Reasoning",
-      ],
-      [
-        `Maeve thinks 0.45 is bigger than 0.6 because 45 is bigger than 6. Explain using tenths and hundredths why she is incorrect.`,
-        `0.6 = 6 tenths (60 hundredths), whereas 0.45 = 4 tenths and 5 hundredths (45 hundredths)`,
-        "Decimal Reasoning",
-      ],
+    stretchSpecs = [
+      {
+        prompt: `A sports day track is 400 m long. Aoife runs 3.5 laps. How many kilometres has she run?`,
+        answer: `1.4 km (1,400 m)`,
+        topicTag: "Length (cm / m)",
+        modality: "text",
+      },
+      {
+        prompt: `A school shop sells notebooks at £1.35 and pens at 65p. Ciarán buys 3 notebooks and 2 pens with a £10 note. What is his change?`,
+        answer: `£4.65 (spent £4.05 + £1.30 = £5.35)`,
+        topicTag: "UK Money (£/p)",
+        modality: "text",
+      },
+      {
+        prompt: `Which is larger: 3/5 of 45 or 2/3 of 39? Show both calculations.`,
+        answer: `3/5 of 45 = 27 is larger than 2/3 of 39 = 26 (by 1)`,
+        topicTag: "Fractions",
+        modality: "text",
+      },
+      {
+        prompt: `A rectangular garden measures 12 m by 7 m. Grass seed costs £4 per 10 m² (whole bags only). What is the total cost?`,
+        answer: `Area = 84 m², needs 9 bags × £4 = £36`,
+        topicTag: "Area & Perimeter",
+        modality: "hybrid",
+        visual: { type: "shape", shape: "rectangle", dimensionLabels: ["12 m", "7 m"] },
+      },
+      {
+        prompt: `Spot the mistake: Maeve thinks 0.45 is bigger than 0.6 because 45 > 6. Explain using tenths and hundredths.`,
+        answer: `0.6 = 6 tenths (60 hundredths), whereas 0.45 = 4 tenths and 5 hundredths (45 hundredths)`,
+        topicTag: "Decimals",
+        modality: "text",
+      },
     ];
   }
 
   const toQuestions = (
-    pairs: Array<[string, string, string]>,
+    specs: StarterQuestionSpec[],
     section: SpiralQuestion["section"]
   ): SpiralQuestion[] =>
-    pairs.map(([prompt, answer, topicTag], idx) => ({
+    specs.map((spec, idx) => ({
       id: uid(section, idx + 1),
-      prompt,
-      answer,
-      topicTag,
+      prompt: spec.prompt,
+      answer: spec.answer,
+      topicTag: spec.topicTag,
       section,
+      modality: spec.modality ?? (spec.visual ? "hybrid" : "text"),
+      ...(spec.visual ? { visual: spec.visual } : {}),
     }));
 
   return {
-    warmupRetrieval: toQuestions(warmupPairs, "warmupRetrieval"),
-    coreFocus: toQuestions(corePairs, "coreFocus"),
-    stretchReasoning: toQuestions(stretchPairs, "stretchReasoning"),
+    warmupRetrieval: toQuestions(warmupSpecs, "warmupRetrieval"),
+    coreFocus: toQuestions(coreSpecs, "coreFocus"),
+    stretchReasoning: toQuestions(stretchSpecs, "stretchReasoning"),
     updatedAt: new Date().toISOString(),
     generatedByAI: false,
   };

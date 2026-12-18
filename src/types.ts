@@ -364,12 +364,89 @@ export type SpiralQuestionSection =
   | "coreFocus"
   | "stretchReasoning";
 
+export type QuestionModality = "text" | "visual" | "hybrid";
+
+export type SpiralQuestionVisual =
+  | { type: "ten-frame"; red: number; yellow?: number; frames: 1 | 2 }
+  | { type: "base-10"; hundreds: number; tens: number; ones: number }
+  | {
+      type: "bar-model";
+      whole: number | "?";
+      parts: Array<number | "?">;
+      label?: string;
+    }
+  | {
+      type: "number-line";
+      min: number;
+      max: number;
+      step: number;
+      start: number;
+      jump?: number;
+      mystery?: boolean;
+    }
+  | { type: "clock"; hour: number; minute: number }
+  | {
+      type: "uk-coins";
+      coins: Array<
+        "1p" | "2p" | "5p" | "10p" | "20p" | "50p" | "£1" | "£2" | "£5" | "£10"
+      >;
+    }
+  | {
+      type: "bar-chart";
+      title: string;
+      unit: string;
+      bars: Array<{ label: string; value: number; color?: string }>;
+      hideValues?: boolean;
+    }
+  | {
+      type: "pictogram";
+      title: string;
+      keyVal: number;
+      symbol: "star" | "apple" | "book" | "circle";
+      rows: Array<{ label: string; value: number }>;
+    }
+  | {
+      type: "shape";
+      shape:
+        | "triangle"
+        | "square"
+        | "rectangle"
+        | "pentagon"
+        | "hexagon"
+        | "octagon"
+        | "cube"
+        | "cuboid"
+        | "cylinder"
+        | "square-pyramid"
+        | "symmetry-butterfly"
+        | "right-angle";
+      dimensionLabels?: string[];
+    }
+  | {
+      type: "measure";
+      kind: "ruler" | "jug" | "scale";
+      value: number;
+      max: number;
+      unit: string;
+      label?: string;
+      hideReading?: boolean;
+    }
+  | {
+      type: "fraction-bar";
+      totalParts: number;
+      shadedParts: number;
+      label?: string;
+      secondBar?: { totalParts: number; shadedParts: number; label?: string };
+    };
+
 export interface SpiralQuestion {
   id: string;
   prompt: string;
   answer: string;
   topicTag?: string;
   section: SpiralQuestionSection;
+  modality?: QuestionModality;
+  visual?: SpiralQuestionVisual;
 }
 
 export interface SpiralQuestionBank {

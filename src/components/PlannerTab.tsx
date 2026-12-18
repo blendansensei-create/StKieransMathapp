@@ -933,7 +933,7 @@ export default function PlannerTab({
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-800 text-white font-semibold text-sm hover:bg-emerald-900 transition-colors"
               >
                 <MonitorPlay className="w-4 h-4" />
-                Open {effectiveDay} Lesson on Projector
+                Open {effectiveDay} Lesson
               </button>
               <button
                 type="button"
@@ -1433,7 +1433,7 @@ export default function PlannerTab({
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-teal-800 uppercase tracking-wide">
-                        Pre-Loaded Projector Visual Ready
+                        Pre-Loaded Lesson Visual Ready
                       </span>
                       <span className="px-2 py-0.5 rounded bg-white border border-teal-200 text-[10px] font-bold text-teal-900">
                         {TOOL_STRAND_MAP[activeDayLesson.recommendedTool]}
@@ -1459,7 +1459,7 @@ export default function PlannerTab({
                     }
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-800 hover:text-teal-950 self-start"
                   >
-                    Open {WEEKDAY_FULL_LABELS[effectiveDay]} Visual on Projector
+                    Open {WEEKDAY_FULL_LABELS[effectiveDay]} Visual in Lessons
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -1596,7 +1596,7 @@ export default function PlannerTab({
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 text-teal-300 text-xs font-bold hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
                 >
                   <MonitorPlay className="w-4 h-4" />
-                  Open Question Bank in Projector
+                  Open Questions in Lessons
                 </button>
               </div>
             )}
