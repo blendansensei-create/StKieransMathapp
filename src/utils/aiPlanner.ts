@@ -21,10 +21,15 @@ import {
   StructuredWarmUpPlan,
   SupportGroup,
   WEEKDAY_FULL_LABELS,
+  WarmUpItem,
   Weekday,
   YEAR_GROUP_META,
 } from "../types";
 import { getAssessmentAccuracyPct, getPupilAssessments } from "./analytics";
+import {
+  containsTeacherBoardLeak,
+  isTeacherInstructionAnswer,
+} from "./lessonSessionFlow";
 import { PrivacyContext, createPrivacyContext } from "./privacyLayer";
 import { parseSpiralVisualJson, verifyTopicTag } from "./questionEnhancer";
 
@@ -517,13 +522,18 @@ CRITICAL REQUIREMENTS:
      * "needsSupport": 2–3 concise quick-tap support needs (3–7 words each, e.g., "Needed support with compass turns", "Couldn't connect % to fraction/decimal", "Needed help finding range").
      * "commonMistakes": 2–3 typical mathematical misconceptions for that exact topic (3–8 words each, e.g., "Swapped x and y axes", "Added instead of multiplying when scaling", "Confused mean and range").
    - CRITICAL AGE DISCIPLINE: NEVER put early-number / KS1 chips (e.g., 1:1 counters, 10-frames, 100-square, reversing digits) on P5/P6/P7 or non-early-number lessons.
-6. STRUCTURED 3-PART GUIDED SESSION FIELDS & PER-DAY QUESTION SETS (FOR EVERY DAY):
-   - "warmUpStructured": An interactive board starter for Step 01 (prompt, exact answer, flashMode boolean, short flashLabel e.g. "Pictogram Flashcard", compact valid visualJson using the diagram formats below or "", and 2–3 concise revealSteps).
+6. STRICT SEPARATION — TEACHER NOTES VS. PUPIL-FACING PROMETHEAN BOARD (CRITICAL):
+   - Teacher-only fields ("warmUp", "handsOnActivity", "showMeCheck", "focusReminder", "pupilDifferentiation") live ONLY inside the Lesson Notes drawer and may include anonymous labels (${anonymousLabels.join(", ")}) and classroom directions.
+   - Pupil-facing board fields ("warmUpItems", "showMeStructured", "todayQuestions", "priorQuestions") are projected directly to pupils on the classroom whiteboard:
+     * NEVER include pupil names, "Pupil A/B" labels, differentiation groupings, or teacher classroom directions (NEVER write "Projector shows...", "Hold up mini whiteboards", "on 3-2-1", "Teacher calls...", "Pupils stamp/write/chant...", or "Discuss together").
+     * EVERY "answer" field MUST be the actual mathematical answer ONLY (e.g. "206 (200 + 0 + 6)", "204 · 10 more is 214", "12", "£54.40") — NEVER a classroom instruction!
+     * Whenever a question refers to blocks, clocks, pictograms, bar charts, fraction bars, shapes, coins, or measures, ALWAYS populate "visualJson" with the exact matching diagram payload so the visual actually renders!
+   - "warmUpItems": Array of 3–4 varied, concise, 100% pupil-facing warm-up items per day (each with "prompt", mathematical "answer", optional matching "visualJson" or "", and optional brief "hint" revealed only on tap).
    - "handsOnStructured": Step 02 board guidance (instructions matching the pre-loaded visual, 2–3 teacher keyPrompts to ask aloud, and a crisp preloadCaption).
-   - "showMeStructured": Step 03 exact Whiteboard Show-Me Check exit question (question, exact answer, accurate 2–4 word topicTag, optional visualJson or "", and workingMethodHint).
-   - "todayQuestions": 8–10 fresh questions STRICTLY scoped to THAT specific day's lesson title & objective (mix tier: 6 "core" + 3 "stretch"; mix modality across "text", "visual", "hybrid"). NEVER copy Monday's topic onto Wednesday or Friday!
-   - "priorQuestions": 6–7 varied spiral retrieval questions drawn from DIFFERENT earlier CCEA topics/strands (max 2 on any single prior topic).
-   - Supported visualJson schemas for warmUpStructured, showMeStructured, todayQuestions, and priorQuestions (use "" for text-only):
+   - "showMeStructured": Step 03 exact pupil-facing Whiteboard Show-Me Check exit question ("question", exact mathematical "answer", accurate 2–4 word "topicTag", matching "visualJson" or "", and "workingMethodHint").
+   - "todayQuestions": 8–10 fresh pupil-facing questions STRICTLY scoped to THAT specific day's lesson title & objective (mix tier: 6 "core" + 3 "stretch"; mix modality across "text", "visual", "hybrid"). NEVER copy Monday's topic onto Wednesday or Friday!
+   - "priorQuestions": 6–7 varied pupil-facing spiral retrieval questions drawn from DIFFERENT earlier CCEA topics/strands (max 2 on any single prior topic).
+   - Supported visualJson schemas for warmUpItems, showMeStructured, todayQuestions, and priorQuestions (use "" for text-only):
      * {"type":"clock","hour":7,"minute":45}
      * {"type":"ten-frame","red":8,"yellow":5,"frames":2}
      * {"type":"base-10","hundreds":2,"tens":4,"ones":6}
@@ -535,7 +545,7 @@ CRITICAL REQUIREMENTS:
      * {"type":"shape","shape":"rectangle","dimensionLabels":["8 cm","5 cm"]}
      * {"type":"measure","kind":"jug","value":650,"max":1000,"unit":"ml","hideReading":true}
      * {"type":"fraction-bar","totalParts":4,"shadedParts":3,"label":"Whole = 24"}
-   - Never include "Pupil A" labels inside question prompts; double-check all arithmetic answers!
+   - Double-check all arithmetic answers so every calculation matches its visualJson!
 7. LOCALISATION & CLASSROOM REALISM:
    - Use British English spelling and Northern Ireland / UK units ONLY: Primary 2–7, £ and p, cm, m, g, kg, ml, l, analogue/digital clocks.
    - Choose status strictly from: "Consolidate", "Repeat with Scaffolding", "Advance".
@@ -648,27 +658,20 @@ ${JSON.stringify(
                   },
                   required: ["canDo", "needsSupport", "commonMistakes"],
                 },
-                warmUpStructured: {
-                  type: Type.OBJECT,
-                  properties: {
-                    prompt: { type: Type.STRING },
-                    answer: { type: Type.STRING },
-                    flashMode: { type: Type.BOOLEAN },
-                    flashLabel: { type: Type.STRING },
-                    visualJson: { type: Type.STRING },
-                    revealSteps: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING },
+                warmUpItems: {
+                  type: Type.ARRAY,
+                  description:
+                    "3 to 4 varied, strictly pupil-facing warm-up items with mathematical answers and optional matching visualJson",
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      prompt: { type: Type.STRING },
+                      answer: { type: Type.STRING },
+                      visualJson: { type: Type.STRING },
+                      hint: { type: Type.STRING },
                     },
+                    required: ["prompt", "answer", "visualJson", "hint"],
                   },
-                  required: [
-                    "prompt",
-                    "answer",
-                    "flashMode",
-                    "flashLabel",
-                    "visualJson",
-                    "revealSteps",
-                  ],
                 },
                 handsOnStructured: {
                   type: Type.OBJECT,
@@ -759,7 +762,7 @@ ${JSON.stringify(
                 "pupilDifferentiation",
                 "resourcesNeeded",
                 "evaluationChips",
-                "warmUpStructured",
+                "warmUpItems",
                 "handsOnStructured",
                 "showMeStructured",
                 "todayQuestions",
@@ -895,38 +898,67 @@ ${JSON.stringify(
         })()
       : undefined;
 
-    // Parse structured Warm-Up, Hands-On, Show-Me, and per-day question banks
-    const rawWarmUp = matched.warmUpStructured as Record<string, unknown> | undefined;
+    // Parse strictly pupil-facing warmUpItems (3-4 per day)
+    const rawWarmUpList = Array.isArray(matched.warmUpItems)
+      ? matched.warmUpItems
+      : [];
+    const parsedWarmUpItems: WarmUpItem[] = [];
+    const seenWarmUpPrompts = new Set<string>();
+    rawWarmUpList.forEach((rawItem, wIdx) => {
+      if (!rawItem || typeof rawItem !== "object") return;
+      const rec = rawItem as Record<string, unknown>;
+      const wPrompt =
+        typeof rec.prompt === "string"
+          ? privacy.deanonymizeText(rec.prompt.trim())
+          : "";
+      const wAnswer =
+        typeof rec.answer === "string"
+          ? privacy.deanonymizeText(rec.answer.trim())
+          : "";
+      if (!wPrompt || !wAnswer) return;
+      if (
+        containsTeacherBoardLeak(wPrompt, pupilNamesExact) ||
+        isTeacherInstructionAnswer(wAnswer) ||
+        containsTeacherBoardLeak(wAnswer, pupilNamesExact)
+      ) {
+        return;
+      }
+      const normKey = wPrompt.toLowerCase();
+      if (seenWarmUpPrompts.has(normKey)) return;
+      seenWarmUpPrompts.add(normKey);
+
+      const visual = parseSpiralVisualJson(
+        typeof rec.visualJson === "string"
+          ? privacy.deanonymizeText(rec.visualJson)
+          : ""
+      );
+      const rawHint =
+        typeof rec.hint === "string"
+          ? privacy.deanonymizeText(rec.hint.trim())
+          : "";
+      const safeHint =
+        rawHint && !containsTeacherBoardLeak(rawHint, pupilNamesExact)
+          ? rawHint
+          : undefined;
+
+      parsedWarmUpItems.push({
+        id: `wu-ai-${day.toLowerCase()}-${Date.now()}-${wIdx}`,
+        prompt: wPrompt,
+        answer: wAnswer,
+        ...(visual ? { visual } : {}),
+        ...(safeHint ? { hint: safeHint } : {}),
+      });
+    });
+
     const parsedStructuredWarmUp: StructuredWarmUpPlan | undefined =
-      rawWarmUp &&
-      typeof rawWarmUp.prompt === "string" &&
-      rawWarmUp.prompt.trim().length > 0
-        ? (() => {
-            const visual = parseSpiralVisualJson(
-              typeof rawWarmUp.visualJson === "string"
-                ? privacy.deanonymizeText(rawWarmUp.visualJson)
-                : ""
-            );
-            const steps = Array.isArray(rawWarmUp.revealSteps)
-              ? rawWarmUp.revealSteps
-                  .filter((s): s is string => typeof s === "string" && s.trim().length > 0)
-                  .map((s) => privacy.deanonymizeText(s.trim()))
-                  .slice(0, 4)
-              : [];
-            return {
-              prompt: privacy.deanonymizeText(rawWarmUp.prompt.trim()),
-              answer:
-                typeof rawWarmUp.answer === "string" && rawWarmUp.answer.trim()
-                  ? privacy.deanonymizeText(rawWarmUp.answer.trim())
-                  : "Discuss pupil answers together",
-              flashMode: Boolean(rawWarmUp.flashMode),
-              ...(typeof rawWarmUp.flashLabel === "string" && rawWarmUp.flashLabel.trim()
-                ? { flashLabel: privacy.deanonymizeText(rawWarmUp.flashLabel.trim()) }
-                : {}),
-              ...(visual ? { visual } : {}),
-              ...(steps.length > 0 ? { revealSteps: steps } : {}),
-            };
-          })()
+      parsedWarmUpItems.length > 0
+        ? {
+            prompt: parsedWarmUpItems[0].prompt,
+            answer: parsedWarmUpItems[0].answer,
+            ...(parsedWarmUpItems[0].visual
+              ? { visual: parsedWarmUpItems[0].visual }
+              : {}),
+          }
         : undefined;
 
     const rawHandsOn = matched.handsOnStructured as Record<string, unknown> | undefined;
@@ -954,9 +986,19 @@ ${JSON.stringify(
     const parsedStructuredShowMe: StructuredShowMePlan | undefined =
       rawShowMe &&
       typeof rawShowMe.question === "string" &&
-      rawShowMe.question.trim().length > 0
+      rawShowMe.question.trim().length > 0 &&
+      typeof rawShowMe.answer === "string" &&
+      rawShowMe.answer.trim().length > 0
         ? (() => {
             const qText = privacy.deanonymizeText(rawShowMe.question.trim());
+            const aText = privacy.deanonymizeText(rawShowMe.answer.trim());
+            if (
+              containsTeacherBoardLeak(qText, pupilNamesExact) ||
+              isTeacherInstructionAnswer(aText) ||
+              containsTeacherBoardLeak(aText, pupilNamesExact)
+            ) {
+              return undefined;
+            }
             const visual = parseSpiralVisualJson(
               typeof rawShowMe.visualJson === "string"
                 ? privacy.deanonymizeText(rawShowMe.visualJson)
@@ -964,10 +1006,7 @@ ${JSON.stringify(
             );
             return {
               question: qText,
-              answer:
-                typeof rawShowMe.answer === "string" && rawShowMe.answer.trim()
-                  ? privacy.deanonymizeText(rawShowMe.answer.trim())
-                  : "Check pupil whiteboards on 3-2-1",
+              answer: aText,
               topicTag: verifyTopicTag(
                 qText,
                 typeof rawShowMe.topicTag === "string"
@@ -1111,6 +1150,7 @@ ${JSON.stringify(
         typeof matched.showMeCheck === "string" && matched.showMeCheck.trim()
           ? privacy.deanonymizeText(matched.showMeCheck.trim())
           : "5-min Whiteboard Show-Me check on 3-2-1.",
+      ...(parsedWarmUpItems.length > 0 ? { warmUpItems: parsedWarmUpItems } : {}),
       ...(parsedStructuredWarmUp ? { structuredWarmUp: parsedStructuredWarmUp } : {}),
       ...(parsedStructuredHandsOn ? { structuredHandsOn: parsedStructuredHandsOn } : {}),
       ...(parsedStructuredShowMe ? { structuredShowMe: parsedStructuredShowMe } : {}),
@@ -1574,4 +1614,286 @@ ${JSON.stringify(
   const parsed = JSON.parse(rawText) as { summary?: string };
   const summaryText = parsed.summary?.trim() ?? "";
   return privacy.deanonymizeText(summaryText);
+}
+
+export interface RequestWarmUpItemsArgs {
+  apiKey?: string;
+  group: SupportGroup;
+  day: Weekday;
+  lesson: LessonPlan;
+  existingItems?: WarmUpItem[];
+  includeCleanShowMe?: boolean;
+  allPupils?: Pupil[];
+}
+
+export interface RequestWarmUpItemsResult {
+  warmUpItems: WarmUpItem[];
+  structuredShowMe?: StructuredShowMePlan;
+}
+
+/**
+ * On-demand generator for 3–4 fresh, strictly pupil-facing Warm-Up carousel items
+ * (and optionally a clean pupil-facing Show-Me Check for older saved lessons)
+ * powered by gemini-3.5-flash-lite.
+ */
+export async function requestWarmUpItemsAI({
+  apiKey,
+  group,
+  day,
+  lesson,
+  existingItems = [],
+  includeCleanShowMe = false,
+  allPupils = [],
+}: RequestWarmUpItemsArgs): Promise<RequestWarmUpItemsResult> {
+  const key = resolveApiKey(apiKey);
+  const ai = new GoogleGenAI({ apiKey: key });
+
+  const privacy = createPrivacyContext(group.pupils, allPupils);
+  const pupilNamesExact = group.pupils.map((p) => p.name);
+
+  const yearSummary = Array.from(
+    new Set(
+      group.pupils.map(
+        (p) => `${p.yearGroup} (${YEAR_GROUP_META[p.yearGroup].ptmLevel})`
+      )
+    )
+  ).join(", ");
+
+  const existingPrompts = existingItems.map((it) =>
+    privacy.anonymizeText(it.prompt)
+  );
+
+  const rawPrompt = `You are a Northern Ireland primary school numeracy specialist writing strictly PUPIL-FACING Promethean whiteboard warm-up prompts aligned with the CCEA Northern Ireland Curriculum (${yearSummary}).
+
+TASK:
+Generate exactly 4 varied, punchy, pupil-facing Warm-Up items for this lesson (DO NOT repeat or paraphrase any prompt in existingPromptsToAvoid).
+${
+  includeCleanShowMe
+    ? `Also generate 1 clean, strictly pupil-facing Show-Me exit check ("showMe") aligned to the lesson's Show-Me focus.`
+    : ""
+}
+
+CRITICAL BOARD-SEPARATION RULES:
+1. 100% PUPIL-FACING TEXT ONLY:
+   - Write short, direct questions pupils can read straight off the board (e.g., "What number is shown? Write it in expanded form.", "Calculate mentally: 48 ÷ 4 = ?", "Find 15% of £80.").
+   - NEVER include pupil names, "Pupil A/B" labels, differentiation groupings, or teacher directions (NEVER write "Projector shows...", "Hold up mini whiteboards", "on 3-2-1", "Teacher calls...", "Pupils stamp/write/chant...", or "Discuss together").
+2. REAL MATHEMATICAL ANSWERS ONLY:
+   - Every "answer" MUST be the exact mathematical answer (e.g. "206 (200 + 0 + 6)", "12", "£12", "Quarter to 3 (2:45)").
+   - NEVER put a teacher instruction in the answer field.
+3. OPTIONAL SCAFFOLDING HINT:
+   - Provide a brief 1-sentence mathematical hint in "hint" (e.g., "Count the hundreds flats, tens rods, and ones cubes separately.") revealed only if tapped.
+4. MATCHING VISUALS WHEN RELEVANT ("visualJson"):
+   - Include a compact valid "visualJson" on 1–2 of the 4 warm-up items whenever a diagram strengthens understanding (and ALWAYS if the question asks pupils to read blocks, a clock, coins, a fraction bar, a measuring jug/ruler/scale, a pictogram, a bar chart, or a shape). Use "" for pure mental-arithmetic questions.
+   - Supported visualJson schemas:
+     * {"type":"base-10","hundreds":2,"tens":0,"ones":6}
+     * {"type":"ten-frame","red":8,"yellow":5,"frames":2}
+     * {"type":"bar-model","whole":100,"parts":[65,"?"],"label":"Make 100"}
+     * {"type":"number-line","min":0,"max":100,"step":10,"start":65,"jump":25,"mystery":true}
+     * {"type":"fraction-bar","totalParts":4,"shadedParts":3,"label":"3/4"}
+     * {"type":"clock","hour":2,"minute":45}
+     * {"type":"uk-coins","coins":["£1","20p","10p","5p"]}
+     * {"type":"measure","kind":"jug","value":650,"max":1000,"unit":"ml","hideReading":true} (kind: ruler|jug|scale)
+     * {"type":"shape","shape":"square-pyramid"} (triangle|square|rectangle|pentagon|hexagon|octagon|cube|cuboid|cylinder|square-pyramid|symmetry-butterfly|right-angle)
+     * {"type":"pictogram","title":"Books Read","keyVal":2,"symbol":"book","rows":[{"label":"Mon","value":9},{"label":"Tue","value":6}]} (ONLY for Handling Data lessons!)
+     * {"type":"bar-chart","title":"Recycling","unit":"kg","bars":[{"label":"P4","value":50},{"label":"P5","value":65}],"hideValues":true} (ONLY for Handling Data lessons!)
+5. UK / NI LOCALISATION & ACCURACY:
+   - Use British English and NI/UK units ONLY (£/p, cm, m, g, kg, ml, l). Double-check every calculation!
+
+ANONYMISED LESSON CONTEXT:
+${JSON.stringify(
+  {
+    yearGroups: yearSummary,
+    scheduledDay: `${day} (${WEEKDAY_FULL_LABELS[day]})`,
+    lessonTitle: privacy.anonymizeText(lesson.title),
+    targetStrand: lesson.targetStrand,
+    niObjective: privacy.anonymizeText(lesson.niObjective),
+    teacherWarmUpNote: privacy.anonymizeText(lesson.warmUp),
+    teacherShowMeNote: includeCleanShowMe
+      ? privacy.anonymizeText(lesson.showMeCheck)
+      : undefined,
+    existingPromptsToAvoid: existingPrompts.slice(-20),
+  },
+  null,
+  2
+)}`;
+
+  const safePrompt = privacy.scrubFinalPrompt(rawPrompt);
+
+  const response = await ai.models.generateContent({
+    model: GEMINI_MODEL,
+    contents: safePrompt,
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          warmUpItems: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                prompt: { type: Type.STRING },
+                answer: { type: Type.STRING },
+                visualJson: { type: Type.STRING },
+                hint: { type: Type.STRING },
+              },
+              required: ["prompt", "answer", "visualJson", "hint"],
+            },
+          },
+          ...(includeCleanShowMe
+            ? {
+                showMe: {
+                  type: Type.OBJECT,
+                  properties: {
+                    question: { type: Type.STRING },
+                    answer: { type: Type.STRING },
+                    topicTag: { type: Type.STRING },
+                    visualJson: { type: Type.STRING },
+                    workingMethodHint: { type: Type.STRING },
+                  },
+                  required: [
+                    "question",
+                    "answer",
+                    "topicTag",
+                    "visualJson",
+                    "workingMethodHint",
+                  ],
+                },
+              }
+            : {}),
+        },
+        required: includeCleanShowMe
+          ? ["warmUpItems", "showMe"]
+          : ["warmUpItems"],
+      },
+    },
+  });
+
+  const rawText = response.text?.trim();
+  if (!rawText) {
+    throw new Error("Gemini returned an empty Warm-Up response. Please try again.");
+  }
+
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(rawText) as Record<string, unknown>;
+  } catch {
+    throw new Error("Could not parse Gemini JSON response for Warm-Up items.");
+  }
+
+  const rawList = Array.isArray(parsed.warmUpItems) ? parsed.warmUpItems : [];
+  const isDataLesson =
+    lesson.targetStrand === "Handling Data" ||
+    lesson.recommendedTool === "data-visualizer";
+
+  const seen = new Set(existingItems.map((it) => it.prompt.trim().toLowerCase()));
+  const stamp = Date.now();
+  const warmUpItems: WarmUpItem[] = [];
+
+  rawList.forEach((rawItem, idx) => {
+    if (!rawItem || typeof rawItem !== "object") return;
+    const rec = rawItem as Record<string, unknown>;
+    const promptText =
+      typeof rec.prompt === "string"
+        ? privacy.deanonymizeText(rec.prompt.trim())
+        : "";
+    const answerText =
+      typeof rec.answer === "string"
+        ? privacy.deanonymizeText(rec.answer.trim())
+        : "";
+    if (!promptText || !answerText) return;
+    if (
+      containsTeacherBoardLeak(promptText, pupilNamesExact) ||
+      isTeacherInstructionAnswer(answerText) ||
+      containsTeacherBoardLeak(answerText, pupilNamesExact)
+    ) {
+      return;
+    }
+    const norm = promptText.toLowerCase();
+    if (seen.has(norm)) return;
+    seen.add(norm);
+
+    const parsedVisual = parseSpiralVisualJson(
+      typeof rec.visualJson === "string"
+        ? privacy.deanonymizeText(rec.visualJson)
+        : ""
+    );
+    const allowVisual =
+      parsedVisual &&
+      (isDataLesson ||
+        (parsedVisual.type !== "pictogram" && parsedVisual.type !== "bar-chart"));
+
+    const rawHint =
+      typeof rec.hint === "string"
+        ? privacy.deanonymizeText(rec.hint.trim())
+        : "";
+    const safeHint =
+      rawHint && !containsTeacherBoardLeak(rawHint, pupilNamesExact)
+        ? rawHint
+        : undefined;
+
+    warmUpItems.push({
+      id: `wu-fresh-${day.toLowerCase()}-${stamp}-${idx}`,
+      prompt: promptText,
+      answer: answerText,
+      ...(allowVisual && parsedVisual ? { visual: parsedVisual } : {}),
+      ...(safeHint ? { hint: safeHint } : {}),
+    });
+  });
+
+  if (warmUpItems.length === 0) {
+    throw new Error(
+      "Could not generate clean pupil-facing Warm-Up items. Please try again."
+    );
+  }
+
+  let structuredShowMe: StructuredShowMePlan | undefined;
+  if (includeCleanShowMe && parsed.showMe && typeof parsed.showMe === "object") {
+    const sm = parsed.showMe as Record<string, unknown>;
+    const qText =
+      typeof sm.question === "string"
+        ? privacy.deanonymizeText(sm.question.trim())
+        : "";
+    const aText =
+      typeof sm.answer === "string"
+        ? privacy.deanonymizeText(sm.answer.trim())
+        : "";
+    if (
+      qText &&
+      aText &&
+      !containsTeacherBoardLeak(qText, pupilNamesExact) &&
+      !isTeacherInstructionAnswer(aText) &&
+      !containsTeacherBoardLeak(aText, pupilNamesExact)
+    ) {
+      const parsedVisual = parseSpiralVisualJson(
+        typeof sm.visualJson === "string"
+          ? privacy.deanonymizeText(sm.visualJson)
+          : ""
+      );
+      structuredShowMe = {
+        question: qText,
+        answer: aText,
+        topicTag: verifyTopicTag(
+          qText,
+          typeof sm.topicTag === "string"
+            ? privacy.deanonymizeText(sm.topicTag.trim())
+            : lesson.targetStrand
+        ),
+        ...(parsedVisual ? { visual: parsedVisual } : {}),
+        ...(typeof sm.workingMethodHint === "string" &&
+        sm.workingMethodHint.trim()
+          ? {
+              workingMethodHint: privacy.deanonymizeText(
+                sm.workingMethodHint.trim()
+              ),
+            }
+          : {}),
+      };
+    }
+  }
+
+  return {
+    warmUpItems,
+    ...(structuredShowMe ? { structuredShowMe } : {}),
+  };
 }

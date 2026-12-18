@@ -33,14 +33,13 @@ import {
   TOOL_LABELS,
   TOOL_SHORT_LABELS,
   TOOL_STRAND_MAP,
-  WEEKDAY_FULL_LABELS,
   Weekday,
 } from "../types";
 import { getDefaultScheduledDay, getLessonForDay } from "../utils/analytics";
 import {
   resolveHandsOnPlan,
   resolveShowMeQuestion,
-  resolveWarmUpPlan,
+  resolveWarmUpItems,
 } from "../utils/lessonSessionFlow";
 import { formatMathUnits, getShortTopicTag } from "../utils/questionEnhancer";
 import { resolveDayQuestionBank } from "../utils/topicQuestionBanks";
@@ -82,12 +81,18 @@ interface ProjectorTabProps {
   activeSubView: LessonSubView;
   projectedQuestions: ProjectedQuestionSet | null;
   generatingQuestionsKey: string | null;
+  generatingWarmUpsKey: string | null;
   onSelectGroup: (groupId: string) => void;
   onSelectDay: (day: Weekday) => void;
   onSelectTool: (tool: ManipulativeTool, config?: LessonVisualConfig) => void;
   onChangeSubView: (view: LessonSubView) => void;
   onUpdateProjectedQuestions: (next: ProjectedQuestionSet | null) => void;
   onGenerateMoreQuestions: (groupId: string, day: Weekday) => Promise<void>;
+  onGenerateWarmUps: (
+    groupId: string,
+    day: Weekday,
+    mode: "replace" | "append"
+  ) => Promise<number>;
 }
 
 type LessonStep = "warmup" | "handson" | "showme";
@@ -126,11 +131,13 @@ export default function ProjectorTab({
   activeVisualConfig,
   activeSubView,
   generatingQuestionsKey,
+  generatingWarmUpsKey,
   onSelectGroup,
   onSelectDay,
   onSelectTool,
   onChangeSubView,
   onGenerateMoreQuestions,
+  onGenerateWarmUps,
 }: ProjectorTabProps) {
   const activeGroup =
     groups.find((g) => g.id === selectedGroupId) ?? groups[0] ?? null;
@@ -214,20 +221,20 @@ export default function ProjectorTab({
     };
   }, [visualMenuOpen]);
 
-  const dayIdx = Math.max(0, scheduledDays.indexOf(effectiveDay));
-
-  const warmUpPlan = useMemo(() => {
-    if (!activeGroup || !activeDayLesson) return null;
-    return resolveWarmUpPlan(activeGroup, activeDayLesson, dayIdx);
-  }, [activeGroup, activeDayLesson, dayIdx]);
+  const warmUpItems = useMemo(() => {
+    if (!activeGroup || !activeDayLesson) return [];
+    return resolveWarmUpItems(activeGroup, activeDayLesson);
+  }, [activeGroup, activeDayLesson]);
 
   const handsOnPlan = useMemo(() => {
     if (!activeDayLesson) return null;
     return resolveHandsOnPlan(activeDayLesson);
   }, [activeDayLesson]);
 
-  const showMeQuestion = useMemo(() => {
-    if (!activeGroup || !activeDayLesson) return null;
+  const showMeResolution = useMemo(() => {
+    if (!activeGroup || !activeDayLesson) {
+      return { question: null, hasCleanStructuredShowMe: false };
+    }
     return resolveShowMeQuestion(activeGroup, activeDayLesson, activeQuestionBank);
   }, [activeGroup, activeDayLesson, activeQuestionBank]);
 
@@ -312,6 +319,10 @@ export default function ProjectorTab({
   const isGeneratingMore =
     activeGroup !== null &&
     generatingQuestionsKey === `${activeGroup.id}:${effectiveDay}`;
+
+  const isGeneratingWarmUps =
+    activeGroup !== null &&
+    generatingWarmUpsKey === `${activeGroup.id}:${effectiveDay}`;
 
   const shortTopicTag = activeDayLesson
     ? getShortTopicTag(activeDayLesson)
@@ -786,14 +797,16 @@ export default function ProjectorTab({
           )}
         </div>
 
-        {/* SUB-VIEW 1A: GUIDED STEP 01 — INTERACTIVE WARM-UP STAGE (Opens by Default) */}
-        {isWarmUpView && activeGroup && activeDayLesson && warmUpPlan && (
+        {/* SUB-VIEW 1A: GUIDED STEP 01 — INTERACTIVE PUPIL-FACING WARM-UP CAROUSEL */}
+        {isWarmUpView && activeGroup && activeDayLesson && (
           <InteractiveWarmUpStage
             sessionKey={`${activeGroup.id}:${effectiveDay}`}
-            dayLabel={`${WEEKDAY_FULL_LABELS[effectiveDay]} · Session ${sessionNumber}`}
             topicTag={shortTopicTag}
-            warmUpSummary={activeDayLesson.warmUp}
-            plan={warmUpPlan}
+            items={warmUpItems}
+            generatingWarmUps={isGeneratingWarmUps}
+            onGenerateWarmUps={(mode) =>
+              onGenerateWarmUps(activeGroup.id, effectiveDay, mode)
+            }
             onContinueToHandsOn={launchHandsOn}
           />
         )}
@@ -965,7 +978,13 @@ export default function ProjectorTab({
             onGenerateMore={() =>
               onGenerateMoreQuestions(activeGroup.id, effectiveDay)
             }
-            showMeQuestion={showMeQuestion}
+            showMeQuestion={showMeResolution.question}
+            hasCleanShowMe={showMeResolution.hasCleanStructuredShowMe}
+            generatingShowMe={isGeneratingWarmUps}
+            onGenerateCleanShowMe={() =>
+              onGenerateWarmUps(activeGroup.id, effectiveDay, "replace")
+            }
+            pupilNames={activeGroup.pupils.map((p) => p.name)}
             launchShowMeRequest={launchShowMeRequest}
           />
         )}

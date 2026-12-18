@@ -56,6 +56,7 @@ import {
   getSavedGeminiKey,
   requestLessonQuestionBankAI,
   requestPupilSnapshotAI,
+  requestWarmUpItemsAI,
   requestWeeklyLessonsAI,
   saveGeminiKey,
 } from "./utils/aiPlanner";
@@ -152,6 +153,28 @@ function migrateHubState(parsed: HubState): HubState {
           visualSummary: demoDayLesson.visualSummary,
           visualConfig: demoDayLesson.visualConfig,
         };
+      }
+
+      if (
+        !lesson.updatedByAI &&
+        demoDayLesson &&
+        lesson.title === demoDayLesson.title
+      ) {
+        if (
+          (!lesson.warmUpItems || lesson.warmUpItems.length === 0) &&
+          demoDayLesson.warmUpItems
+        ) {
+          lesson = {
+            ...lesson,
+            warmUpItems: demoDayLesson.warmUpItems,
+          };
+        }
+        if (!lesson.structuredShowMe && demoDayLesson.structuredShowMe) {
+          lesson = {
+            ...lesson,
+            structuredShowMe: demoDayLesson.structuredShowMe,
+          };
+        }
       }
 
       if (!lesson.questionBank) {
@@ -258,6 +281,9 @@ export default function App() {
   // AI loading & error state
   const [aiUpdatingGroupId, setAiUpdatingGroupId] = useState<string | null>(null);
   const [generatingQuestionsKey, setGeneratingQuestionsKey] = useState<string | null>(
+    null
+  );
+  const [generatingWarmUpsKey, setGeneratingWarmUpsKey] = useState<string | null>(
     null
   );
   const [refreshingSnapshotPupilId, setRefreshingSnapshotPupilId] = useState<string | null>(
@@ -963,6 +989,73 @@ export default function App() {
       showToast("error", message);
     } finally {
       setGeneratingQuestionsKey(null);
+    }
+  }
+
+  // Generate or append clean pupil-facing Warm-Up items (and clean Show-Me if missing) for a specific day
+  async function handleGenerateWarmUps(
+    groupId: string,
+    day: Weekday,
+    mode: "replace" | "append"
+  ): Promise<number> {
+    const group = hubState.groups.find((g) => g.id === groupId);
+    if (!group) return 0;
+    const lesson = getLessonForDay(group, day);
+    const key = `${groupId}:${day}`;
+    setGeneratingWarmUpsKey(key);
+    setAiError(null);
+
+    try {
+      const existingItems =
+        mode === "append" && Array.isArray(lesson.warmUpItems)
+          ? lesson.warmUpItems
+          : [];
+      const includeCleanShowMe = mode === "replace" || !lesson.structuredShowMe;
+
+      const result = await requestWarmUpItemsAI({
+        apiKey: geminiKey,
+        group,
+        day,
+        lesson,
+        existingItems,
+        includeCleanShowMe,
+        allPupils: hubState.groups.flatMap((g) => g.pupils),
+      });
+
+      const mergedWarmUps =
+        mode === "append"
+          ? [...existingItems, ...result.warmUpItems]
+          : result.warmUpItems;
+
+      mergeWeeklyLessonsIntoState(
+        groupId,
+        {
+          [day]: {
+            ...lesson,
+            warmUpItems: mergedWarmUps,
+            ...(result.structuredShowMe
+              ? { structuredShowMe: result.structuredShowMe }
+              : {}),
+          },
+        },
+        day
+      );
+
+      showToast(
+        "ok",
+        mode === "append"
+          ? `Added ${result.warmUpItems.length} fresh Warm-Up cards for ${WEEKDAY_FULL_LABELS[day]}.`
+          : `Generated ${result.warmUpItems.length} clean pupil-facing Warm-Up cards for ${WEEKDAY_FULL_LABELS[day]}.`
+      );
+      return result.warmUpItems.length;
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Could not generate clean Warm-Up items.";
+      setAiError(message);
+      showToast("error", message);
+      return 0;
+    } finally {
+      setGeneratingWarmUpsKey(null);
     }
   }
 
@@ -1820,6 +1913,7 @@ export default function App() {
               activeSubView={lessonsSubView}
               projectedQuestions={projectedQuestions}
               generatingQuestionsKey={generatingQuestionsKey}
+              generatingWarmUpsKey={generatingWarmUpsKey}
               onSelectGroup={setSelectedGroupId}
               onSelectDay={setSelectedDay}
               onSelectTool={(tool, cfg) => {
@@ -1829,6 +1923,7 @@ export default function App() {
               onChangeSubView={setLessonsSubView}
               onUpdateProjectedQuestions={setProjectedQuestions}
               onGenerateMoreQuestions={handleGenerateMoreQuestions}
+              onGenerateWarmUps={handleGenerateWarmUps}
             />
           )}
 

@@ -46,6 +46,42 @@ export function createDemoHubState(): HubState {
       "15-min Zero-Hero Place Value Exchange: Build 96, 108, and 205 with Base-10. Pupils add 10 physically, trading 10 ten-rods for 1 hundred-flat whenever crossing a hundred boundary.",
     showMeCheck:
       "5-min Whiteboard Show-Me: Projector shows 2 flats and 4 cubes. Pupils write the 3-digit number, then write 10 more on 3-2-1.",
+    warmUpItems: [
+      {
+        id: "wu-p4-mon-1",
+        prompt: "What number is shown? Write it in expanded form.",
+        visual: { type: "base-10", hundreds: 2, tens: 0, ones: 6 },
+        answer: "206  (200 + 0 + 6)",
+        hint: "Count the hundreds flats, tens rods, and ones cubes separately. Remember 0 in the tens column.",
+      },
+      {
+        id: "wu-p4-mon-2",
+        prompt: "Write the number shown in digits and in expanded form.",
+        visual: { type: "base-10", hundreds: 1, tens: 3, ones: 4 },
+        answer: "134  (100 + 30 + 4)",
+        hint: "1 hundred = 100, 3 tens = 30, 4 ones = 4.",
+      },
+      {
+        id: "wu-p4-mon-3",
+        prompt: "What 3-digit number is made from 1 hundred, 0 tens, and 9 ones?",
+        visual: { type: "base-10", hundreds: 1, tens: 0, ones: 9 },
+        answer: "109  (100 + 0 + 9)",
+        hint: "Use 0 as a placeholder in the tens column so 109 does not look like 19.",
+      },
+      {
+        id: "wu-p4-mon-4",
+        prompt: "Which number is larger: 206 or 260? What is the value of the 6 in each?",
+        answer: "260 is larger  (6 tens = 60 vs 6 ones = 6)",
+        hint: "Compare the tens column first: 6 tens beats 0 tens.",
+      },
+    ],
+    structuredShowMe: {
+      question: "What 3-digit number is shown? Write the number, then write 10 more.",
+      visual: { type: "base-10", hundreds: 2, tens: 0, ones: 4 },
+      answer: "204  ·  10 more is 214",
+      topicTag: "Place Value",
+      workingMethodHint: "2 flats = 200, 0 rods = 0, 4 cubes = 4 → 204. Adding 1 ten-rod gives 214.",
+    },
     pupilDifferentiation: [
       {
         pupilName: "Aoife D.",
@@ -119,6 +155,41 @@ export function createDemoHubState(): HubState {
       "15-min Stop at 100 Jumps: Pupils draw two-hop bridges for 85 + 25, 94 + 18, and 86 + 24 using laminated number lines and bar model strips.",
     showMeCheck:
       "5-min Whiteboard Show-Me: Solve 92 + 15 (Rory G. & Callum R.) or 87 + 26 (Aoife D., Ollie T., Niamh K.), circling the 100 landing mark.",
+    warmUpItems: [
+      {
+        id: "wu-p4-tue-1",
+        prompt: "What number goes with 70 to make 100?",
+        visual: { type: "bar-model", whole: 100, parts: [70, "?"], label: "Make 100" },
+        answer: "30  (70 + 30 = 100)",
+        hint: "Count on in tens from 70 to 100.",
+      },
+      {
+        id: "wu-p4-tue-2",
+        prompt: "Find the missing partner: 85 + ___ = 100",
+        answer: "15",
+        hint: "Jump +5 to reach 90, then +10 to reach 100.",
+      },
+      {
+        id: "wu-p4-tue-3",
+        prompt: "Find the missing partner: 92 + ___ = 100",
+        answer: "8",
+        hint: "Use your bond to 10: 2 + 8 = 10.",
+      },
+      {
+        id: "wu-p4-tue-4",
+        prompt: "Find the missing partner: 65 + ___ = 100",
+        visual: { type: "bar-model", whole: 100, parts: [65, "?"], label: "Complement to 100" },
+        answer: "35",
+        hint: "65 + 5 = 70, then 70 + 30 = 100.",
+      },
+    ],
+    structuredShowMe: {
+      question: "Solve 87 + 26 by bridging through 100.",
+      visual: { type: "number-line", min: 80, max: 120, step: 10, start: 87, jump: 26, mystery: true },
+      answer: "113  (87 + 13 = 100, then + 13 = 113)",
+      topicTag: "Bridging 100",
+      workingMethodHint: "First jump +13 from 87 to land on 100; 13 remains from 26, so 100 + 13 = 113.",
+    },
     pupilDifferentiation: [
       {
         pupilName: "Aoife D.",
@@ -191,6 +262,42 @@ export function createDemoHubState(): HubState {
       "15-min St Kieran's School Day Clocks: Set geared clocks for Assembly (09:15), Break (10:45), Lunch (12:30), and Home Time (14:45). Pupils match analogue faces to digital cards.",
     showMeCheck:
       "5-min Whiteboard Show-Me: Hide the digital display on 2:45. Pupils write both the words ('quarter to 3') and digital time ('2:45').",
+    warmUpItems: [
+      {
+        id: "wu-p4-thu-1",
+        prompt: "What time is shown on this clock? Write it in words and digital time.",
+        visual: { type: "clock", hour: 9, minute: 15 },
+        answer: "Quarter past 9  (9:15)",
+        hint: "When the minute hand points to 3, 15 minutes have passed the hour.",
+      },
+      {
+        id: "wu-p4-thu-2",
+        prompt: "What time is shown on this clock?",
+        visual: { type: "clock", hour: 12, minute: 30 },
+        answer: "Half past 12  (12:30)",
+        hint: "The minute hand on 6 is halfway around the 60-minute clock face.",
+      },
+      {
+        id: "wu-p4-thu-3",
+        prompt: "Read this clock face carefully. Which hour is the hour hand approaching?",
+        visual: { type: "clock", hour: 10, minute: 45 },
+        answer: "Quarter to 11  (10:45)",
+        hint: "Minute hand on 9 means 15 minutes to the next hour (45 minutes past 10).",
+      },
+      {
+        id: "wu-p4-thu-4",
+        prompt: "How many minutes are in a quarter of an hour, half an hour, and three-quarters of an hour?",
+        answer: "15 mins, 30 mins, and 45 mins",
+        hint: "Count in 5s around the clock to 3, 6, and 9.",
+      },
+    ],
+    structuredShowMe: {
+      question: "Write the time shown on this clock in BOTH words and digital format.",
+      visual: { type: "clock", hour: 2, minute: 45 },
+      answer: "Quarter to 3  (2:45)",
+      topicTag: "Time & Clocks",
+      workingMethodHint: "The minute hand is at 9 (45 minutes) and the hour hand is nearly at 3, so it is 2:45.",
+    },
     pupilDifferentiation: [
       {
         pupilName: "Aoife D.",
@@ -268,6 +375,68 @@ export function createDemoHubState(): HubState {
       "15-min Healthy Break Data Detectives: Pupils decode the P4 Pictogram (Key = 2), record the frequency beside each row, and answer 'most popular', 'least popular', and 'how many more' questions.",
     showMeCheck:
       "5-min Whiteboard Show-Me: How many more pupils chose Grapes (14) than Pears (5)? Hold up both the subtraction and answer.",
+    warmUpItems: [
+      {
+        id: "wu-p4-fri-1",
+        prompt: "Use the key (1 apple = 2 pupils). How many pupils chose Apples?",
+        visual: {
+          type: "pictogram",
+          title: "Favourite Healthy Break",
+          keyVal: 2,
+          symbol: "apple",
+          rows: [
+            { label: "Apples", value: 7 },
+            { label: "Pears", value: 4 },
+          ],
+        },
+        answer: "7 pupils  (3 full apples = 6, plus 1 half apple = 1)",
+        hint: "Count in 2s for each full apple, then add 1 for the half apple.",
+      },
+      {
+        id: "wu-p4-fri-2",
+        prompt: "In a pictogram where 1 star = 2 points, what total do 5 full stars and 1 half star show?",
+        answer: "11 points  (5 × 2 + 1)",
+        hint: "5 full stars = 10; a half star is half of 2, which is 1.",
+      },
+      {
+        id: "wu-p4-fri-3",
+        prompt: "Use the pictogram key: how many more pupils chose Apples than Pears?",
+        visual: {
+          type: "pictogram",
+          title: "Favourite Healthy Break",
+          keyVal: 2,
+          symbol: "apple",
+          rows: [
+            { label: "Apples", value: 11 },
+            { label: "Pears", value: 5 },
+          ],
+        },
+        answer: "6 more pupils  (11 − 5 = 6)",
+        hint: "Find each row's total first, then subtract.",
+      },
+      {
+        id: "wu-p4-fri-4",
+        prompt: "If 1 symbol = 2 pupils, how many symbols do you draw to show 9 pupils?",
+        answer: "4 full symbols and 1 half symbol",
+        hint: "4 × 2 = 8, plus 1 more makes 9.",
+      },
+    ],
+    structuredShowMe: {
+      question: "Look at the pictogram. How many more pupils chose Grapes than Pears?",
+      visual: {
+        type: "pictogram",
+        title: "P4 Healthy Break Favourite Fruit",
+        keyVal: 2,
+        symbol: "apple",
+        rows: [
+          { label: "Grapes", value: 14 },
+          { label: "Pears", value: 5 },
+        ],
+      },
+      answer: "9 pupils  (14 − 5 = 9)",
+      topicTag: "Pictograms",
+      workingMethodHint: "Grapes = 7 full symbols (14); Pears = 2 full + 1 half (5). 14 − 5 = 9.",
+    },
     pupilDifferentiation: [
       {
         pupilName: "Aoife D.",
@@ -342,6 +511,39 @@ export function createDemoHubState(): HubState {
       "15-min Mystery Jug Reasoning Challenges: Reveal unmarked jug levels (350 ml, 650 ml, 1.45 l) on the projector. Pairs calculate multi-step pours (e.g. 'Pour three 175 ml glasses from 1.2 l — how much remains?').",
     showMeCheck:
       "5-min Whiteboard Show-Me: A 2 litre bottle is 650 ml empty, then 475 ml more is poured out. How many ml are left? Show your mental partition.",
+    warmUpItems: [
+      {
+        id: "wu-p5-mon-1",
+        prompt: "Calculate mentally: 1,000 − 650 = ?",
+        answer: "350",
+        hint: "Count on from 650: +50 to 700, then +300 to 1,000.",
+      },
+      {
+        id: "wu-p5-mon-2",
+        prompt: "Calculate mentally: 1,000 − 375 = ?",
+        answer: "625",
+        hint: "375 + 25 = 400, then 400 + 600 = 1,000.",
+      },
+      {
+        id: "wu-p5-mon-3",
+        prompt: "Convert 2.4 l into millilitres (ml).",
+        answer: "2,400 ml",
+        hint: "1 litre = 1,000 ml, so multiply by 1,000.",
+      },
+      {
+        id: "wu-p5-mon-4",
+        prompt: "Read the measuring jug. How much more water is needed to reach 1 litre (1,000 ml)?",
+        visual: { type: "measure", kind: "jug", value: 650, max: 1000, unit: "ml", hideReading: true },
+        answer: "350 ml  (jug shows 650 ml)",
+        hint: "Check the unmarked step between 600 ml and 700 ml first.",
+      },
+    ],
+    structuredShowMe: {
+      question: "A 2 l bottle already has 650 ml missing, then 475 ml more is poured out. How many ml remain?",
+      answer: "875 ml",
+      topicTag: "Capacity (ml / l)",
+      workingMethodHint: "2 l = 2,000 ml. Total poured = 650 + 475 = 1,125 ml. 2,000 − 1,125 = 875 ml.",
+    },
     pupilDifferentiation: [
       {
         pupilName: "Grace H.",
@@ -414,6 +616,39 @@ export function createDemoHubState(): HubState {
       "15-min Bar-to-Mental Fraction Challenge: Use projector Fraction Bars to verify 3/4 = 6/8, then connect shaded bar parts to solve 'Which is larger: 3/4 of £120 or 5/8 of £160?'",
     showMeCheck:
       "5-min Whiteboard Show-Me: Find 3/5 of 150 g and explain your two mental steps in one sentence.",
+    warmUpItems: [
+      {
+        id: "wu-p5-tue-1",
+        prompt: "Calculate mentally: 48 ÷ 4 = ?",
+        answer: "12",
+        hint: "Use the linked multiplication fact: 4 × 12 = 48.",
+      },
+      {
+        id: "wu-p5-tue-2",
+        prompt: "Calculate mentally: 72 ÷ 8 = ?",
+        answer: "9",
+        hint: "Use the linked multiplication fact: 8 × 9 = 72.",
+      },
+      {
+        id: "wu-p5-tue-3",
+        prompt: "Calculate mentally: 120 ÷ 4 = ?",
+        answer: "30",
+        hint: "12 ÷ 4 = 3, so 120 ÷ 4 is 10 times bigger.",
+      },
+      {
+        id: "wu-p5-tue-4",
+        prompt: "Calculate mentally: 180 ÷ 6 = ?",
+        answer: "30",
+        hint: "18 ÷ 6 = 3, so 180 ÷ 6 = 30.",
+      },
+    ],
+    structuredShowMe: {
+      question: "Find 3/5 of 150 g.",
+      visual: { type: "fraction-bar", totalParts: 5, shadedParts: 3, label: "Whole bar = 150 g" },
+      answer: "90 g  (1/5 = 30 g, then 3 × 30 g = 90 g)",
+      topicTag: "Fractions",
+      workingMethodHint: "Divide 150 g by 5 to find 1/5 (30 g), then multiply by 3 to get 90 g.",
+    },
     pupilDifferentiation: [
       {
         pupilName: "Grace H.",
@@ -485,6 +720,39 @@ export function createDemoHubState(): HubState {
       "15-min St Kieran's Bakery Scaling: Read mystery masses on the projector weighing scales (350 g, 750 g, 425 g) and scale ingredients for 2, 3, and 4 trays, expressing totals in kg and g.",
     showMeCheck:
       "5-min Whiteboard Show-Me: One cake needs 375 g of flour. How much flour is needed for 4 cakes? Give your answer in kg.",
+    warmUpItems: [
+      {
+        id: "wu-p5-thu-1",
+        prompt: "Use partitioning to calculate mentally: 240 × 3 = ?",
+        answer: "720",
+        hint: "200 × 3 = 600 and 40 × 3 = 120; add them together.",
+      },
+      {
+        id: "wu-p5-thu-2",
+        prompt: "Calculate mentally: 350 × 4 = ?",
+        answer: "1,400",
+        hint: "Double 350 to get 700, then double again.",
+      },
+      {
+        id: "wu-p5-thu-3",
+        prompt: "Calculate mentally: 125 × 6 = ?",
+        answer: "750",
+        hint: "100 × 6 = 600 and 25 × 6 = 150.",
+      },
+      {
+        id: "wu-p5-thu-4",
+        prompt: "Read the weighing scales and write the mass in BOTH grams and kilograms.",
+        visual: { type: "measure", kind: "scale", value: 750, max: 1000, unit: "g", label: "Flour", hideReading: true },
+        answer: "750 g  (0.75 kg)",
+        hint: "1 kg = 1,000 g, so 750 g is three-quarters of a kilogram.",
+      },
+    ],
+    structuredShowMe: {
+      question: "One cake needs 375 g of flour. How much flour is needed for 4 cakes? Give your answer in kg.",
+      answer: "1.5 kg  (1,500 g)",
+      topicTag: "Mass (g / kg)",
+      workingMethodHint: "Double 375 g = 750 g; double again = 1,500 g = 1.5 kg.",
+    },
     pupilDifferentiation: [
       {
         pupilName: "Grace H.",
@@ -555,6 +823,39 @@ export function createDemoHubState(): HubState {
       "15-min Broken Ruler & Perimeter Fluency: Use the projector ruler at varied offsets (3 cm, 4.5 cm, 6 cm) to find true lengths in cm/mm, then compute perimeters of rectangles using mental doubling.",
     showMeCheck:
       "5-min Whiteboard Show-Me: A ribbon runs from 3.5 cm to 16.0 cm on a ruler. Write its true length in cm AND mm.",
+    warmUpItems: [
+      {
+        id: "wu-p5-fri-1",
+        prompt: "Convert 13.5 cm into millimetres (mm).",
+        answer: "135 mm",
+        hint: "1 cm = 10 mm, so multiply by 10.",
+      },
+      {
+        id: "wu-p5-fri-2",
+        prompt: "Convert 84 mm into centimetres (cm).",
+        answer: "8.4 cm",
+        hint: "10 mm = 1 cm, so divide by 10.",
+      },
+      {
+        id: "wu-p5-fri-3",
+        prompt: "Convert 1.45 m into centimetres (cm).",
+        answer: "145 cm",
+        hint: "1 m = 100 cm, so multiply by 100.",
+      },
+      {
+        id: "wu-p5-fri-4",
+        prompt: "Measure the ribbon shown on this ruler in cm and mm.",
+        visual: { type: "measure", kind: "ruler", value: 11, max: 15, unit: "cm", label: "Ribbon", hideReading: true },
+        answer: "11 cm  (110 mm)",
+        hint: "Check where the ribbon starts and read the exact cm mark where it ends.",
+      },
+    ],
+    structuredShowMe: {
+      question: "A ribbon runs from 3.5 cm to 16.0 cm on a ruler. Write its true length in cm AND mm.",
+      answer: "12.5 cm  (125 mm)",
+      topicTag: "Length (cm / m)",
+      workingMethodHint: "Subtract the starting mark: 16.0 − 3.5 = 12.5 cm, then × 10 = 125 mm.",
+    },
     pupilDifferentiation: [
       {
         pupilName: "Grace H.",
@@ -630,6 +931,42 @@ export function createDemoHubState(): HubState {
       "15-min FDP Matching & Ordering: Using the projector Fraction Bars and Circles, pupils compare 3/5 vs 5/8 and order mixed sets (0.4, 3/4, 50%, 0.65) on a 0–1 line.",
     showMeCheck:
       "5-min Whiteboard Show-Me: Which is larger, 0.45 or 3/5? Write both as percentages to prove your answer.",
+    warmUpItems: [
+      {
+        id: "wu-p6-mon-1",
+        prompt: "Write 1/4 as a decimal and as a percentage.",
+        visual: { type: "fraction-bar", totalParts: 4, shadedParts: 1, label: "1/4" },
+        answer: "0.25  and  25%",
+        hint: "Half of 50% is 25%.",
+      },
+      {
+        id: "wu-p6-mon-2",
+        prompt: "Write 3/4 as a decimal and as a percentage.",
+        visual: { type: "fraction-bar", totalParts: 4, shadedParts: 3, label: "3/4" },
+        answer: "0.75  and  75%",
+        hint: "3 × 25% = 75%.",
+      },
+      {
+        id: "wu-p6-mon-3",
+        prompt: "Write 1/5 as a decimal and as a percentage.",
+        visual: { type: "fraction-bar", totalParts: 5, shadedParts: 1, label: "1/5" },
+        answer: "0.2  and  20%",
+        hint: "100% ÷ 5 = 20%.",
+      },
+      {
+        id: "wu-p6-mon-4",
+        prompt: "Write 3/10 as a decimal and as a percentage.",
+        answer: "0.3  and  30%",
+        hint: "3 tenths = 30 hundredths = 30%.",
+      },
+    ],
+    structuredShowMe: {
+      question: "Which is larger: 0.45 or 3/5? Write both as percentages to prove your answer.",
+      visual: { type: "fraction-bar", totalParts: 5, shadedParts: 3, label: "3/5" },
+      answer: "3/5 is larger  (3/5 = 60%, 0.45 = 45%)",
+      topicTag: "Fractions & Decimals",
+      workingMethodHint: "1/5 = 20%, so 3/5 = 60%. 0.45 = 45%, and 60% > 45%.",
+    },
     pupilDifferentiation: [
       {
         pupilName: "Clodagh M.",
@@ -701,6 +1038,42 @@ export function createDemoHubState(): HubState {
       "15-min Net-to-Solid Detective: Switch between Cube, Cuboid, Triangular Prism, and Square-Based Pyramid on the projector Shape Explorer. Pupils record F, E, V tables and spot invalid nets.",
     showMeCheck:
       "5-min Whiteboard Show-Me: How many edges and vertices does a square-based pyramid have? Sketch the base shape and side triangles.",
+    warmUpItems: [
+      {
+        id: "wu-p6-wed-1",
+        prompt: "I am a 3D shape with 5 faces, 9 edges, and 6 vertices. Two of my faces are triangles. Which shape am I?",
+        answer: "Triangular prism",
+        hint: "A prism has two identical end faces joined by rectangular faces.",
+      },
+      {
+        id: "wu-p6-wed-2",
+        prompt: "How many faces, edges, and vertices does a cube have?",
+        visual: { type: "shape", shape: "cube" },
+        answer: "6 faces, 12 edges, 8 vertices",
+        hint: "Count 4 edges on top, 4 on the bottom, and 4 vertical edges.",
+      },
+      {
+        id: "wu-p6-wed-3",
+        prompt: "How many flat circular faces and curved surfaces does a cylinder have?",
+        visual: { type: "shape", shape: "cylinder" },
+        answer: "2 flat circular faces and 1 curved surface",
+        hint: "Picture a tin of soup: top circle, bottom circle, and wrap-around side.",
+      },
+      {
+        id: "wu-p6-wed-4",
+        prompt: "Name this 2D polygon and state how many sides and vertices it has.",
+        visual: { type: "shape", shape: "hexagon" },
+        answer: "Hexagon  (6 sides, 6 vertices)",
+        hint: "Hex means six.",
+      },
+    ],
+    structuredShowMe: {
+      question: "How many faces, edges, and vertices does a square-based pyramid have?",
+      visual: { type: "shape", shape: "square-pyramid" },
+      answer: "5 faces, 8 edges, 5 vertices  (1 square base + 4 triangles)",
+      topicTag: "3D Shapes",
+      workingMethodHint: "4 base edges + 4 sloping edges = 8 edges; 4 base corners + 1 apex = 5 vertices.",
+    },
     pupilDifferentiation: [
       {
         pupilName: "Clodagh M.",
@@ -770,6 +1143,38 @@ export function createDemoHubState(): HubState {
       "15-min Angle Tester + Remainder Context Problems: First classify 5 mystery angles using the 90° tester; then solve 2-digit × 1-digit and division-with-remainder trip problems (e.g. '74 pupils in 6-seat cars — how many cars?').",
     showMeCheck:
       "5-min Whiteboard Show-Me: Solve 75 ÷ 4 showing the remainder, then write what answer you need if 75 pupils are sharing 4-seat tables.",
+    warmUpItems: [
+      {
+        id: "wu-p6-fri-1",
+        prompt: "Is a 45° angle acute, right, or obtuse? How does it compare to a right angle?",
+        answer: "Acute  (half of a 90° right angle)",
+        hint: "Any angle smaller than 90° is acute.",
+      },
+      {
+        id: "wu-p6-fri-2",
+        prompt: "Is a 120° angle acute, right, or obtuse? How many degrees bigger than 90° is it?",
+        answer: "Obtuse  (30° bigger than 90°)",
+        hint: "Obtuse angles sit between 90° and 180°.",
+      },
+      {
+        id: "wu-p6-fri-3",
+        prompt: "Classify a 155° angle and find how many degrees it needs to reach a 180° straight line.",
+        answer: "Obtuse  (25° short of 180°)",
+        hint: "155° + 25° = 180°.",
+      },
+      {
+        id: "wu-p6-fri-4",
+        prompt: "Calculate 50 ÷ 4 and write the remainder.",
+        answer: "12 remainder 2  (12 r2)",
+        hint: "4 × 12 = 48, leaving 2 left over.",
+      },
+    ],
+    structuredShowMe: {
+      question: "Calculate 75 ÷ 4 with the remainder. How many 4-seat tables are needed so all 75 pupils have a seat?",
+      answer: "18 r3  ·  19 tables needed",
+      topicTag: "Division",
+      workingMethodHint: "4 × 18 = 72 with 3 pupils left over, so round UP to 19 tables.",
+    },
     pupilDifferentiation: [
       {
         pupilName: "Clodagh M.",
@@ -849,6 +1254,38 @@ export function createDemoHubState(): HubState {
       "15-min Missing-Vertex & Translation Proofs: Given three vertices of a parallelogram/isosceles trapezium on the projector grid, pupils deduce the 4th coordinate, translate the shape (+2 right, −1 down), and prove side lengths.",
     showMeCheck:
       "5-min Whiteboard Show-Me: A square has opposite corners at (2, 1) and (6, 5). Write the other two vertices and the centre coordinate.",
+    warmUpItems: [
+      {
+        id: "wu-p7-mon-1",
+        prompt: "Start facing South-West (SW). Turn 135° clockwise, then 90° anticlockwise. Which compass direction are you facing?",
+        answer: "West  (SW → North → West)",
+        hint: "Each 45° is one step on an 8-point compass: 135° = 3 steps CW, 90° = 2 steps ACW.",
+      },
+      {
+        id: "wu-p7-mon-2",
+        prompt: "How many degrees are in a clockwise turn from North to South-East?",
+        answer: "135°  (90° + 45°)",
+        hint: "North to East is 90°, then East to South-East is another 45°.",
+      },
+      {
+        id: "wu-p7-mon-3",
+        prompt: "Point A is at (2, 3) and translates 3 squares right and 2 squares up. What are its new coordinates?",
+        answer: "(5, 5)",
+        hint: "Add 3 to the x-coordinate and 2 to the y-coordinate.",
+      },
+      {
+        id: "wu-p7-mon-4",
+        prompt: "Three vertices of a rectangle are (1, 2), (6, 2), and (6, 5). What is the 4th vertex?",
+        answer: "(1, 5)",
+        hint: "Match the x-coordinate of (1, 2) and the y-coordinate of (6, 5).",
+      },
+    ],
+    structuredShowMe: {
+      question: "A square has opposite corners at (2, 1) and (6, 5). Write the other two vertices and the centre coordinate.",
+      answer: "(6, 1) and (2, 5)  ·  Centre: (4, 3)",
+      topicTag: "Coordinates",
+      workingMethodHint: "Swap x/y pairings for the missing corners; find the midpoint of 2 & 6 (4) and 1 & 5 (3).",
+    },
     pupilDifferentiation: [
       {
         pupilName: "Orlaith F.",
@@ -925,6 +1362,38 @@ export function createDemoHubState(): HubState {
       "15-min Diagonal Symmetry Proof + Post-Primary Ratio Trail: Complete the diagonal reflection challenge on the projector Symmetry Mirror Grid (checking with Check Symmetry), then solve 4 timed percentage-discount & ratio cards.",
     showMeCheck:
       "5-min Whiteboard Show-Me: A jacket costs £64 and is reduced by 15% in a Belfast sale. Show your 10% + 5% mental split and sale price.",
+    warmUpItems: [
+      {
+        id: "wu-p7-wed-1",
+        prompt: "Calculate 15% of £240 mentally.",
+        answer: "£36",
+        hint: "10% = £24 and 5% = £12; £24 + £12 = £36.",
+      },
+      {
+        id: "wu-p7-wed-2",
+        prompt: "Calculate 35% of £80 mentally.",
+        answer: "£28",
+        hint: "10% = £8 (so 30% = £24) and 5% = £4.",
+      },
+      {
+        id: "wu-p7-wed-3",
+        prompt: "Share £72 in the ratio 5 : 3.",
+        answer: "£45 : £27",
+        hint: "5 + 3 = 8 equal parts; £72 ÷ 8 = £9 per part.",
+      },
+      {
+        id: "wu-p7-wed-4",
+        prompt: "On a grid, point A(2, 5) is reflected across the diagonal mirror line y = x. Where does its reflection land?",
+        answer: "(5, 2)",
+        hint: "Reflecting across the diagonal y = x swaps the x and y coordinates.",
+      },
+    ],
+    structuredShowMe: {
+      question: "A jacket costs £64 and has 15% off in a sale. What is the new sale price?",
+      answer: "£54.40  (15% = £9.60)",
+      topicTag: "Percentages",
+      workingMethodHint: "10% = £6.40, 5% = £3.20 → 15% = £9.60. £64.00 − £9.60 = £54.40.",
+    },
     pupilDifferentiation: [
       {
         pupilName: "Orlaith F.",
@@ -1002,6 +1471,50 @@ export function createDemoHubState(): HubState {
       "15-min Post-Primary Data Briefing: Slide the horizontal ruler guide on the Sponsored Walk chart to verify values (65, 85, 115, 135). Groups calculate total distance (400 km), Mean (100 km), Range (70 km), and 'What % of total did P7 walk?'",
     showMeCheck:
       "5-min Whiteboard Show-Me: If P3 joins the Sponsored Walk so the 5-year Mean drops to 90 km, how many km did P3 walk? Show your inverse working!",
+    warmUpItems: [
+      {
+        id: "wu-p7-fri-1",
+        prompt: "Find the Mean and Range of this set: 18, 24, 30, 28.",
+        answer: "Mean = 25  ·  Range = 12",
+        hint: "Total = 100 ÷ 4 = 25; Range = 30 − 18 = 12.",
+      },
+      {
+        id: "wu-p7-fri-2",
+        prompt: "Find the Mean and Range of this set: 65, 85, 115, 135.",
+        answer: "Mean = 100  ·  Range = 70",
+        hint: "Pair 65 + 135 = 200 and 85 + 115 = 200 → total 400 ÷ 4.",
+      },
+      {
+        id: "wu-p7-fri-3",
+        prompt: "Look at the Sponsored Walk chart. What is the total distance walked by P4 and P6 together?",
+        visual: {
+          type: "bar-chart",
+          title: "Sponsored Walk Distance",
+          unit: "km",
+          bars: [
+            { label: "P4", value: 65 },
+            { label: "P5", value: 85 },
+            { label: "P6", value: 115 },
+            { label: "P7", value: 135 },
+          ],
+          hideValues: true,
+        },
+        answer: "180 km  (65 + 115)",
+        hint: "Read P4 (65 km) and P6 (115 km) carefully against the scale.",
+      },
+      {
+        id: "wu-p7-fri-4",
+        prompt: "Out of 400 km total, one group walked 100 km. What percentage of the total did they walk?",
+        answer: "25%  (100/400 = 1/4)",
+        hint: "Divide 100 by 400 to simplify to a unit fraction first.",
+      },
+    ],
+    structuredShowMe: {
+      question: "Four classes walked a total of 400 km (Mean = 100 km). When P3 joins, the 5-class Mean becomes 90 km. How many km did P3 walk?",
+      answer: "50 km",
+      topicTag: "Mean & Range",
+      workingMethodHint: "5 classes × 90 km = 450 km total needed. 450 − 400 = 50 km.",
+    },
     pupilDifferentiation: [
       {
         pupilName: "Orlaith F.",

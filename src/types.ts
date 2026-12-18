@@ -486,6 +486,14 @@ export interface ProjectedQuestionSet {
   activeIndex: number;
 }
 
+export interface WarmUpItem {
+  id: string;
+  prompt: string;
+  answer: string;
+  visual?: SpiralQuestionVisual;
+  hint?: string;
+}
+
 export interface WarmUpSprintItem {
   expression: string;
   answer: string;
@@ -531,6 +539,7 @@ export interface LessonPlan {
   warmUp: string;
   handsOnActivity: string;
   showMeCheck: string;
+  warmUpItems?: WarmUpItem[];
   structuredWarmUp?: StructuredWarmUpPlan;
   structuredHandsOn?: StructuredHandsOnPlan;
   structuredShowMe?: StructuredShowMePlan;

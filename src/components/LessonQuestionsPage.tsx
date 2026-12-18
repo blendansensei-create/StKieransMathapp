@@ -13,9 +13,14 @@ import {
   PenTool,
   Plus,
   RotateCcw,
+  Sparkles,
   Target,
 } from "lucide-react";
 import { SpiralQuestion, SpiralQuestionBank, Weekday } from "../types";
+import {
+  containsTeacherBoardLeak,
+  isTeacherInstructionAnswer,
+} from "../utils/lessonSessionFlow";
 import {
   EnrichedLessonQuestion,
   buildEnrichedQuestionList,
@@ -39,6 +44,10 @@ interface LessonQuestionsPageProps {
   generatingMore: boolean;
   onGenerateMore: () => Promise<void>;
   showMeQuestion?: SpiralQuestion | null;
+  hasCleanShowMe?: boolean;
+  generatingShowMe?: boolean;
+  onGenerateCleanShowMe?: () => Promise<number | void>;
+  pupilNames?: string[];
   launchShowMeRequest?: { token: number; fullScreen?: boolean } | null;
 }
 
@@ -61,6 +70,10 @@ export default function LessonQuestionsPage({
   generatingMore,
   onGenerateMore,
   showMeQuestion,
+  hasCleanShowMe = true,
+  generatingShowMe = false,
+  onGenerateCleanShowMe,
+  pupilNames = [],
   launchShowMeRequest,
 }: LessonQuestionsPageProps) {
   const sessionKey = `${groupId}:${day}`;
@@ -114,24 +127,39 @@ export default function LessonQuestionsPage({
     };
   }, [bank, showMeQuestion]);
 
+  // Sanitise bank so raw teacher instructions or pupil names can never leak onto the pupil board
+  const sanitisedBank = useMemo(() => {
+    const isClean = (q: SpiralQuestion) =>
+      !containsTeacherBoardLeak(q.prompt, pupilNames) &&
+      !isTeacherInstructionAnswer(q.answer) &&
+      !containsTeacherBoardLeak(q.answer, pupilNames);
+
+    return {
+      ...effectiveBank,
+      warmupRetrieval: effectiveBank.warmupRetrieval.filter(isClean),
+      coreFocus: effectiveBank.coreFocus.filter(isClean),
+      stretchReasoning: effectiveBank.stretchReasoning.filter(isClean),
+    };
+  }, [effectiveBank, pupilNames]);
+
   // Full list for active filter
   const allFilteredItems = useMemo(
-    () => buildEnrichedQuestionList(effectiveBank, mixFilter),
-    [effectiveBank, mixFilter]
+    () => buildEnrichedQuestionList(sanitisedBank, mixFilter),
+    [sanitisedBank, mixFilter]
   );
 
   // Counts for the mix selector
   const counts = useMemo(
     () => ({
       mixed:
-        effectiveBank.warmupRetrieval.length +
-        effectiveBank.coreFocus.length +
-        effectiveBank.stretchReasoning.length,
+        sanitisedBank.warmupRetrieval.length +
+        sanitisedBank.coreFocus.length +
+        sanitisedBank.stretchReasoning.length,
       today:
-        effectiveBank.coreFocus.length + effectiveBank.stretchReasoning.length,
-      prior: effectiveBank.warmupRetrieval.length,
+        sanitisedBank.coreFocus.length + sanitisedBank.stretchReasoning.length,
+      prior: sanitisedBank.warmupRetrieval.length,
     }),
-    [effectiveBank]
+    [sanitisedBank]
   );
 
   // Visible (non-hidden) questions in current filter
@@ -497,6 +525,36 @@ export default function LessonQuestionsPage({
               {generatingMore ? "Generating..." : "Add Fresh Qs"}
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Compact one-tap upgrade banner for older saved lessons lacking a dedicated clean Show-Me card */}
+      {!isFullScreen && !hasCleanShowMe && isActiveShowMe && onGenerateCleanShowMe && (
+        <div className="bg-amber-50/80 border border-amber-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <p className="text-xs sm:text-sm font-medium text-amber-950">
+            Showing a verified topic question (teacher Show-Me notes stay inside{" "}
+            <strong>Lesson Notes</strong>). Want a dedicated Show-Me exit card for this lesson?
+          </p>
+          <button
+            type="button"
+            disabled={generatingShowMe}
+            onClick={async () => {
+              await onGenerateCleanShowMe();
+              setMixFilter("today");
+              setActiveQuestionId(`sq-showme-${groupId}-${day.toLowerCase()}`);
+              setRevealAnswer(false);
+              setShowWorking(false);
+              setStrokes([]);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0F766E] text-white text-xs sm:text-sm font-bold hover:bg-[#0D5F59] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+          >
+            {generatingShowMe ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            )}
+            {generatingShowMe ? "Generating..." : "Generate Clean Show-Me"}
+          </button>
         </div>
       )}
 
