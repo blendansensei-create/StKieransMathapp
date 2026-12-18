@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import {
+  LessonEvaluationChips,
   LessonPlan,
   LessonStatus,
   LessonVisualConfig,
@@ -507,7 +508,13 @@ CRITICAL REQUIREMENTS:
      * angle-comparer: {"caption":"...","angleDeg":125,"showRightAngleTester":true,"hideReading":true}
      * coord-compass: {"caption":"...","mode":"coordinates","gridMax":6,"points":[{"x":1,"y":1,"label":"A"},{"x":5,"y":1,"label":"B"},{"x":5,"y":4,"label":"C"}],"connectPolygon":true} (or mode "compass", startFacing "N", targetInstruction "Turn 1/4 clockwise")
      * data-visualizer: {"caption":"...","chartType":"bar","title":"Eco-Club Recycling","yAxisLabel":"kg","axisStep":10,"guideValue":50,"categories":[{"label":"P3","value":35},{"label":"P4","value":48},{"label":"P5","value":65},{"label":"P6","value":55}]} (chartType can be "bar","pictogram","venn","carroll","tally")
-5. LOCALISATION & CLASSROOM REALISM:
+5. LESSON-SPECIFIC EVALUATION CHIPS (AGE- & TOPIC-MATCHED FOR EACH DAY):
+   - Provide "evaluationChips" with three arrays specifically tailored to THAT day's lesson topic and the group's year level (P2–P7):
+     * "canDo": 2–3 concise quick-tap strengths (3–7 words each, e.g., "Plotted (x, y) accurately", "Found 10%/50% benchmark accurately", "Read scaled axis accurately").
+     * "needsSupport": 2–3 concise quick-tap support needs (3–7 words each, e.g., "Needed support with compass turns", "Couldn't connect % to fraction/decimal", "Needed help finding range").
+     * "commonMistakes": 2–3 typical mathematical misconceptions for that exact topic (3–8 words each, e.g., "Swapped x and y axes", "Added instead of multiplying when scaling", "Confused mean and range").
+   - CRITICAL AGE DISCIPLINE: NEVER put early-number / KS1 chips (e.g., 1:1 counters, 10-frames, 100-square, reversing digits) on P5/P6/P7 or non-early-number lessons.
+6. LOCALISATION & CLASSROOM REALISM:
    - Use British English spelling and Northern Ireland / UK units ONLY: Primary 2–7, £ and p, cm, m, g, kg, ml, l, analogue/digital clocks.
    - Choose status strictly from: "Consolidate", "Repeat with Scaffolding", "Advance".
    - Choose targetStrand strictly from: "Number", "Measures", "Shape & Space", "Handling Data".
@@ -601,6 +608,24 @@ ${JSON.stringify(
                   type: Type.ARRAY,
                   items: { type: Type.STRING },
                 },
+                evaluationChips: {
+                  type: Type.OBJECT,
+                  properties: {
+                    canDo: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
+                    needsSupport: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
+                    commonMistakes: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
+                  },
+                  required: ["canDo", "needsSupport", "commonMistakes"],
+                },
               },
               required: [
                 "day",
@@ -618,6 +643,7 @@ ${JSON.stringify(
                 "showMeCheck",
                 "pupilDifferentiation",
                 "resourcesNeeded",
+                "evaluationChips",
               ],
             },
           },
@@ -718,6 +744,37 @@ ${JSON.stringify(
       privacy
     );
 
+    const rawEvalChips = matched.evaluationChips as
+      | Record<string, unknown>
+      | undefined;
+    const sanitizeChipList = (list: unknown): string[] => {
+      if (!Array.isArray(list)) return [];
+      const seen = new Set<string>();
+      const out: string[] = [];
+      for (const item of list) {
+        if (typeof item !== "string") continue;
+        const clean = privacy.deanonymizeText(item.trim());
+        if (!clean || clean.length > 72) continue;
+        const key = clean.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(clean);
+        if (out.length >= 3) break;
+      }
+      return out;
+    };
+    const parsedEvalChips: LessonEvaluationChips | undefined = rawEvalChips
+      ? (() => {
+          const canDo = sanitizeChipList(rawEvalChips.canDo);
+          const needsSupport = sanitizeChipList(rawEvalChips.needsSupport);
+          const commonMistakes = sanitizeChipList(rawEvalChips.commonMistakes);
+          if (canDo.length >= 2 && needsSupport.length >= 2 && commonMistakes.length >= 2) {
+            return { canDo, needsSupport, commonMistakes };
+          }
+          return undefined;
+        })()
+      : undefined;
+
     result[day] = {
       day,
       title: cleanTitle,
@@ -752,6 +809,7 @@ ${JSON.stringify(
           : "5-min Whiteboard Show-Me check on 3-2-1.",
       pupilDifferentiation: normalizedDiff,
       resourcesNeeded: resources,
+      ...(parsedEvalChips ? { evaluationChips: parsedEvalChips } : {}),
       updatedAt: nowIso,
       updatedByAI: true,
     };

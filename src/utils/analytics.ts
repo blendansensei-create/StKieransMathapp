@@ -4,7 +4,6 @@ import {
   LessonVisualConfig,
   ManipulativeTool,
   NIStrand,
-  POSITIVE_PROCESS_CHIPS,
   PTMAssessmentRecord,
   Pupil,
   PupilDifferentiationItem,
@@ -25,6 +24,7 @@ import {
   YEAR_GROUP_META,
   YearGroup,
 } from "../types";
+import { isPositiveEvaluationChip } from "./evaluationChips";
 
 export type RagStatus = "Secure" | "Developing" | "Priority Gap";
 
@@ -1779,7 +1779,7 @@ export function computePupilAnalytics(
       if (entry.effort !== null) efforts.push(entry.effort);
       if (entry.understanding !== null) understandings.push(entry.understanding);
       for (const chip of entry.chips) {
-        if (POSITIVE_PROCESS_CHIPS.has(chip)) {
+        if (isPositiveEvaluationChip(chip, group)) {
           positiveChipCounts[chip] = (positiveChipCounts[chip] ?? 0) + 1;
         } else {
           challengeChipCounts[chip] = (challengeChipCounts[chip] ?? 0) + 1;

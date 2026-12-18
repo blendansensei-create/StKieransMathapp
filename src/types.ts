@@ -264,6 +264,26 @@ export interface LessonVisualConfig {
 }
 
 
+export const UNIVERSAL_EVALUATION_CHIPS = {
+  Engagement: [
+    "High focus throughout",
+    "Confident explaining aloud",
+    "Hesitant without reassurance",
+    "Needed redirection",
+  ],
+  "General Working": [
+    "Showed working clearly",
+    "Needed scaffolding to set out",
+    "Self-corrected after prompt",
+  ],
+} as const;
+
+export interface LessonEvaluationChips {
+  canDo: string[];
+  needsSupport: string[];
+  commonMistakes: string[];
+}
+
 export const PROCESS_CHIPS = {
   Manipulatives: [
     "Used counters accurately 1:1",
@@ -482,6 +502,7 @@ export interface LessonPlan {
   showMeCheck: string;
   pupilDifferentiation?: PupilDifferentiationItem[];
   resourcesNeeded: string[];
+  evaluationChips?: LessonEvaluationChips;
   questionBank?: SpiralQuestionBank;
   updatedAt: string;
   updatedByAI?: boolean;

@@ -13,12 +13,12 @@ import {
 } from "lucide-react";
 import {
   AttendanceStatus,
-  PROCESS_CHIPS,
   PupilSessionLog,
   SCHEDULE_DAYS,
   SCHEDULE_LABELS,
   SessionLogEntry,
   SupportGroup,
+  UNIVERSAL_EVALUATION_CHIPS,
   WEEKDAY_FULL_LABELS,
   Weekday,
   YEAR_GROUP_META,
@@ -30,6 +30,10 @@ import {
   getRemainingScheduledDays,
   getWeekdayFromIsoDate,
 } from "../utils/analytics";
+import {
+  getTeacherNotePlaceholder,
+  resolveLessonEvaluationChips,
+} from "../utils/evaluationChips";
 import { TAB_THEMES } from "../utils/tabThemes";
 
 interface TeacherLogTabProps {
@@ -121,6 +125,12 @@ export default function TeacherLogTab({
   const effectiveSessionDay = scheduledDays.includes(sessionDay)
     ? sessionDay
     : scheduledDays[0];
+  const activeDayLesson = getLessonForDay(activeGroup, effectiveSessionDay);
+  const lessonChipBundle = resolveLessonEvaluationChips(
+    activeGroup,
+    activeDayLesson,
+    lessonTitle
+  );
   const upcomingDaysAfterLog = getRemainingScheduledDays(
     activeGroup.schedule,
     effectiveSessionDay,
@@ -486,42 +496,117 @@ export default function TeacherLogTab({
                         </div>
                       </div>
 
-                      {/* Multi-Select Process Chips Grouped by Category */}
-                      <div className="space-y-3">
-                        {(
-                          Object.entries(PROCESS_CHIPS) as Array<
-                            [keyof typeof PROCESS_CHIPS, readonly string[]]
-                          >
-                        ).map(([category, chips]) => (
-                          <div key={category}>
-                            <div className="text-xs font-semibold text-slate-500 mb-1.5">
-                              {category}
+                      {/* Quick-Tap Comment Bank: Universal + Dynamic Lesson-Specific Chips */}
+                      <div className="space-y-4">
+                        {/* 1. Universal Chips (Always Shown) */}
+                        <div className="space-y-3">
+                          {(
+                            Object.entries(UNIVERSAL_EVALUATION_CHIPS) as Array<
+                              [keyof typeof UNIVERSAL_EVALUATION_CHIPS, readonly string[]]
+                            >
+                          ).map(([category, chips]) => (
+                            <div key={category}>
+                              <div className="text-xs font-semibold text-slate-500 mb-1.5">
+                                {category}
+                              </div>
+                              <div className="flex flex-wrap gap-2">
+                                {chips.map((chip) => {
+                                  const selected = row.chips.includes(chip);
+                                  return (
+                                    <button
+                                      key={chip}
+                                      type="button"
+                                      onClick={() => toggleChip(pupil.id, chip)}
+                                      className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg border text-xs font-medium transition-colors text-left ${
+                                        selected
+                                          ? "bg-slate-900 text-white border-slate-900"
+                                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                                      }`}
+                                    >
+                                      {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                                      <span>{chip}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
                             </div>
-                            <div className="flex flex-wrap gap-2">
-                              {chips.map((chip) => {
-                                const selected = row.chips.includes(chip);
-                                return (
-                                  <button
-                                    key={chip}
-                                    type="button"
-                                    onClick={() => toggleChip(pupil.id, chip)}
-                                    className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg border text-xs font-medium transition-colors text-left ${
-                                      selected
-                                        ? "bg-slate-900 text-white border-slate-900"
-                                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                                    }`}
-                                  >
-                                    {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
-                                    <span>{chip}</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
+                          ))}
+                        </div>
+
+                        {/* 2. Dynamic Lesson-Specific Chips (3 Clear Groups) */}
+                        <div className="pt-3.5 border-t border-slate-200/80 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-800">
+                              Lesson-Specific Observations
+                            </span>
+                            <span className="text-[11px] font-semibold text-slate-500">
+                              {lessonChipBundle.contextLabel}
+                            </span>
                           </div>
-                        ))}
+
+                          {(
+                            [
+                              {
+                                label: "Can Do / Secure",
+                                chips: lessonChipBundle.chips.canDo,
+                                headingClass: "text-emerald-800",
+                                activeClass:
+                                  "bg-emerald-700 text-white border-emerald-700",
+                                inactiveClass:
+                                  "bg-emerald-50/70 text-emerald-950 border-emerald-200 hover:bg-emerald-100/80",
+                              },
+                              {
+                                label: "Can't Do Yet / Needs Support",
+                                chips: lessonChipBundle.chips.needsSupport,
+                                headingClass: "text-amber-900",
+                                activeClass:
+                                  "bg-amber-600 text-white border-amber-600",
+                                inactiveClass:
+                                  "bg-amber-50/70 text-amber-950 border-amber-200 hover:bg-amber-100/80",
+                              },
+                              {
+                                label: "Common Mistakes (Misconceptions)",
+                                chips: lessonChipBundle.chips.commonMistakes,
+                                headingClass: "text-rose-800",
+                                activeClass:
+                                  "bg-rose-700 text-white border-rose-700",
+                                inactiveClass:
+                                  "bg-rose-50/70 text-rose-950 border-rose-200 hover:bg-rose-100/80",
+                              },
+                            ] as const
+                          ).map((groupSection) => (
+                            <div key={groupSection.label}>
+                              <div
+                                className={`text-xs font-semibold mb-1.5 ${groupSection.headingClass}`}
+                              >
+                                {groupSection.label}
+                              </div>
+                              <div className="flex flex-wrap gap-2">
+                                {groupSection.chips.map((chip) => {
+                                  const selected = row.chips.includes(chip);
+                                  return (
+                                    <button
+                                      key={chip}
+                                      type="button"
+                                      onClick={() => toggleChip(pupil.id, chip)}
+                                      className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg border text-xs font-medium transition-colors text-left ${
+                                        selected
+                                          ? groupSection.activeClass
+                                          : groupSection.inactiveClass
+                                      }`}
+                                    >
+                                      {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                                      <span>{chip}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       </div>
 
-                      {/* Custom Note Box */}
+                      {/* Custom Note Box with Age- and Topic-Appropriate Placeholder */}
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 mb-1.5">
                           Teacher Note for {pupil.name} (Sent to Gemini to adapt upcoming days)
@@ -530,7 +615,11 @@ export default function TeacherLogTab({
                           type="text"
                           value={row.note}
                           onChange={(e) => updateRow(pupil.id, { note: e.target.value })}
-                          placeholder="e.g., Confident with 10p coins; still reversing 5 on mini whiteboard..."
+                          placeholder={getTeacherNotePlaceholder(
+                            pupil.yearGroup,
+                            lessonChipBundle.topicKey,
+                            lessonChipBundle.band
+                          )}
                           className="w-full px-3.5 py-2.5 min-h-[44px] rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
                         />
                       </div>
@@ -551,7 +640,12 @@ export default function TeacherLogTab({
             rows={2}
             value={teacherNotes}
             onChange={(e) => setTeacherNotes(e.target.value)}
-            placeholder="e.g., Group still hesitant bridging 100 on Base-10 mats — consolidate exchanging 10 tens for 1 hundred on Thursday before advancing to subtraction..."
+            placeholder={getTeacherNotePlaceholder(
+              activeGroup.pupils[0]?.yearGroup ??
+                (lessonChipBundle.band === "upper" ? "P6" : "P4"),
+              lessonChipBundle.topicKey,
+              lessonChipBundle.band
+            )}
             className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-orange-600"
           />
         </div>
