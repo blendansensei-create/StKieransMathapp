@@ -29,8 +29,8 @@ export const TAB_THEMES: Record<TabId, TabTheme> = {
     id: "planner",
     name: "Deep Emerald",
     navActivePill:
-      "bg-emerald-800 text-white shadow-xs",
-    navHover: "hover:bg-emerald-50 hover:text-emerald-900",
+      "bg-emerald-800 text-white border border-emerald-900 shadow-md",
+    navHover: "hover:bg-emerald-50 hover:text-emerald-950 hover:border-emerald-300",
     topStripeBg: "bg-emerald-700",
     bannerClasses:
       "bg-gradient-to-r from-emerald-900 via-emerald-800 to-emerald-700 text-white border border-emerald-900",
@@ -46,8 +46,8 @@ export const TAB_THEMES: Record<TabId, TabTheme> = {
     id: "assessment",
     name: "Warm Amber / Ochre",
     navActivePill:
-      "bg-amber-600 text-white shadow-xs",
-    navHover: "hover:bg-amber-50 hover:text-amber-900",
+      "bg-amber-600 text-white border border-amber-700 shadow-md",
+    navHover: "hover:bg-amber-50 hover:text-amber-950 hover:border-amber-300",
     topStripeBg: "bg-amber-600",
     bannerClasses:
       "bg-gradient-to-r from-amber-800 via-amber-700 to-amber-600 text-white border border-amber-800",
@@ -63,8 +63,8 @@ export const TAB_THEMES: Record<TabId, TabTheme> = {
     id: "progress",
     name: "Royal Indigo / Blue",
     navActivePill:
-      "bg-indigo-700 text-white shadow-xs",
-    navHover: "hover:bg-indigo-50 hover:text-indigo-900",
+      "bg-indigo-700 text-white border border-indigo-800 shadow-md",
+    navHover: "hover:bg-indigo-50 hover:text-indigo-950 hover:border-indigo-300",
     topStripeBg: "bg-indigo-700",
     bannerClasses:
       "bg-gradient-to-r from-indigo-900 via-indigo-800 to-blue-700 text-white border border-indigo-900",
@@ -80,8 +80,8 @@ export const TAB_THEMES: Record<TabId, TabTheme> = {
     id: "projector",
     name: "Deep Slate & Teal",
     navActivePill:
-      "bg-slate-900 text-teal-300 ring-1 ring-teal-400/60 shadow-xs",
-    navHover: "hover:bg-slate-100 hover:text-slate-950",
+      "bg-slate-900 text-teal-300 border border-slate-950 ring-1 ring-teal-400/50 shadow-md",
+    navHover: "hover:bg-slate-100 hover:text-slate-950 hover:border-slate-300",
     topStripeBg: "bg-slate-900",
     bannerClasses:
       "bg-slate-900 text-white border-2 border-slate-800",
@@ -97,8 +97,8 @@ export const TAB_THEMES: Record<TabId, TabTheme> = {
     id: "log",
     name: "Warm Terracotta / Coral",
     navActivePill:
-      "bg-[#C2410C] text-white shadow-xs",
-    navHover: "hover:bg-orange-50 hover:text-orange-900",
+      "bg-[#C2410C] text-white border border-[#9A3412] shadow-md",
+    navHover: "hover:bg-orange-50 hover:text-orange-950 hover:border-orange-300",
     topStripeBg: "bg-[#C2410C]",
     bannerClasses:
       "bg-gradient-to-r from-[#9A3412] via-[#C2410C] to-[#E11D48] text-white border border-orange-900",
@@ -114,8 +114,8 @@ export const TAB_THEMES: Record<TabId, TabTheme> = {
     id: "report",
     name: "Crisp Plum / Navy",
     navActivePill:
-      "bg-[#581C87] text-white shadow-xs",
-    navHover: "hover:bg-purple-50 hover:text-purple-900",
+      "bg-[#581C87] text-white border border-[#3B0764] shadow-md",
+    navHover: "hover:bg-purple-50 hover:text-purple-950 hover:border-purple-300",
     topStripeBg: "bg-[#581C87]",
     bannerClasses:
       "bg-gradient-to-r from-[#1E1B4B] via-[#3B0764] to-[#6B21A8] text-white border border-purple-950",

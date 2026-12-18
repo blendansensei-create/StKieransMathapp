@@ -3,6 +3,7 @@ import {
   BarChart3,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
   ClipboardCheck,
   ClipboardEdit,
   Download,
@@ -14,6 +15,7 @@ import {
   Lock,
   MonitorPlay,
   RotateCcw,
+  Settings,
   ShieldCheck,
   Sparkles,
   Tablet,
@@ -212,10 +214,10 @@ const NAV_TABS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: "planner", label: "Planner", icon: CalendarDays },
-  { id: "assessment", label: "PTM Check-in", icon: ClipboardCheck },
-  { id: "progress", label: "Progress", icon: BarChart3 },
   { id: "projector", label: "Projector", icon: MonitorPlay },
   { id: "log", label: "Teacher Log", icon: ClipboardEdit },
+  { id: "progress", label: "Progress", icon: BarChart3 },
+  { id: "assessment", label: "Assessment", icon: ClipboardCheck },
   { id: "report", label: "Term Report", icon: FileText },
 ];
 
@@ -268,10 +270,33 @@ export default function App() {
   const [backupFallbackNotice, setBackupFallbackNotice] = useState<string | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
 
-  // Toast notifications & confirmations
+  // Toast notifications, confirmations & Settings dropdown
   const [toast, setToast] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showLoadSampleConfirm, setShowLoadSampleConfirm] = useState(false);
+  const [showSettingsMenu, setShowSettingsMenu] = useState(false);
+  const settingsMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showSettingsMenu) return;
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        settingsMenuRef.current &&
+        !settingsMenuRef.current.contains(event.target as Node)
+      ) {
+        setShowSettingsMenu(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setShowSettingsMenu(false);
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showSettingsMenu]);
 
   // Entry Gate View: Welcome Screen (Pupil vs Teacher), Locked Pupil iPad Mode, or Unlocked Teacher Hub
   const [entryView, setEntryView] = useState<"welcome" | "pupil" | "teacher">(() =>
@@ -1348,117 +1373,56 @@ export default function App() {
               </button>
             </div>
 
-            {/* Welcome Lock + Pupil iPad Mode + Teacher PIN + Gemini Key + Auto-Backup + JSON Export/Import + Sample Data */}
-            <div className="flex items-center gap-2 overflow-x-auto">
+            {/* Compact & Quiet Top Utility Row: Switch to Welcome, Pupil iPad Mode, Backup Status Pill, Settings ▾ */}
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleSwitchToWelcome}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-slate-100 text-xs font-bold text-slate-800 hover:bg-slate-200 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition-colors whitespace-nowrap shrink-0"
                 title="Switch to Welcome Screen / Lock Teacher Hub before handing this device to a pupil"
               >
-                <Lock className="w-3.5 h-3.5 text-slate-700" />
+                <Lock className="w-3.5 h-3.5 text-slate-500" />
                 Switch to Welcome
               </button>
 
               <button
                 type="button"
                 onClick={handleEnterIpadMode}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-950 hover:bg-amber-100 transition-colors whitespace-nowrap shrink-0"
-                title="Lock this iPad into Pupil iPad Mode (hides all 6 tabs, teacher records, and Gemini API buttons behind your 6-digit Teacher PIN)"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50/80 text-xs font-semibold text-amber-950 hover:bg-amber-100 transition-colors whitespace-nowrap shrink-0"
+                title="Lock this iPad into Pupil iPad Mode (hides all teacher tabs, records, and AI controls behind your 6-digit Teacher PIN)"
               >
                 <Tablet className="w-3.5 h-3.5 text-amber-700" />
                 Pupil iPad Mode
               </button>
 
-              <button
-                type="button"
-                onClick={openPinSettingsModal}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 text-xs font-semibold text-indigo-900 hover:bg-indigo-100 transition-colors whitespace-nowrap shrink-0"
-                title="Change your 6-digit Teacher PIN (default: 112233)"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-indigo-700" />
-                Change PIN
-              </button>
-
-              <button
-                type="button"
-                onClick={openGeminiKeyModal}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                  geminiKey
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
-                    : "border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800"
-                }`}
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-                {geminiKey ? "Gemini Key Saved" : "Set Gemini Key"}
-              </button>
-
-              {/* Link Auto-Backup File OR Green Auto-Backup Linked Badge */}
+              {/* Compact Clickable Auto-Backup Status Pill */}
               {linkedBackupHandle ? (
-                <div
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-900 text-xs font-bold whitespace-nowrap shrink-0"
+                <button
+                  type="button"
+                  onClick={() => setShowSettingsMenu((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-emerald-200 bg-emerald-50/90 text-emerald-900 text-xs font-semibold hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0"
                   title={`Auto-saving directly to ${linkedBackupHandle.name}${
                     lastAutoBackupTime ? ` (last saved ${lastAutoBackupTime})` : ""
-                  }`}
+                  }. Click to manage Auto-Backup in Settings.`}
                 >
-                  <FileCheck2 className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>Auto-Backup Linked</span>
-                  {lastAutoBackupTime && (
-                    <span className="font-mono text-[10px] font-semibold text-emerald-700 tabular-nums">
-                      {lastAutoBackupTime}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleUnlinkAutoBackup}
-                    className="ml-0.5 p-0.5 rounded hover:bg-emerald-200/70 text-emerald-800"
-                    aria-label="Unlink auto-backup file"
-                    title="Unlink auto-backup file"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                  <span className="tabular-nums">
+                    Saved {lastAutoBackupTime ?? "Now"}
+                  </span>
+                </button>
               ) : (
                 <button
                   type="button"
                   onClick={handleLinkAutoBackup}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50/70 text-xs font-semibold text-emerald-950 hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0"
-                  title="Pick a .json file on your computer or USB drive to automatically overwrite whenever data changes"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-amber-300 bg-amber-50 text-amber-950 text-xs font-semibold hover:bg-amber-100 transition-colors whitespace-nowrap shrink-0"
+                  title="Reconnect or link a local .json auto-backup file so changes save automatically"
                 >
-                  <HardDrive className="w-3.5 h-3.5 text-emerald-700" />
-                  Link Auto-Backup File
+                  <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+                  <span>Reconnect Backup</span>
                 </button>
               )}
 
-              {/* Export Backup (JSON) with Amber Unsaved Dot when Unlinked & Dirty */}
-              <button
-                type="button"
-                onClick={handleExportBackup}
-                title={
-                  !linkedBackupHandle && hasUnsavedChanges
-                    ? "Unsaved changes since your last manual JSON export"
-                    : "Download a full JSON backup file"
-                }
-                className="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
-              >
-                <Download className="w-3.5 h-3.5 text-slate-700" />
-                Export Backup (JSON)
-                {!linkedBackupHandle && hasUnsavedChanges && (
-                  <span
-                    className="w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-amber-200 ml-0.5"
-                    aria-label="Unsaved changes"
-                  />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
-              >
-                <Upload className="w-3.5 h-3.5 text-slate-700" />
-                Import Backup (JSON)
-              </button>
+              {/* Hidden JSON Import File Input (mounted outside dropdown so it stays active) */}
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1467,65 +1431,249 @@ export default function App() {
                 className="hidden"
               />
 
-              {hubState.groups.length > 0 ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setShowLoadSampleConfirm(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0"
-                    title="Load the 4 P4–P7 St Kieran's sample groups (prompts to back up your data first)"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Load Sample Data
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowClearConfirm(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 hover:bg-red-50 hover:text-red-700 hover:border-red-200 transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Clear Data
-                  </button>
-                </>
-              ) : (
+              {/* Single Settings ▾ Button & Popover Menu */}
+              <div className="relative" ref={settingsMenuRef}>
                 <button
                   type="button"
-                  onClick={handleRestoreDemoData}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0"
+                  onClick={() => setShowSettingsMenu((prev) => !prev)}
+                  aria-expanded={showSettingsMenu}
+                  aria-haspopup="menu"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    showSettingsMenu
+                      ? "border-slate-900 bg-slate-900 text-white"
+                      : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
+                  }`}
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Load Sample Data
+                  <Settings className="w-3.5 h-3.5" />
+                  <span>Settings</span>
+                  {!linkedBackupHandle && hasUnsavedChanges && (
+                    <span
+                      className="w-2 h-2 rounded-full bg-amber-500"
+                      aria-label="Unsaved local changes"
+                    />
+                  )}
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform ${
+                      showSettingsMenu ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
-              )}
+
+                {showSettingsMenu && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-white border border-slate-200 shadow-xl p-2 z-50 space-y-1.5"
+                  >
+                    {/* Section 1: Security & AI */}
+                    <div className="px-2.5 pt-1.5 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Security &amp; AI
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowSettingsMenu(false);
+                        openPinSettingsModal();
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors text-left"
+                    >
+                      <span className="inline-flex items-center gap-2.5">
+                        <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0" />
+                        <span>Change Teacher PIN</span>
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-400">6-digit</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowSettingsMenu(false);
+                        openGeminiKeyModal();
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors text-left"
+                    >
+                      <span className="inline-flex items-center gap-2.5">
+                        <KeyRound className="w-4 h-4 text-emerald-700 shrink-0" />
+                        <span>{geminiKey ? "Gemini API Key" : "Set Gemini Key"}</span>
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          geminiKey
+                            ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                            : "bg-amber-50 text-amber-800 border border-amber-200"
+                        }`}
+                      >
+                        {geminiKey ? "Saved" : "Not set"}
+                      </span>
+                    </button>
+
+                    {/* Section 2: Auto-Backup Controls */}
+                    <div className="border-t border-slate-100 pt-2 px-2.5 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Auto-Backup Controls
+                    </div>
+                    {linkedBackupHandle ? (
+                      <div className="mx-1 p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+                        <div className="flex items-start gap-2 text-xs">
+                          <FileCheck2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                          <div className="min-w-0 flex-1">
+                            <div className="font-bold text-emerald-950 truncate" title={linkedBackupHandle.name}>
+                              {linkedBackupHandle.name}
+                            </div>
+                            <div className="text-[11px] text-emerald-800 tabular-nums">
+                              Auto-saving active{lastAutoBackupTime ? ` · Saved ${lastAutoBackupTime}` : ""}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowSettingsMenu(false);
+                              void handleLinkAutoBackup();
+                            }}
+                            className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-emerald-300 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100 transition-colors"
+                          >
+                            Relink File
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowSettingsMenu(false);
+                              handleUnlinkAutoBackup();
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-red-50 hover:text-red-700 hover:border-red-200 transition-colors"
+                          >
+                            Unlink
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowSettingsMenu(false);
+                          void handleLinkAutoBackup();
+                        }}
+                        className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-800 hover:bg-emerald-50 hover:text-emerald-950 transition-colors text-left"
+                      >
+                        <span className="inline-flex items-center gap-2.5">
+                          <HardDrive className="w-4 h-4 text-emerald-700 shrink-0" />
+                          <span>Link Auto-Backup File</span>
+                        </span>
+                        <span className="text-[10px] font-bold text-amber-700">Off</span>
+                      </button>
+                    )}
+
+                    {/* Section 3: JSON Export & Import */}
+                    <div className="border-t border-slate-100 pt-2 px-2.5 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Backup Files (JSON)
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowSettingsMenu(false);
+                        handleExportBackup();
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors text-left"
+                    >
+                      <span className="inline-flex items-center gap-2.5">
+                        <Download className="w-4 h-4 text-slate-600 shrink-0" />
+                        <span>Export Backup (JSON)</span>
+                      </span>
+                      {!linkedBackupHandle && hasUnsavedChanges && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700">
+                          <span className="w-2 h-2 rounded-full bg-amber-500" />
+                          Unsaved
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowSettingsMenu(false);
+                        fileInputRef.current?.click();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors text-left"
+                    >
+                      <Upload className="w-4 h-4 text-slate-600 shrink-0" />
+                      <span>Import Backup (JSON)</span>
+                    </button>
+
+                    {/* Section 4: Sample & Workspace Data */}
+                    <div className="border-t border-slate-100 pt-2 px-2.5 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Workspace Data
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowSettingsMenu(false);
+                        if (hubState.groups.length > 0) {
+                          setShowLoadSampleConfirm(true);
+                        } else {
+                          handleRestoreDemoData();
+                        }
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-emerald-900 hover:bg-emerald-50 transition-colors text-left"
+                    >
+                      <RotateCcw className="w-4 h-4 text-emerald-700 shrink-0" />
+                      <span>Load Sample Data (P4–P7)</span>
+                    </button>
+
+                    {hubState.groups.length > 0 && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowSettingsMenu(false);
+                          setShowClearConfirm(true);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-700 hover:bg-red-50 transition-colors text-left"
+                      >
+                        <Trash2 className="w-4 h-4 text-red-600 shrink-0" />
+                        <span>Clear All Workspace Data</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
-          {/* 6-Tab Workspace Navigation Strip with Distinct Colour Pills */}
+          {/* Spacious, Prominent Primary Navigation Row (No Horizontal Scrollbar) */}
           <nav
             aria-label="Primary workspace tabs"
-            className="border-t border-slate-100 bg-slate-50/70"
+            className="border-t border-slate-200/80 bg-slate-50/90"
           >
-            <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto">
-              {NAV_TABS.map((tab) => {
-                const Icon = tab.icon;
-                const active = activeTab === tab.id;
-                const tabTheme = TAB_THEMES[tab.id];
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap shrink-0 ${
-                      active
-                        ? tabTheme.navActivePill
-                        : `text-slate-600 ${tabTheme.navHover}`
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
+            <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                {NAV_TABS.map((tab) => {
+                  const Icon = tab.icon;
+                  const active = activeTab === tab.id;
+                  const tabTheme = TAB_THEMES[tab.id];
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      aria-current={active ? "page" : undefined}
+                      className={`inline-flex items-center justify-center gap-2.5 px-4 py-3 sm:py-3.5 rounded-xl text-sm sm:text-[15px] font-extrabold tracking-tight transition-all whitespace-nowrap ${
+                        active
+                          ? tabTheme.navActivePill
+                          : `bg-white text-slate-700 border border-slate-200/90 shadow-2xs ${tabTheme.navHover}`
+                      }`}
+                    >
+                      <Icon className="w-5 h-5 shrink-0" />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </nav>
         </header>

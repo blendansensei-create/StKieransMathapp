@@ -544,7 +544,7 @@ export default function ProgressTab({
 
               {labeledPupilCheckIns.length === 0 ? (
                 <div className="p-6 rounded-xl border border-dashed border-teal-200 bg-teal-50/30 text-center text-sm text-slate-500">
-                  No 12-question adaptive check-ins recorded yet for {activePupil.name}. Run an iPad session or import a short Result Code in PTM Check-in.
+                  No 12-question adaptive check-ins recorded yet for {activePupil.name}. Run an iPad session or import a short Result Code in Assessment.
                 </div>
               ) : (
                 <div className="border border-slate-200 rounded-xl overflow-x-auto">

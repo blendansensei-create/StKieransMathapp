@@ -644,7 +644,7 @@ export default function AssessmentTab({
               onClick={() => setMode("setup")}
               className="px-5 py-2.5 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800"
             >
-              Done — Return to Check-in Launcher
+              Done — Return to Assessment
             </button>
           </div>
         </div>
@@ -665,10 +665,10 @@ export default function AssessmentTab({
       >
         <div>
           <p className={`text-xs font-semibold mb-1 ${theme.bannerKicker}`}>
-            GL Assessment PTM 6–11 Structure · Baseline &amp; Monthly Progress Check-Ins Only
+            PTM-Style Adaptive Check-Ins · GL Assessment PTM 6–11 Structure · Baseline &amp; Monthly
           </p>
           <h1 className={`text-2xl sm:text-3xl font-bold tracking-tight ${theme.bannerTitle}`}>
-            PTM-Style Adaptive Assessment
+            Assessment
           </h1>
         </div>
 
