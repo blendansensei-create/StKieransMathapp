@@ -418,13 +418,35 @@ export type SpiralQuestionVisual =
       unit: string;
       bars: Array<{ label: string; value: number; color?: string }>;
       hideValues?: boolean;
+      axisStep?: number;
+      orientation?: "vertical" | "horizontal";
     }
   | {
       type: "pictogram";
       title: string;
       keyVal: number;
-      symbol: "star" | "apple" | "book" | "circle";
+      keyUnit?: string;
+      symbol: "star" | "apple" | "book" | "circle" | "square" | "smiley";
       rows: Array<{ label: string; value: number }>;
+    }
+  | {
+      type: "venn";
+      title?: string;
+      leftLabel: string;
+      rightLabel: string;
+      leftItems?: string[];
+      bothItems?: string[];
+      rightItems?: string[];
+      neitherItems?: string[];
+      targetItem?: string;
+      targetRegion?: "left" | "right" | "both" | "neither";
+      neitherLabel?: string;
+    }
+  | {
+      type: "tally-chart";
+      title: string;
+      rows: Array<{ label: string; count: number }>;
+      hideTotals?: boolean;
     }
   | {
       type: "shape";
@@ -468,6 +490,7 @@ export interface SpiralQuestion {
   section: SpiralQuestionSection;
   modality?: QuestionModality;
   visual?: SpiralQuestionVisual;
+  hint?: string;
 }
 
 export interface SpiralQuestionBank {

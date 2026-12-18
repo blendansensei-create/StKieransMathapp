@@ -5,6 +5,7 @@ import { formatMathUnits } from "../utils/questionEnhancer";
 interface SpiralQuestionVisualCardProps {
   visual: SpiralQuestionVisual;
   featured?: boolean;
+  revealAnswer?: boolean;
 }
 
 const DEFAULT_BAR_COLOURS = ["#0D9488", "#F59E0B", "#3B82F6", "#8B5CF6", "#F97316", "#EC4899"];
@@ -476,12 +477,23 @@ function renderUKCoins(
   );
 }
 
+type PictogramSymbol = Extract<SpiralQuestionVisual, { type: "pictogram" }>["symbol"];
+
+const SYMBOL_LABELS: Record<PictogramSymbol, string> = {
+  star: "star",
+  apple: "apple",
+  book: "book",
+  circle: "circle",
+  square: "square",
+  smiley: "smiley",
+};
+
 function PictogramGlyph({
   symbol,
   half = false,
   size = 32,
 }: {
-  symbol: "star" | "apple" | "book" | "circle";
+  symbol: PictogramSymbol;
   half?: boolean;
   size?: number;
 }) {
@@ -495,7 +507,7 @@ function PictogramGlyph({
         {symbol === "star" && (
           <polygon
             points="14,2 17.6,9.5 26,10.6 19.9,16.4 21.4,24.6 14,20.6 6.6,24.6 8.1,16.4 2,10.6 10.4,9.5"
-            fill={ghost ? "#F59E0B" : "#F59E0B"}
+            fill="#F59E0B"
             fillOpacity={fillOpacity}
             stroke={ghost ? "#94A3B8" : "#B45309"}
             strokeOpacity={strokeOpacity}
@@ -561,6 +573,49 @@ function PictogramGlyph({
             strokeWidth="2"
           />
         )}
+        {symbol === "square" && (
+          <rect
+            x="4"
+            y="4"
+            width="20"
+            height="20"
+            rx="3.5"
+            fill="#6366F1"
+            fillOpacity={fillOpacity}
+            stroke={ghost ? "#94A3B8" : "#3730A3"}
+            strokeOpacity={strokeOpacity}
+            strokeDasharray={ghost ? "2.5 2" : undefined}
+            strokeWidth="2"
+          />
+        )}
+        {symbol === "smiley" && (
+          <g>
+            <circle
+              cx="14"
+              cy="14"
+              r="10.2"
+              fill="#FACC15"
+              fillOpacity={fillOpacity}
+              stroke={ghost ? "#94A3B8" : "#A16207"}
+              strokeOpacity={strokeOpacity}
+              strokeDasharray={ghost ? "2.5 2" : undefined}
+              strokeWidth="1.9"
+            />
+            {!ghost && (
+              <>
+                <circle cx="10.4" cy="11.5" r="1.5" fill="#713F12" />
+                <circle cx="17.6" cy="11.5" r="1.5" fill="#713F12" />
+                <path
+                  d="M9.2 16.2 Q14 20.4 18.8 16.2"
+                  fill="none"
+                  stroke="#713F12"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                />
+              </>
+            )}
+          </g>
+        )}
       </>
     );
   };
@@ -587,11 +642,11 @@ function PictogramGlyph({
       {half && (
         <line
           x1="14"
-          y1="4"
+          y1="3.5"
           x2="14"
           y2="25.5"
           stroke="#1E293B"
-          strokeWidth="1.8"
+          strokeWidth="1.9"
           strokeLinecap="round"
         />
       )}
@@ -602,19 +657,21 @@ function PictogramGlyph({
 function renderPictogram(
   title: string,
   keyVal: number,
-  symbol: "star" | "apple" | "book" | "circle",
+  symbol: PictogramSymbol,
   rows: Array<{ label: string; value: number }>,
+  keyUnit?: string,
   featured = false
 ) {
-  const glyphSize = featured ? 48 : 34;
-  const keyGlyphSize = featured ? 34 : 26;
+  const glyphSize = featured ? 48 : 36;
+  const keyGlyphSize = featured ? 32 : 26;
+  const cleanUnit = keyUnit?.trim();
 
   return (
     <div
       className={`w-full mx-auto bg-white border-2 border-slate-200 rounded-2xl text-left ${
         featured
           ? "max-w-4xl px-6 sm:px-9 py-6 sm:py-7 space-y-4"
-          : "max-w-2xl p-5 space-y-3"
+          : "max-w-3xl p-5 sm:p-6 space-y-3"
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-slate-200">
@@ -623,23 +680,26 @@ function renderPictogram(
             featured ? "text-xl sm:text-2xl" : "text-base sm:text-lg"
           }`}
         >
-          {title}
+          {formatMathUnits(title)}
         </span>
         <span
-          className={`inline-flex items-center gap-2.5 font-extrabold text-[#1E293B] bg-[#F8FAFC] border border-slate-200 rounded-xl px-3.5 py-1.5 ${
-            featured ? "text-base sm:text-lg" : "text-xs sm:text-sm"
+          className={`inline-flex items-center gap-2 font-extrabold text-[#1E293B] bg-[#F8FAFC] border border-slate-200 rounded-xl px-3.5 py-1.5 ${
+            featured ? "text-sm sm:text-base" : "text-xs sm:text-sm"
           }`}
         >
           <span className="text-slate-600">Key:</span>
           <PictogramGlyph symbol={symbol} size={keyGlyphSize} />
-          <span className="font-mono tabular-nums">= {keyVal}</span>
+          <span className="font-mono tabular-nums">
+            1 {SYMBOL_LABELS[symbol]} = {keyVal}
+            {cleanUnit ? ` ${cleanUnit}` : ""}
+          </span>
         </span>
       </div>
 
       <div className="divide-y divide-slate-200/80">
         {rows.map((row) => {
           const wholeCount = Math.floor(row.value / keyVal);
-          const hasHalf = row.value % keyVal >= keyVal / 2;
+          const hasHalf = keyVal > 1 && row.value % keyVal >= keyVal / 2;
           return (
             <div
               key={row.label}
@@ -679,76 +739,614 @@ function renderBarChart(
   unit: string,
   bars: Array<{ label: string; value: number; color?: string }>,
   hideValues = true,
+  axisStep?: number,
+  orientation: "vertical" | "horizontal" = "vertical",
   featured = false
 ) {
   const maxVal = Math.max(...bars.map((b) => b.value), 10);
-  const step = maxVal <= 12 ? 2 : maxVal <= 25 ? 5 : 10;
-  const niceMax = Math.ceil(maxVal / step) * step;
+  const step =
+    axisStep && axisStep > 0
+      ? axisStep
+      : maxVal <= 16
+      ? 2
+      : maxVal <= 35
+      ? 5
+      : maxVal <= 80
+      ? 10
+      : 20;
+  const niceMax = Math.max(step * 4, Math.ceil(maxVal / step) * step);
   const ticks: number[] = [];
   for (let v = 0; v <= niceMax; v += step) ticks.push(v);
+
+  const hasHalfwayBar = bars.some((b) => b.value % step !== 0);
+
+  if (orientation === "horizontal") {
+    const svgW = 640;
+    const rowH = 54;
+    const topPad = 24;
+    const bottomPad = 48;
+    const leftPad = 120;
+    const rightPad = 36;
+    const plotW = svgW - leftPad - rightPad;
+    const plotH = Math.max(150, bars.length * rowH);
+    const svgH = topPad + plotH + bottomPad;
+    const toX = (v: number) => leftPad + (v / niceMax) * plotW;
+
+    return (
+      <div
+        className={`w-full mx-auto bg-white border-2 border-slate-200 rounded-2xl ${
+          featured ? "max-w-4xl px-5 sm:px-8 py-5 sm:py-6" : "max-w-3xl p-5"
+        }`}
+      >
+        <div
+          className={`text-center font-display font-extrabold text-[#1E293B] mb-3 ${
+            featured ? "text-xl sm:text-2xl" : "text-base sm:text-lg"
+          }`}
+        >
+          {formatMathUnits(title)} ({unit})
+        </div>
+        <svg
+          viewBox={`0 0 ${svgW} ${svgH}`}
+          className="w-full h-auto block"
+          role="img"
+          aria-label={`Horizontal bar chart: ${title}`}
+        >
+          {/* Halfway minor dotted gridlines when needed */}
+          {hasHalfwayBar &&
+            ticks.slice(0, -1).map((t) => {
+              const hx = toX(t + step / 2);
+              return (
+                <line
+                  key={`half-${t}`}
+                  x1={hx}
+                  y1={topPad}
+                  x2={hx}
+                  y2={topPad + plotH}
+                  stroke="#E2E8F0"
+                  strokeWidth="1.2"
+                  strokeDasharray="3 4"
+                />
+              );
+            })}
+
+          {/* Major vertical gridlines and axis tick labels */}
+          {ticks.map((t) => {
+            const x = toX(t);
+            return (
+              <g key={t}>
+                <line
+                  x1={x}
+                  y1={topPad}
+                  x2={x}
+                  y2={topPad + plotH}
+                  stroke={t === 0 ? "#1E293B" : "#CBD5E1"}
+                  strokeWidth={t === 0 ? 3 : 1.5}
+                  strokeDasharray={t === 0 ? undefined : "5 4"}
+                />
+                <line x1={x} y1={topPad + plotH} x2={x} y2={topPad + plotH + 7} stroke="#1E293B" strokeWidth="2.5" />
+                <text
+                  x={x}
+                  y={topPad + plotH + 26}
+                  textAnchor="middle"
+                  className="fill-[#334155] font-mono font-extrabold text-[15px]"
+                >
+                  {t}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Horizontal bars */}
+          {bars.map((bar, idx) => {
+            const barColor = bar.color || DEFAULT_BAR_COLOURS[idx % DEFAULT_BAR_COLOURS.length];
+            const barH = Math.min(34, rowH - 16);
+            const y = topPad + idx * rowH + (rowH - barH) / 2;
+            const w = Math.max(4, toX(bar.value) - leftPad);
+            return (
+              <g key={`${bar.label}-${idx}`}>
+                <text
+                  x={leftPad - 12}
+                  y={y + barH / 2 + 5}
+                  textAnchor="end"
+                  className="fill-[#1E293B] font-display font-extrabold text-[16px]"
+                >
+                  {bar.label}
+                </text>
+                <rect
+                  x={leftPad}
+                  y={y}
+                  width={w}
+                  height={barH}
+                  rx="6"
+                  fill={barColor}
+                  stroke="#0F172A"
+                  strokeOpacity="0.25"
+                  strokeWidth="2"
+                />
+                {!hideValues && (
+                  <text
+                    x={leftPad + w + 8}
+                    y={y + barH / 2 + 5}
+                    className="fill-[#1E293B] font-mono font-extrabold text-[15px]"
+                  >
+                    {bar.value}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Bottom axis baseline */}
+          <line
+            x1={leftPad}
+            y1={topPad + plotH}
+            x2={svgW - rightPad}
+            y2={topPad + plotH}
+            stroke="#1E293B"
+            strokeWidth="3"
+          />
+          <text
+            x={leftPad + plotW / 2}
+            y={svgH - 4}
+            textAnchor="middle"
+            className="fill-slate-500 font-bold text-[13px]"
+          >
+            Scale in {step}s ({unit})
+          </text>
+        </svg>
+      </div>
+    );
+  }
+
+  // Vertical SVG Bar Chart (classroom-scaled, legible halfway gridlines)
+  const svgW = 640;
+  const svgH = 310;
+  const topPad = 24;
+  const bottomPad = 56;
+  const leftPad = 70;
+  const rightPad = 28;
+  const plotW = svgW - leftPad - rightPad;
+  const plotH = svgH - topPad - bottomPad;
+  const toY = (v: number) => topPad + plotH - (v / niceMax) * plotH;
+  const colW = plotW / Math.max(bars.length, 1);
+  const barW = Math.min(78, Math.max(36, colW * 0.54));
 
   return (
     <div
       className={`w-full mx-auto bg-white border-2 border-slate-200 rounded-2xl ${
-        featured ? "max-w-4xl px-7 sm:px-9 py-6 sm:py-7" : "max-w-2xl p-5"
+        featured ? "max-w-4xl px-5 sm:px-8 py-5 sm:py-6" : "max-w-3xl p-5"
       }`}
     >
-      <div
-        className={`text-center font-display font-extrabold text-[#1E293B] mb-5 ${
-          featured ? "text-xl sm:text-2xl" : "text-base"
-        }`}
-      >
-        {title} ({unit})
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div
+          className={`font-display font-extrabold text-[#1E293B] ${
+            featured ? "text-xl sm:text-2xl" : "text-base sm:text-lg"
+          }`}
+        >
+          {formatMathUnits(title)}
+        </div>
+        <span className="font-mono text-xs sm:text-sm font-extrabold text-slate-600 bg-[#F8FAFC] border border-slate-200 rounded-lg px-2.5 py-1">
+          Axis: {step}s ({unit})
+        </span>
       </div>
-      <div
-        className={`flex items-end gap-5 pl-12 pr-4 border-b-[3px] border-l-[3px] border-[#1E293B] relative ml-4 ${
-          featured ? "h-56 sm:h-64" : "h-48"
-        }`}
+
+      <svg
+        viewBox={`0 0 ${svgW} ${svgH}`}
+        className="w-full h-auto block"
+        role="img"
+        aria-label={`Bar chart: ${title} in ${unit}`}
       >
-        {ticks.map((t) => (
-          <div
-            key={t}
-            style={{ bottom: `${(t / niceMax) * 100}%` }}
-            className="absolute left-0 right-0 border-t border-dashed border-slate-200 pointer-events-none"
-          >
-            <span
-              className={`absolute -left-11 -top-2.5 font-mono font-extrabold text-slate-600 tabular-nums w-9 text-right ${
-                featured ? "text-sm sm:text-base" : "text-xs"
-              }`}
-            >
-              {t}
-            </span>
-          </div>
-        ))}
-        {bars.map((bar, idx) => {
-          const heightPct = Math.max(4, (bar.value / niceMax) * 100);
-          const barColor = bar.color || DEFAULT_BAR_COLOURS[idx % DEFAULT_BAR_COLOURS.length];
+        {/* Subtle halfway horizontal gridlines so halfway values (e.g. 13 between 12 and 14) read cleanly */}
+        {hasHalfwayBar &&
+          ticks.slice(0, -1).map((t) => {
+            const hy = toY(t + step / 2);
+            return (
+              <g key={`half-${t}`}>
+                <line
+                  x1={leftPad - 4}
+                  y1={hy}
+                  x2={svgW - rightPad}
+                  y2={hy}
+                  stroke="#E2E8F0"
+                  strokeWidth="1.3"
+                  strokeDasharray="3 4"
+                />
+              </g>
+            );
+          })}
+
+        {/* Major horizontal gridlines + y-axis labels */}
+        {ticks.map((t) => {
+          const y = toY(t);
           return (
-            <div key={bar.label} className="flex-1 flex flex-col items-center justify-end h-full z-10">
-              {!hideValues && (
-                <span className="text-sm font-extrabold text-[#1E293B] mb-1 tabular-nums">
-                  {bar.value}
-                </span>
-              )}
-              <div
-                style={{ height: `${heightPct}%`, backgroundColor: barColor }}
-                className={`w-full rounded-t-xl border-2 border-slate-900/20 ${
-                  featured ? "max-w-[92px]" : "max-w-[68px]"
-                }`}
+            <g key={t}>
+              <line
+                x1={leftPad}
+                y1={y}
+                x2={svgW - rightPad}
+                y2={y}
+                stroke={t === 0 ? "#1E293B" : "#CBD5E1"}
+                strokeWidth={t === 0 ? 3 : 1.5}
+                strokeDasharray={t === 0 ? undefined : "6 4"}
               />
-            </div>
+              <line x1={leftPad - 7} y1={y} x2={leftPad} y2={y} stroke="#1E293B" strokeWidth="2.5" />
+              <text
+                x={leftPad - 13}
+                y={y + 5}
+                textAnchor="end"
+                className="fill-[#334155] font-mono font-extrabold text-[15px]"
+              >
+                {t}
+              </text>
+            </g>
           );
         })}
-      </div>
-      <div className="flex gap-5 pl-12 pr-4 pt-3 ml-4">
-        {bars.map((bar) => (
+
+        {/* Vertical axis line */}
+        <line
+          x1={leftPad}
+          y1={topPad - 6}
+          x2={leftPad}
+          y2={topPad + plotH}
+          stroke="#1E293B"
+          strokeWidth="3"
+        />
+
+        {/* Bars + category labels */}
+        {bars.map((bar, idx) => {
+          const barColor = bar.color || DEFAULT_BAR_COLOURS[idx % DEFAULT_BAR_COLOURS.length];
+          const cx = leftPad + idx * colW + colW / 2;
+          const x = cx - barW / 2;
+          const topY = toY(bar.value);
+          const h = Math.max(4, topPad + plotH - topY);
+
+          return (
+            <g key={`${bar.label}-${idx}`}>
+              <rect
+                x={x}
+                y={topY}
+                width={barW}
+                height={h}
+                rx="7"
+                fill={barColor}
+                stroke="#0F172A"
+                strokeOpacity="0.22"
+                strokeWidth="2"
+              />
+              {/* Crisp top cap highlight for reading exact bar level against gridlines */}
+              <line
+                x1={x + 2}
+                y1={topY + 1}
+                x2={x + barW - 2}
+                y2={topY + 1}
+                stroke="#0F172A"
+                strokeOpacity="0.35"
+                strokeWidth="2.5"
+              />
+              {!hideValues && (
+                <text
+                  x={cx}
+                  y={Math.max(16, topY - 8)}
+                  textAnchor="middle"
+                  className="fill-[#1E293B] font-mono font-extrabold text-[15px]"
+                >
+                  {bar.value}
+                </text>
+              )}
+              <text
+                x={cx}
+                y={topPad + plotH + 28}
+                textAnchor="middle"
+                className="fill-[#1E293B] font-display font-extrabold text-[16px]"
+              >
+                {bar.label}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+function renderVennDiagram(
+  visual: Extract<SpiralQuestionVisual, { type: "venn" }>,
+  revealAnswer = false,
+  featured = false
+) {
+  const {
+    title,
+    leftLabel,
+    rightLabel,
+    leftItems = [],
+    bothItems = [],
+    rightItems = [],
+    neitherItems = [],
+    targetItem,
+    targetRegion,
+    neitherLabel = "Neither",
+  } = visual;
+
+  const showPlacedTarget = Boolean(revealAnswer && targetItem && targetRegion);
+
+  const regionCoords: Record<"left" | "both" | "right" | "neither", { x: number; y: number }> = {
+    left: { x: 162, y: 194 },
+    both: { x: 290, y: 194 },
+    right: { x: 418, y: 194 },
+    neither: { x: 102, y: 288 },
+  };
+
+  const renderItemList = (
+    items: string[],
+    cx: number,
+    startY: number,
+    colorClass = "fill-[#1E293B]"
+  ) =>
+    items.slice(0, 4).map((item, idx) => (
+      <text
+        key={`${item}-${idx}`}
+        x={cx}
+        y={startY + idx * 24}
+        textAnchor="middle"
+        className={`${colorClass} font-mono font-extrabold text-[18px]`}
+      >
+        {item}
+      </text>
+    ));
+
+  return (
+    <div
+      className={`w-full mx-auto bg-white border-2 border-slate-200 rounded-2xl ${
+        featured ? "max-w-4xl px-5 sm:px-8 py-5 sm:py-6 space-y-4" : "max-w-3xl p-5 space-y-3"
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span
+          className={`font-display font-extrabold text-[#1E293B] ${
+            featured ? "text-xl sm:text-2xl" : "text-base sm:text-lg"
+          }`}
+        >
+          {title ? formatMathUnits(title) : "Venn Diagram"}
+        </span>
+
+        {targetItem && (
           <div
-            key={bar.label}
-            className={`flex-1 text-center font-extrabold text-[#1E293B] ${
-              featured ? "text-base sm:text-lg" : "text-sm"
+            className={`inline-flex items-center gap-2.5 px-4 py-2 rounded-xl border-2 font-display font-extrabold ${
+              showPlacedTarget
+                ? "bg-emerald-50 border-emerald-500 text-emerald-950"
+                : "bg-amber-50 border-amber-400 text-amber-950"
             }`}
           >
-            {bar.label}
+            <span className="text-xs sm:text-sm uppercase tracking-wide text-slate-600">
+              {showPlacedTarget ? "Placed:" : "Sort this card:"}
+            </span>
+            <span className="font-mono text-xl sm:text-2xl text-[#1E293B] bg-white border border-slate-300 rounded-lg px-3 py-0.5 tabular-nums">
+              {formatMathUnits(targetItem)}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <svg
+        viewBox="0 0 580 326"
+        className="w-full h-auto block"
+        role="img"
+        aria-label={`Venn diagram for ${leftLabel} and ${rightLabel}`}
+      >
+        {/* Outer rectangle representing "Neither" / Universal set */}
+        <rect
+          x="14"
+          y="12"
+          width="552"
+          height="302"
+          rx="18"
+          fill="#F8FAFC"
+          stroke="#64748B"
+          strokeWidth="2.8"
+        />
+
+        {/* Circle category headers */}
+        <text
+          x="178"
+          y="46"
+          textAnchor="middle"
+          className="fill-[#0F766E] font-display font-extrabold text-[19px]"
+        >
+          {leftLabel}
+        </text>
+        <text
+          x="402"
+          y="46"
+          textAnchor="middle"
+          className="fill-[#1D4ED8] font-display font-extrabold text-[19px]"
+        >
+          {rightLabel}
+        </text>
+
+        {/* Left Circle */}
+        <circle
+          cx="212"
+          cy="176"
+          r="110"
+          fill="#14B8A6"
+          fillOpacity="0.16"
+          stroke="#0F766E"
+          strokeWidth="3.5"
+        />
+
+        {/* Right Circle */}
+        <circle
+          cx="368"
+          cy="176"
+          r="110"
+          fill="#3B82F6"
+          fillOpacity="0.16"
+          stroke="#1D4ED8"
+          strokeWidth="3.5"
+        />
+
+        {/* Subtle region cue labels (non-spoiler) */}
+        <text
+          x="290"
+          y="112"
+          textAnchor="middle"
+          className="fill-slate-500 font-display font-bold text-[13px]"
+        >
+          Both
+        </text>
+        <text
+          x="546"
+          y="296"
+          textAnchor="end"
+          className="fill-slate-600 font-display font-extrabold text-[15px]"
+        >
+          {neitherLabel}
+        </text>
+
+        {/* Existing sample items */}
+        {renderItemList(leftItems, 162, 152, "fill-[#0F766E]")}
+        {renderItemList(bothItems, 290, 152, "fill-[#312E81]")}
+        {renderItemList(rightItems, 418, 152, "fill-[#1D4ED8]")}
+        {neitherItems.length > 0 && (
+          <text
+            x="44"
+            y="292"
+            textAnchor="start"
+            className="fill-slate-700 font-mono font-extrabold text-[17px]"
+          >
+            {neitherItems.join("   ")}
+          </text>
+        )}
+
+        {/* Answer location badge — rendered ONLY when Reveal Answer is clicked */}
+        {showPlacedTarget && targetRegion && targetItem && (
+          <g>
+            <rect
+              x={regionCoords[targetRegion].x - 42}
+              y={regionCoords[targetRegion].y - 22}
+              width="84"
+              height="38"
+              rx="12"
+              fill="#059669"
+              stroke="#064E3B"
+              strokeWidth="2.5"
+            />
+            <text
+              x={regionCoords[targetRegion].x}
+              y={regionCoords[targetRegion].y + 4}
+              textAnchor="middle"
+              className="fill-white font-mono font-extrabold text-[20px]"
+            >
+              {formatMathUnits(targetItem)}
+            </text>
+          </g>
+        )}
+      </svg>
+    </div>
+  );
+}
+
+function TallyGroupSvg({ count, size = 34 }: { count: number; size?: number }) {
+  const fullGates = Math.floor(count / 5);
+  const remainder = count % 5;
+
+  return (
+    <div className="flex flex-wrap items-center gap-3.5">
+      {Array.from({ length: fullGates }).map((_, gIdx) => (
+        <svg
+          key={`gate-${gIdx}`}
+          width={size * 1.15}
+          height={size}
+          viewBox="0 0 42 32"
+          aria-label="Tally group of 5"
+        >
+          <line x1="7" y1="4" x2="7" y2="28" stroke="#1E293B" strokeWidth="3.2" strokeLinecap="round" />
+          <line x1="15" y1="4" x2="15" y2="28" stroke="#1E293B" strokeWidth="3.2" strokeLinecap="round" />
+          <line x1="23" y1="4" x2="23" y2="28" stroke="#1E293B" strokeWidth="3.2" strokeLinecap="round" />
+          <line x1="31" y1="4" x2="31" y2="28" stroke="#1E293B" strokeWidth="3.2" strokeLinecap="round" />
+          <line x1="3" y1="25" x2="37" y2="7" stroke="#0F766E" strokeWidth="3.2" strokeLinecap="round" />
+        </svg>
+      ))}
+      {remainder > 0 && (
+        <svg
+          width={Math.max(16, remainder * 10 + 4)}
+          height={size}
+          viewBox={`0 0 ${Math.max(16, remainder * 10 + 4)} 32`}
+          aria-label={`${remainder} tally marks`}
+        >
+          {Array.from({ length: remainder }).map((_, idx) => (
+            <line
+              key={idx}
+              x1={7 + idx * 9}
+              y1="4"
+              x2={7 + idx * 9}
+              y2="28"
+              stroke="#1E293B"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+            />
+          ))}
+        </svg>
+      )}
+    </div>
+  );
+}
+
+function renderTallyChart(
+  title: string,
+  rows: Array<{ label: string; count: number }>,
+  hideTotals = true,
+  revealAnswer = false,
+  featured = false
+) {
+  const showTotals = !hideTotals || revealAnswer;
+
+  return (
+    <div
+      className={`w-full mx-auto bg-white border-2 border-slate-200 rounded-2xl text-left ${
+        featured
+          ? "max-w-4xl px-6 sm:px-9 py-6 sm:py-7 space-y-4"
+          : "max-w-3xl p-5 space-y-3"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
+        <span
+          className={`font-display font-extrabold text-[#1E293B] ${
+            featured ? "text-xl sm:text-2xl" : "text-base sm:text-lg"
+          }`}
+        >
+          {formatMathUnits(title)}
+        </span>
+        <span className="text-xs sm:text-sm font-bold text-slate-500">
+          Each gate = 5
+        </span>
+      </div>
+
+      <div className="divide-y divide-slate-200/80">
+        {rows.map((row) => (
+          <div
+            key={row.label}
+            className={`flex items-center justify-between gap-4 ${
+              featured ? "py-4" : "py-3"
+            }`}
+          >
+            <div
+              className={`font-display font-extrabold text-[#1E293B] shrink-0 ${
+                featured
+                  ? "w-32 sm:w-44 text-lg sm:text-2xl"
+                  : "w-28 sm:w-36 text-sm sm:text-base"
+              }`}
+            >
+              {row.label}
+            </div>
+            <div className="flex-1">
+              <TallyGroupSvg count={row.count} size={featured ? 38 : 30} />
+            </div>
+            {showTotals && (
+              <div className="font-mono font-extrabold text-lg sm:text-xl text-[#0F766E] tabular-nums shrink-0 px-2.5 py-1 rounded-lg bg-teal-50 border border-teal-200">
+                {row.count}
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -1086,6 +1684,7 @@ function renderFractionBar(
 export default function SpiralQuestionVisualCard({
   visual,
   featured = false,
+  revealAnswer = false,
 }: SpiralQuestionVisualCardProps) {
   switch (visual.type) {
     case "ten-frame":
@@ -1109,9 +1708,34 @@ export default function SpiralQuestionVisualCard({
     case "uk-coins":
       return renderUKCoins(visual.coins);
     case "pictogram":
-      return renderPictogram(visual.title, visual.keyVal, visual.symbol, visual.rows, featured);
+      return renderPictogram(
+        visual.title,
+        visual.keyVal,
+        visual.symbol,
+        visual.rows,
+        visual.keyUnit,
+        featured
+      );
     case "bar-chart":
-      return renderBarChart(visual.title, visual.unit, visual.bars, visual.hideValues, featured);
+      return renderBarChart(
+        visual.title,
+        visual.unit,
+        visual.bars,
+        visual.hideValues,
+        visual.axisStep,
+        visual.orientation ?? "vertical",
+        featured
+      );
+    case "venn":
+      return renderVennDiagram(visual, revealAnswer, featured);
+    case "tally-chart":
+      return renderTallyChart(
+        visual.title,
+        visual.rows,
+        visual.hideTotals,
+        revealAnswer,
+        featured
+      );
     case "shape":
       return renderShape(visual.shape, visual.dimensionLabels, featured);
     case "measure":

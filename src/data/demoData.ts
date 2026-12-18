@@ -384,6 +384,7 @@ export function createDemoHubState(): HubState {
           type: "pictogram",
           title: "Favourite Healthy Break",
           keyVal: 2,
+          keyUnit: "pupils",
           symbol: "apple",
           rows: [
             { label: "Apples", value: 7 },
@@ -395,9 +396,20 @@ export function createDemoHubState(): HubState {
       },
       {
         id: "wu-p4-fri-2",
-        prompt: "In a pictogram where 1 star = 2 points, what total do 5 full stars and 1 half star show?",
-        answer: "11 points  (5 × 2 + 1)",
-        hint: "5 full stars = 10; a half star is half of 2, which is 1.",
+        prompt: "How many house points do these stars show?",
+        visual: {
+          type: "pictogram",
+          title: "House Points Earned",
+          keyVal: 2,
+          keyUnit: "points",
+          symbol: "star",
+          rows: [
+            { label: "Blue House", value: 11 },
+            { label: "Green House", value: 6 },
+          ],
+        },
+        answer: "11 points for Blue House  (5 full stars = 10, plus 1 half star = 1)",
+        hint: "1 star = 2 points, so 1 half star = 1 point.",
       },
       {
         id: "wu-p4-fri-3",
@@ -406,6 +418,7 @@ export function createDemoHubState(): HubState {
           type: "pictogram",
           title: "Favourite Healthy Break",
           keyVal: 2,
+          keyUnit: "pupils",
           symbol: "apple",
           rows: [
             { label: "Apples", value: 11 },
@@ -417,17 +430,29 @@ export function createDemoHubState(): HubState {
       },
       {
         id: "wu-p4-fri-4",
-        prompt: "If 1 symbol = 2 pupils, how many symbols do you draw to show 9 pupils?",
-        answer: "4 full symbols and 1 half symbol",
-        hint: "4 × 2 = 8, plus 1 more makes 9.",
+        prompt: "How many smiley symbols do you need to draw to show 9 pupils?",
+        visual: {
+          type: "pictogram",
+          title: "Club Sign-Ups (Target: 9 pupils)",
+          keyVal: 2,
+          keyUnit: "pupils",
+          symbol: "smiley",
+          rows: [
+            { label: "Art Club", value: 4 },
+            { label: "Chess Club", value: 6 },
+          ],
+        },
+        answer: "4 full smileys and 1 half smiley",
+        hint: "4 × 2 = 8 pupils, plus 1 half symbol (1 pupil) makes 9.",
       },
     ],
     structuredShowMe: {
-      question: "Look at the pictogram. How many more pupils chose Grapes than Pears?",
+      question: "How many more pupils chose Grapes than Pears?",
       visual: {
         type: "pictogram",
         title: "P4 Healthy Break Favourite Fruit",
         keyVal: 2,
+        keyUnit: "pupils",
         symbol: "apple",
         rows: [
           { label: "Grapes", value: 14 },
@@ -1492,6 +1517,7 @@ export function createDemoHubState(): HubState {
           type: "bar-chart",
           title: "Sponsored Walk Distance",
           unit: "km",
+          axisStep: 20,
           bars: [
             { label: "P4", value: 65 },
             { label: "P5", value: 85 },

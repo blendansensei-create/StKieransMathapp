@@ -9,7 +9,13 @@ import {
   TOOL_LABELS,
   WarmUpItem,
 } from "../types";
-import { verifyTopicTag } from "./questionEnhancer";
+import {
+  ensureVisualForPrompt,
+  splitLeadInStrategyHint,
+  verifyTopicTag,
+} from "./questionEnhancer";
+
+export { splitLeadInStrategyHint };
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -88,64 +94,12 @@ export function isTeacherInstructionAnswer(answer: string): boolean {
 }
 
 /**
- * Moves redundant strategy lead-in clauses (e.g., "Use the key (1 apple = 2 pupils)."
- * or "Use the pictogram key:" or "Use partitioning to calculate mentally:") out of
- * the visible Warm-Up prompt and into the collapsible `hint` so pupils see only the
- * clean question until the teacher taps "Show Hint".
- */
-export function splitLeadInStrategyHint(
-  rawPrompt: string,
-  existingHint?: string
-): { prompt: string; hint?: string } {
-  const prompt = rawPrompt.trim();
-  const baseHint = existingHint?.trim() || "";
-
-  const leadInPatterns: RegExp[] = [
-    /^(Use the (?:pictogram |chart )?key(?:\s*\([^)]*\))?)\s*[.:]\s*(.+)$/i,
-    /^(Using the (?:pictogram |chart )?key(?:\s*\([^)]*\))?)\s*[,.:]\s*(.+)$/i,
-    /^(Use partitioning to calculate mentally)\s*[:.]\s*(.+)$/i,
-    /^(Remember|Hint|Tip)\s*[:\-–]\s*([^?.!]+[.?]?)\s+(.+)$/i,
-  ];
-
-  for (const rx of leadInPatterns) {
-    const match = prompt.match(rx);
-    if (!match) continue;
-
-    let extractedHint = "";
-    let remainder = "";
-    if (match.length === 4) {
-      extractedHint = match[2].trim();
-      remainder = match[3].trim();
-    } else {
-      extractedHint = match[1].trim();
-      remainder = match[2].trim();
-    }
-
-    if (remainder.length < 6) continue;
-
-    // Capitalise first letter of the cleaned question cleanly
-    const cleanPrompt = remainder.charAt(0).toUpperCase() + remainder.slice(1);
-    const normalisedExtracted = extractedHint.endsWith(".")
-      ? extractedHint
-      : `${extractedHint}.`;
-
-    const combinedHint = !baseHint
-      ? normalisedExtracted
-      : baseHint.toLowerCase().includes(extractedHint.toLowerCase().slice(0, 18))
-      ? baseHint
-      : `${normalisedExtracted} ${baseHint}`;
-
-    return { prompt: cleanPrompt, hint: combinedHint };
-  }
-
-  return { prompt, ...(baseHint ? { hint: baseHint } : {}) };
-}
-
-/**
  * Resolves strictly pupil-facing Warm-Up carousel items for the active lesson.
  * - NEVER regex-scrapes numbers out of teacher prose (`lesson.warmUp`).
  * - NEVER dumps raw teacher notes or pupil names onto the pupil board.
  * - Moves redundant strategy lead-ins into the collapsible `hint` (hidden by default).
+ * - Automatically attaches a matching fallback visual whenever a prompt references a
+ *   pictogram, bar chart, Venn diagram, tally chart, or Base-10 blocks without one.
  * - Returns `[]` for older saved lessons that lack clean structured `warmUpItems`
  *   so the UI shows a calm one-tap "Generate Clean Warm-Ups" card instead.
  */
@@ -159,7 +113,10 @@ export function resolveWarmUpItems(
   const isVisualAllowed = (itemVisual?: WarmUpItem["visual"]): boolean => {
     if (!itemVisual) return true;
     const isDataVisual =
-      itemVisual.type === "pictogram" || itemVisual.type === "bar-chart";
+      itemVisual.type === "pictogram" ||
+      itemVisual.type === "bar-chart" ||
+      itemVisual.type === "venn" ||
+      itemVisual.type === "tally-chart";
     return !isDataVisual || dataLesson;
   };
 
@@ -182,11 +139,18 @@ export function resolveWarmUpItems(
             ? item.hint.trim()
             : undefined;
         const { prompt, hint } = splitLeadInStrategyHint(item.prompt, safeRawHint);
+        const { visual: resolvedVisual } = ensureVisualForPrompt(
+          item.prompt,
+          item.answer,
+          item.visual
+        );
         return {
           id: item.id || `wu-${lesson.day ?? "day"}-${idx + 1}`,
           prompt,
           answer: item.answer.trim(),
-          ...(item.visual && isVisualAllowed(item.visual) ? { visual: item.visual } : {}),
+          ...(resolvedVisual && isVisualAllowed(resolvedVisual)
+            ? { visual: resolvedVisual }
+            : {}),
           ...(hint ? { hint } : {}),
         };
       });
@@ -210,12 +174,19 @@ export function resolveWarmUpItems(
         ? sw.revealSteps.find((s) => !containsTeacherBoardLeak(s, pupilNames))
         : undefined;
     const { prompt, hint } = splitLeadInStrategyHint(sw.prompt, hintText);
+    const { visual: resolvedVisual } = ensureVisualForPrompt(
+      sw.prompt,
+      sw.answer,
+      sw.visual
+    );
     return [
       {
         id: `wu-structured-${lesson.day ?? "day"}-1`,
         prompt,
         answer: sw.answer.trim(),
-        ...(sw.visual && isVisualAllowed(sw.visual) ? { visual: sw.visual } : {}),
+        ...(resolvedVisual && isVisualAllowed(resolvedVisual)
+          ? { visual: resolvedVisual }
+          : {}),
         ...(hint ? { hint } : {}),
       },
     ];
@@ -365,6 +336,17 @@ export function resolveShowMeQuestion(
       !isTeacherInstructionAnswer(aClean) &&
       !containsTeacherBoardLeak(aClean, pupilNames)
     ) {
+      const { visual: resolvedVisual } = ensureVisualForPrompt(
+        qClean,
+        aClean,
+        sm.visual
+      );
+      const safeHint =
+        sm.workingMethodHint &&
+        sm.workingMethodHint.trim() &&
+        !containsTeacherBoardLeak(sm.workingMethodHint, pupilNames)
+          ? sm.workingMethodHint.trim()
+          : undefined;
       return {
         hasCleanStructuredShowMe: true,
         question: {
@@ -373,8 +355,9 @@ export function resolveShowMeQuestion(
           answer: aClean,
           topicTag: verifyTopicTag(qClean, sm.topicTag ?? lesson.targetStrand),
           section: "coreFocus",
-          modality: sm.visual ? "hybrid" : "text",
-          ...(sm.visual ? { visual: sm.visual } : {}),
+          modality: resolvedVisual ? "hybrid" : "text",
+          ...(resolvedVisual ? { visual: resolvedVisual } : {}),
+          ...(safeHint ? { hint: safeHint } : {}),
         },
       };
     }

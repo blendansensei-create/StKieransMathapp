@@ -1237,12 +1237,83 @@ export function buildVisualWorkingPlan(
         })),
         steps: [
           {
-            title: "Read each bar carefully against the vertical axis",
+            title: "Read each bar carefully against the scaled axis",
             caption: visual.bars.map((b) => `${b.label} = ${b.value}`).join(" · "),
           },
           {
             title: "Calculate or compare the needed bars",
             caption: `Use the bar heights to solve the prompt: ${answer}.`,
+            equation: answer,
+          },
+        ],
+        finalAnswer: answer,
+      },
+    };
+  }
+
+  if (visual?.type === "venn") {
+    const regionText =
+      visual.targetRegion === "both"
+        ? `the middle overlap (${visual.leftLabel} AND ${visual.rightLabel})`
+        : visual.targetRegion === "left"
+        ? `the left circle only (${visual.leftLabel})`
+        : visual.targetRegion === "right"
+        ? `the right circle only (${visual.rightLabel})`
+        : `outside both circles (${visual.neitherLabel ?? "Neither"})`;
+    return {
+      methodTitle: "Sorting on a Venn Diagram",
+      methodTag: "Venn Diagram",
+      payload: {
+        kind: "diagram-spotlight",
+        spotlightType: "bar-chart",
+        summaryChips: [
+          { label: "Left Circle", value: visual.leftLabel },
+          { label: "Right Circle", value: visual.rightLabel },
+          ...(visual.targetItem ? [{ label: "Card", value: visual.targetItem }] : []),
+        ],
+        steps: [
+          {
+            title: `Test "${visual.targetItem ?? "the item"}" against "${visual.leftLabel}"`,
+            caption: `Check if it satisfies the left circle rule first.`,
+          },
+          {
+            title: `Test "${visual.targetItem ?? "the item"}" against "${visual.rightLabel}"`,
+            caption: `Check if it satisfies the right circle rule too.`,
+          },
+          {
+            title: "Place in the matching region",
+            caption: visual.targetRegion
+              ? `It belongs in ${regionText}.`
+              : `Use both rules together: ${answer}.`,
+            equation: answer,
+          },
+        ],
+        finalAnswer: answer,
+      },
+    };
+  }
+
+  if (visual?.type === "tally-chart") {
+    return {
+      methodTitle: "Counting 5-Gates on a Tally Chart",
+      methodTag: "Tally Chart",
+      payload: {
+        kind: "diagram-spotlight",
+        spotlightType: "bar-chart",
+        summaryChips: visual.rows.map((r) => ({
+          label: r.label,
+          value: String(r.count),
+        })),
+        steps: [
+          {
+            title: "Count each full 5-gate in 5s, then count on the extra strokes",
+            caption: visual.rows
+              .map((r) => `${r.label} = ${r.count} (${Math.floor(r.count / 5)} × 5 + ${r.count % 5})`)
+              .join(" · "),
+          },
+          {
+            title: "Use the totals to answer the question",
+            caption: `Final answer: ${answer}.`,
             equation: answer,
           },
         ],

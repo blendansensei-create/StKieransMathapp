@@ -31,7 +31,12 @@ import {
   isTeacherInstructionAnswer,
 } from "./lessonSessionFlow";
 import { PrivacyContext, createPrivacyContext } from "./privacyLayer";
-import { parseSpiralVisualJson, verifyTopicTag } from "./questionEnhancer";
+import {
+  ensureVisualForPrompt,
+  parseSpiralVisualJson,
+  splitLeadInStrategyHint,
+  verifyTopicTag,
+} from "./questionEnhancer";
 
 export const GEMINI_MODEL = "gemini-3.5-flash-lite";
 export const GEMINI_KEY_STORAGE = "ni_numeracy_hub_gemini_key";
@@ -206,6 +211,50 @@ function sanitizeToolForStrand(
   }
   return "ten-frames";
 }
+
+/**
+ * Identifies visual maths topics where generated Warm-Up and Show-Me / Questions
+ * items MUST carry a structured inline SVG `visualJson` payload rather than text-only placeholders.
+ */
+function isVisualMathsTopic(
+  strand: NIStrand,
+  tool: ManipulativeTool | undefined,
+  title: string,
+  objective: string
+): boolean {
+  if (strand === "Handling Data") return true;
+  if (
+    tool === "data-visualizer" ||
+    tool === "base-10" ||
+    tool === "fraction-visual" ||
+    tool === "part-whole-number-line"
+  ) {
+    return true;
+  }
+  const text = `${title} ${objective}`.toLowerCase();
+  return /pictogram|bar chart|bar graph|venn|carroll|tally|scaled data|scaled axis|place value|base-10|dienes|partition|3-digit|fraction|number line|bar model/.test(
+    text
+  );
+}
+
+const VISUAL_JSON_SCHEMA_GUIDE = `Supported "visualJson" JSON object schemas:
+     * pictogram (supports symbol: "star"|"apple"|"book"|"circle"|"square"|"smiley", half-symbols via odd values when keyVal=2 or multiples of keyVal/2, and clear keyUnit):
+       {"type":"pictogram","title":"House Points","keyVal":2,"keyUnit":"points","symbol":"star","rows":[{"label":"Red","value":11},{"label":"Blue","value":8}]}
+     * bar-chart (supports orientation: "vertical"|"horizontal" and explicit axisStep: 2|5|10|20 with halfway reference lines):
+       {"type":"bar-chart","title":"Class Pets","unit":"pupils","axisStep":2,"orientation":"vertical","bars":[{"label":"Dog","value":13},{"label":"Cat","value":8}],"hideValues":true}
+     * venn (two overlapping circles inside a "Neither" outer box; optional targetItem + targetRegion "left"|"right"|"both"|"neither" revealed ONLY when teacher clicks Reveal Answer):
+       {"type":"venn","title":"Number Sorting","leftLabel":"Even Numbers","rightLabel":"Multiples of 5","leftItems":["6","14"],"bothItems":["10"],"rightItems":["15"],"neitherItems":["7"],"targetItem":"20","targetRegion":"both","neitherLabel":"Neither"}
+     * tally-chart (5-gate tally marks):
+       {"type":"tally-chart","title":"Favourite Fruit","rows":[{"label":"Apples","count":14},{"label":"Pears","count":9}],"hideTotals":true}
+     * base-10: {"type":"base-10","hundreds":2,"tens":4,"ones":6}
+     * ten-frame: {"type":"ten-frame","red":8,"yellow":5,"frames":2}
+     * bar-model: {"type":"bar-model","whole":42,"parts":[18,"?"],"label":"Find the missing part"}
+     * number-line: {"type":"number-line","min":0,"max":50,"step":10,"start":18,"jump":14,"mystery":true}
+     * fraction-bar: {"type":"fraction-bar","totalParts":4,"shadedParts":3,"label":"Whole = 24"}
+     * clock: {"type":"clock","hour":7,"minute":45}
+     * uk-coins: {"type":"uk-coins","coins":["50p","20p","10p","5p"]}
+     * shape: {"type":"shape","shape":"rectangle","dimensionLabels":["8 cm","5 cm"]} (triangle|square|rectangle|pentagon|hexagon|octagon|cube|cuboid|cylinder|square-pyramid|symmetry-butterfly|right-angle)
+     * measure: {"type":"measure","kind":"jug","value":650,"max":1000,"unit":"ml","hideReading":true} (kind: ruler|jug|scale)`;
 
 function parseVisualConfigJson(
   rawJson: unknown,
@@ -527,24 +576,15 @@ CRITICAL REQUIREMENTS:
    - Pupil-facing board fields ("warmUpItems", "showMeStructured", "todayQuestions", "priorQuestions") are projected directly to pupils on the classroom whiteboard:
      * NEVER include pupil names, "Pupil A/B" labels, differentiation groupings, or teacher classroom directions (NEVER write "Projector shows...", "Hold up mini whiteboards", "on 3-2-1", "Teacher calls...", "Pupils stamp/write/chant...", or "Discuss together").
      * EVERY "answer" field MUST be the actual mathematical answer ONLY (e.g. "206 (200 + 0 + 6)", "204 · 10 more is 214", "12", "£54.40") — NEVER a classroom instruction!
-     * Whenever a question refers to blocks, clocks, pictograms, bar charts, fraction bars, shapes, coins, or measures, ALWAYS populate "visualJson" with the exact matching diagram payload so the visual actually renders!
-   - "warmUpItems": Array of 3–4 varied, concise, 100% pupil-facing warm-up items per day (each with "prompt", mathematical "answer", optional matching "visualJson" or "", and optional brief "hint" revealed only on tap).
+     * MANDATORY VISUAL CONTRACT: For visual maths topics (Handling Data, Place Value / Base-10, Fractions, Number Line), "visualJson" is REQUIRED (NOT optional!) for Warm-Up, Show-Me, and todayQuestions items. Whenever ANY question refers to a pictogram, bar chart, Venn diagram, tally chart, Base-10 blocks, fraction bar, number line, clock, coins, shape, or measure, ALWAYS populate "visualJson" with a matching valid JSON diagram object!
+     * KEEP PROMPTS CONCISE & HIDE STRATEGY HINTS: Never put strategy lead-ins like "Use the key (1 apple = 2 pupils)." inside "prompt". Put short strategy reminders inside "hint" (hidden behind a tap toggle) so pupils see only the crisp question under the diagram.
+     * VARIETY & TOPIC SCOPING: Keep todayQuestions tightly scoped to THAT day's exact chart/representation (do not jump randomly from Pictograms to unrelated Venn or Tally charts unless that day's lesson explicitly blends them). Never repeat the exact same scenario, dataset, or Venn category pair on consecutive questions!
+   - "warmUpItems": Array of 3–4 varied, concise, 100% pupil-facing warm-up items per day (each with "prompt", mathematical "answer", matching "visualJson" — REQUIRED for visual topics — and optional brief "hint" revealed only on tap).
    - "handsOnStructured": Step 02 board guidance (instructions matching the pre-loaded visual, 2–3 teacher keyPrompts to ask aloud, and a crisp preloadCaption).
-   - "showMeStructured": Step 03 exact pupil-facing Whiteboard Show-Me Check exit question ("question", exact mathematical "answer", accurate 2–4 word "topicTag", matching "visualJson" or "", and "workingMethodHint").
-   - "todayQuestions": 8–10 fresh pupil-facing questions STRICTLY scoped to THAT specific day's lesson title & objective (mix tier: 6 "core" + 3 "stretch"; mix modality across "text", "visual", "hybrid"). NEVER copy Monday's topic onto Wednesday or Friday!
-   - "priorQuestions": 6–7 varied pupil-facing spiral retrieval questions drawn from DIFFERENT earlier CCEA topics/strands (max 2 on any single prior topic).
-   - Supported visualJson schemas for warmUpItems, showMeStructured, todayQuestions, and priorQuestions (use "" for text-only):
-     * {"type":"clock","hour":7,"minute":45}
-     * {"type":"ten-frame","red":8,"yellow":5,"frames":2}
-     * {"type":"base-10","hundreds":2,"tens":4,"ones":6}
-     * {"type":"bar-model","whole":42,"parts":[18,"?"],"label":"Find the missing part"}
-     * {"type":"number-line","min":0,"max":50,"step":10,"start":18,"jump":14,"mystery":true}
-     * {"type":"uk-coins","coins":["50p","20p","10p","5p"]}
-     * {"type":"pictogram","title":"Books Read","keyVal":2,"symbol":"book","rows":[{"label":"Mon","value":8},{"label":"Tue","value":5}]}
-     * {"type":"bar-chart","title":"Class Pets","unit":"pupils","bars":[{"label":"Dog","value":12},{"label":"Cat","value":8}],"hideValues":true}
-     * {"type":"shape","shape":"rectangle","dimensionLabels":["8 cm","5 cm"]}
-     * {"type":"measure","kind":"jug","value":650,"max":1000,"unit":"ml","hideReading":true}
-     * {"type":"fraction-bar","totalParts":4,"shadedParts":3,"label":"Whole = 24"}
+   - "showMeStructured": Step 03 exact pupil-facing Whiteboard Show-Me Check exit question ("question", exact mathematical "answer", accurate 2–4 word "topicTag", matching "visualJson" — REQUIRED for visual topics — and "workingMethodHint").
+   - "todayQuestions": 8–10 fresh pupil-facing questions STRICTLY scoped to THAT specific day's lesson title & objective (mix tier: 6 "core" + 3 "stretch"; include "hint" for strategy reminders). NEVER copy Monday's topic onto Wednesday or Friday!
+   - "priorQuestions": 6–7 varied pupil-facing spiral retrieval questions drawn from DIFFERENT earlier CCEA topics/strands (max 2 on any single prior topic; include "hint" where helpful).
+   - ${VISUAL_JSON_SCHEMA_GUIDE}
    - Double-check all arithmetic answers so every calculation matches its visualJson!
 7. LOCALISATION & CLASSROOM REALISM:
    - Use British English spelling and Northern Ireland / UK units ONLY: Primary 2–7, £ and p, cm, m, g, kg, ml, l, analogue/digital clocks.
@@ -661,13 +701,17 @@ ${JSON.stringify(
                 warmUpItems: {
                   type: Type.ARRAY,
                   description:
-                    "3 to 4 varied, strictly pupil-facing warm-up items with mathematical answers and optional matching visualJson",
+                    "3 to 4 varied, strictly pupil-facing warm-up items with mathematical answers and required matching visualJson for visual topics (Handling Data, Base-10, Fractions, Number Line)",
                   items: {
                     type: Type.OBJECT,
                     properties: {
                       prompt: { type: Type.STRING },
                       answer: { type: Type.STRING },
-                      visualJson: { type: Type.STRING },
+                      visualJson: {
+                        type: Type.STRING,
+                        description:
+                          "REQUIRED non-empty JSON diagram string for visual topics or any prompt referencing a chart, pictogram, Venn, tally, or blocks; empty string only for pure text arithmetic",
+                      },
                       hint: { type: Type.STRING },
                     },
                     required: ["prompt", "answer", "visualJson", "hint"],
@@ -691,7 +735,11 @@ ${JSON.stringify(
                     question: { type: Type.STRING },
                     answer: { type: Type.STRING },
                     topicTag: { type: Type.STRING },
-                    visualJson: { type: Type.STRING },
+                    visualJson: {
+                      type: Type.STRING,
+                      description:
+                        "REQUIRED non-empty JSON diagram string for visual topics or any question referencing a diagram",
+                    },
                     workingMethodHint: { type: Type.STRING },
                   },
                   required: [
@@ -713,6 +761,7 @@ ${JSON.stringify(
                       modality: { type: Type.STRING },
                       visualJson: { type: Type.STRING },
                       tier: { type: Type.STRING },
+                      hint: { type: Type.STRING },
                     },
                     required: [
                       "prompt",
@@ -721,6 +770,7 @@ ${JSON.stringify(
                       "modality",
                       "visualJson",
                       "tier",
+                      "hint",
                     ],
                   },
                 },
@@ -734,6 +784,7 @@ ${JSON.stringify(
                       topicTag: { type: Type.STRING },
                       modality: { type: Type.STRING },
                       visualJson: { type: Type.STRING },
+                      hint: { type: Type.STRING },
                     },
                     required: [
                       "prompt",
@@ -741,6 +792,7 @@ ${JSON.stringify(
                       "topicTag",
                       "modality",
                       "visualJson",
+                      "hint",
                     ],
                   },
                 },
@@ -927,26 +979,34 @@ ${JSON.stringify(
       if (seenWarmUpPrompts.has(normKey)) return;
       seenWarmUpPrompts.add(normKey);
 
-      const visual = parseSpiralVisualJson(
+      const rawVisual = parseSpiralVisualJson(
         typeof rec.visualJson === "string"
           ? privacy.deanonymizeText(rec.visualJson)
           : ""
       );
+      const { visual, missingRequiredVisual } = ensureVisualForPrompt(
+        wPrompt,
+        wAnswer,
+        rawVisual
+      );
+      if (missingRequiredVisual) return;
+
       const rawHint =
         typeof rec.hint === "string"
           ? privacy.deanonymizeText(rec.hint.trim())
           : "";
-      const safeHint =
+      const safeRawHint =
         rawHint && !containsTeacherBoardLeak(rawHint, pupilNamesExact)
           ? rawHint
           : undefined;
+      const splitPrompt = splitLeadInStrategyHint(wPrompt, safeRawHint);
 
       parsedWarmUpItems.push({
         id: `wu-ai-${day.toLowerCase()}-${Date.now()}-${wIdx}`,
-        prompt: wPrompt,
+        prompt: splitPrompt.prompt,
         answer: wAnswer,
         ...(visual ? { visual } : {}),
-        ...(safeHint ? { hint: safeHint } : {}),
+        ...(splitPrompt.hint ? { hint: splitPrompt.hint } : {}),
       });
     });
 
@@ -999,13 +1059,27 @@ ${JSON.stringify(
             ) {
               return undefined;
             }
-            const visual = parseSpiralVisualJson(
+            const rawVisual = parseSpiralVisualJson(
               typeof rawShowMe.visualJson === "string"
                 ? privacy.deanonymizeText(rawShowMe.visualJson)
                 : ""
             );
+            const { visual, missingRequiredVisual } = ensureVisualForPrompt(
+              qText,
+              aText,
+              rawVisual
+            );
+            if (missingRequiredVisual) {
+              return undefined;
+            }
+            const rawMethodHint =
+              typeof rawShowMe.workingMethodHint === "string" &&
+              rawShowMe.workingMethodHint.trim()
+                ? privacy.deanonymizeText(rawShowMe.workingMethodHint.trim())
+                : undefined;
+            const splitShowMe = splitLeadInStrategyHint(qText, rawMethodHint);
             return {
-              question: qText,
+              question: splitShowMe.prompt,
               answer: aText,
               topicTag: verifyTopicTag(
                 qText,
@@ -1014,14 +1088,7 @@ ${JSON.stringify(
                   : cleanStrand
               ),
               ...(visual ? { visual } : {}),
-              ...(typeof rawShowMe.workingMethodHint === "string" &&
-              rawShowMe.workingMethodHint.trim()
-                ? {
-                    workingMethodHint: privacy.deanonymizeText(
-                      rawShowMe.workingMethodHint.trim()
-                    ),
-                  }
-                : {}),
+              ...(splitShowMe.hint ? { workingMethodHint: splitShowMe.hint } : {}),
             };
           })()
         : undefined;
@@ -1050,11 +1117,28 @@ ${JSON.stringify(
         if (seenPrompts.has(normKey)) return;
         seenPrompts.add(normKey);
 
-        const visual = parseSpiralVisualJson(
+        const rawVisual = parseSpiralVisualJson(
           typeof item.visualJson === "string"
             ? privacy.deanonymizeText(item.visualJson)
             : ""
         );
+        const { visual, missingRequiredVisual } = ensureVisualForPrompt(
+          promptText,
+          answerText,
+          rawVisual
+        );
+        if (missingRequiredVisual) return;
+
+        const rawHint =
+          typeof item.hint === "string"
+            ? privacy.deanonymizeText(item.hint.trim())
+            : "";
+        const safeRawHint =
+          rawHint && !containsTeacherBoardLeak(rawHint, pupilNamesExact)
+            ? rawHint
+            : undefined;
+        const splitPrompt = splitLeadInStrategyHint(promptText, safeRawHint);
+
         const rawModality =
           typeof item.modality === "string" ? item.modality.trim().toLowerCase() : "";
         const modality: "text" | "visual" | "hybrid" = visual
@@ -1074,7 +1158,7 @@ ${JSON.stringify(
 
         out.push({
           id: `sq-wk-${day.toLowerCase()}-${idPrefix}-${Date.now()}-${qIdx}`,
-          prompt: promptText,
+          prompt: splitPrompt.prompt,
           answer: answerText,
           topicTag: verifyTopicTag(
             promptText,
@@ -1085,6 +1169,7 @@ ${JSON.stringify(
           section,
           modality,
           ...(visual ? { visual } : {}),
+          ...(splitPrompt.hint ? { hint: splitPrompt.hint } : {}),
         });
       });
       return out;
@@ -1366,31 +1451,37 @@ export async function requestLessonQuestionBankAI({
 - coreFocus: exactly 9 questions directly practising TODAY'S exact lesson objective and hands-on focus
 - stretchReasoning: exactly 5 rich word, reasoning, or "spot the mistake" application problems building on TODAY'S lesson`;
 
+  const visualTopicRequired = isVisualMathsTopic(
+    lesson.targetStrand,
+    lesson.recommendedTool,
+    lesson.title,
+    lesson.niObjective
+  );
+  const isDataLesson =
+    lesson.targetStrand === "Handling Data" ||
+    lesson.recommendedTool === "data-visualizer";
+  const pupilNamesExact = group.pupils.map((p) => p.name);
+
   const rawPrompt = `You are a Northern Ireland primary school numeracy specialist creating classroom Promethean-board practice questions aligned with the CCEA Northern Ireland Curriculum (${yearSummary}).
 
 ${countsInstruction}
 
 STRICT RULES:
 1. LOCALISATION: Use British English spelling and Northern Ireland / UK units ONLY: pounds and pence (£ / p), cm, m, g, kg, ml, l, analogue/digital clocks, Primary 2–7 context.
-2. ACCURATE TOPIC TAGS (CRITICAL): Every question's "topicTag" (2–4 words) MUST accurately match THAT SPECIFIC QUESTION's actual mathematical content (e.g., "Place Value", "Time & Clocks", "UK Money (£/p)", "Fractions", "Pictograms", "2D Shapes", "Mental Addition", "Times Tables"). NEVER copy an unrelated lesson title or strand onto a different topic (for example, never label a place-value question as "Clocks").
-3. MULTI-MODAL VARIETY: Mix all three formats across the bank:
-   - "text": clean Words / Numbers only (number sentences, missing digits, worded prompts, spot-the-mistake) — set "visualJson" to ""
-   - "visual": diagram-led question where pupils read the visual (clock face, pictogram, bar chart, Base-10 blocks, shape, measuring jug/scales/ruler, coins, bar model, ten-frame, number line) — provide a compact valid "visualJson"
-   - "hybrid": short worded/reasoning prompt paired with a helpful diagram — provide a compact valid "visualJson"
-   Aim for roughly 40% visual/hybrid questions and 60% clean text/number questions.
-4. VALID "visualJson" FORMATS (use "" for text-only questions):
-   - clock: {"type":"clock","hour":7,"minute":45}
-   - ten-frame: {"type":"ten-frame","red":8,"yellow":5,"frames":2}
-   - base-10: {"type":"base-10","hundreds":2,"tens":4,"ones":6}
-   - bar-model: {"type":"bar-model","whole":42,"parts":[18,"?"],"label":"Find the missing part"}
-   - number-line: {"type":"number-line","min":0,"max":50,"step":10,"start":18,"jump":14,"mystery":true}
-   - uk-coins: {"type":"uk-coins","coins":["50p","20p","10p","5p"]}
-   - pictogram: {"type":"pictogram","title":"Books Read","keyVal":2,"symbol":"book","rows":[{"label":"Mon","value":8},{"label":"Tue","value":5}]}
-   - bar-chart: {"type":"bar-chart","title":"Class Pets","unit":"pupils","bars":[{"label":"Dog","value":12},{"label":"Cat","value":8}],"hideValues":true}
-   - shape: {"type":"shape","shape":"rectangle","dimensionLabels":["8 cm","5 cm"]} (shape: triangle|square|rectangle|pentagon|hexagon|octagon|cube|cuboid|cylinder|square-pyramid|symmetry-butterfly|right-angle)
-   - measure: {"type":"measure","kind":"jug","value":650,"max":1000,"unit":"ml","hideReading":true} (kind: ruler|jug|scale)
-   - fraction-bar: {"type":"fraction-bar","totalParts":4,"shadedParts":3,"label":"Whole = 24"}
-5. ARITHMETIC ACCURACY & PRIVACY: Double-check every calculation so every answer is 100% mathematically correct (and matches any visualJson numbers!). Never include "Pupil A" labels inside question prompts; use everyday classroom context.
+2. ACCURATE TOPIC TAGS (CRITICAL): Every question's "topicTag" (2–4 words) MUST accurately match THAT SPECIFIC QUESTION's actual mathematical content (e.g., "Place Value", "Time & Clocks", "UK Money (£/p)", "Fractions", "Pictograms", "Bar Charts", "Sorting Diagrams", "2D Shapes", "Mental Addition", "Times Tables"). NEVER copy an unrelated lesson title or strand onto a different topic.
+3. MANDATORY VISUAL PAYLOADS FOR VISUAL TOPICS:
+   ${
+     visualTopicRequired
+       ? `- THIS IS A VISUAL MATHS LESSON (${lesson.targetStrand} · ${privacy.anonymizeText(lesson.title)}). "visualJson" is REQUIRED (NOT optional!) for EVERY "coreFocus" question and for EVERY question that mentions a pictogram, bar chart, Venn diagram, tally chart, Base-10 blocks, fraction bar, or number line!
+   - NEVER output a text-only placeholder referring to a chart, pictogram, Venn diagram, tally chart, or Base-10 blocks with an empty visualJson.`
+       : `- Mix "text", "visual", and "hybrid" formats (aim for ~45% visual/hybrid). Whenever ANY question refers to a pictogram, bar chart, Venn diagram, tally chart, Base-10 blocks, clock, coins, fraction bar, number line, shape, or measure, "visualJson" is REQUIRED (NEVER leave visualJson empty!).`
+   }
+4. VARIETY, DEDUPLICATION & TIGHT TOPIC SCOPING:
+   - Keep "coreFocus" and "stretchReasoning" tightly scoped to TODAY'S specific chart/representation (e.g., if today's lesson is Pictograms, stay focused on Pictograms rather than jumping randomly to unrelated Venn or Tally charts unless the lesson specifically covers multiple chart types).
+   - NEVER repeat the exact same scenario, dataset, or Venn category pair on consecutive questions (e.g., never two "Even Numbers" / "Multiples of 5" Venn questions in a row!).
+   - Keep "prompt" short and pupil-facing. Put strategy reminders (such as "Use the key (1 apple = 2 pupils).") into "hint" (hidden behind a tap toggle), NEVER inside "prompt".
+5. ${VISUAL_JSON_SCHEMA_GUIDE}
+6. ARITHMETIC ACCURACY & PRIVACY: Double-check every calculation so every answer is 100% mathematically correct (and matches any visualJson numbers!). Never include "Pupil A" labels inside question prompts; use everyday classroom context.
 
 ANONYMISED LESSON & GROUP CONTEXT:
 ${JSON.stringify(
@@ -1429,11 +1520,17 @@ ${JSON.stringify(
       },
       visualJson: {
         type: Type.STRING,
+        description: visualTopicRequired
+          ? "REQUIRED compact valid JSON diagram object for visual-topic items and any prompt referencing a diagram; empty string ONLY for pure text mental-arithmetic prior questions"
+          : "Compact valid JSON string matching a supported diagram schema (REQUIRED whenever prompt mentions a diagram), or empty string for text-only questions",
+      },
+      hint: {
+        type: Type.STRING,
         description:
-          "Compact valid JSON string matching a supported diagram schema, or empty string for text-only questions",
+          "Optional brief strategy reminder revealed only when teacher taps Show Hint (empty string if none needed)",
       },
     },
-    required: ["prompt", "answer", "topicTag", "modality", "visualJson"],
+    required: ["prompt", "answer", "topicTag", "modality", "visualJson", "hint"],
   };
 
   const response = await ai.models.generateContent({
@@ -1466,12 +1563,20 @@ ${JSON.stringify(
   }
 
   const stamp = Date.now();
+  const rejectedBySection: Record<SpiralQuestionSection, number> = {
+    warmupRetrieval: 0,
+    coreFocus: 0,
+    stretchReasoning: 0,
+  };
+
   const normalizeList = (
     raw: unknown,
-    section: SpiralQuestionSection
+    section: SpiralQuestionSection,
+    idSuffix = ""
   ): SpiralQuestion[] => {
     if (!Array.isArray(raw)) return [];
     const out: SpiralQuestion[] = [];
+    const seen = new Set<string>();
     raw.forEach((item, idx) => {
       const rec = item as Record<string, unknown>;
       const qPrompt =
@@ -1487,36 +1592,130 @@ ${JSON.stringify(
           ? privacy.deanonymizeText(rec.topicTag.trim())
           : "";
       if (!qPrompt) return;
+      if (
+        containsTeacherBoardLeak(qPrompt, pupilNamesExact) ||
+        (qAnswer && isTeacherInstructionAnswer(qAnswer))
+      ) {
+        return;
+      }
 
-      const parsedVisual = parseSpiralVisualJson(rec?.visualJson);
+      const rawVisual = parseSpiralVisualJson(
+        typeof rec?.visualJson === "string"
+          ? privacy.deanonymizeText(rec.visualJson)
+          : ""
+      );
+      const { visual, missingRequiredVisual } = ensureVisualForPrompt(
+        qPrompt,
+        qAnswer,
+        rawVisual
+      );
+      // Reject text-only placeholders whenever a required diagram is missing
+      if (missingRequiredVisual || (isDataLesson && section === "coreFocus" && !visual)) {
+        rejectedBySection[section] += 1;
+        return;
+      }
+
+      const rawHint =
+        typeof rec?.hint === "string"
+          ? privacy.deanonymizeText(rec.hint.trim())
+          : "";
+      const safeRawHint =
+        rawHint && !containsTeacherBoardLeak(rawHint, pupilNamesExact)
+          ? rawHint
+          : undefined;
+      const splitPrompt = splitLeadInStrategyHint(qPrompt, safeRawHint);
+      const normKey = splitPrompt.prompt.toLowerCase();
+      if (seen.has(normKey)) return;
+      seen.add(normKey);
+
       const rawModality =
         rec?.modality === "visual" || rec?.modality === "hybrid" || rec?.modality === "text"
           ? rec.modality
-          : parsedVisual
+          : visual
           ? "hybrid"
           : "text";
-      const safeModality = parsedVisual
+      const safeModality = visual
         ? rawModality === "text"
           ? "hybrid"
           : rawModality
         : "text";
 
       out.push({
-        id: `aiq-${day}-${section}-${stamp}-${idx}`,
-        prompt: qPrompt,
+        id: `aiq-${day}-${section}-${stamp}${idSuffix}-${idx}`,
+        prompt: splitPrompt.prompt,
         answer: qAnswer || "Discuss working on board",
         topicTag: verifyTopicTag(qPrompt, rawTag),
         section,
         modality: safeModality,
-        ...(parsedVisual ? { visual: parsedVisual } : {}),
+        ...(visual ? { visual } : {}),
+        ...(splitPrompt.hint ? { hint: splitPrompt.hint } : {}),
       });
     });
     return out;
   };
 
-  const newWarmup = normalizeList(parsed.warmupRetrieval, "warmupRetrieval");
-  const newCore = normalizeList(parsed.coreFocus, "coreFocus");
-  const newStretch = normalizeList(parsed.stretchReasoning, "stretchReasoning");
+  let newWarmup = normalizeList(parsed.warmupRetrieval, "warmupRetrieval");
+  let newCore = normalizeList(parsed.coreFocus, "coreFocus");
+  let newStretch = normalizeList(parsed.stretchReasoning, "stretchReasoning");
+
+  // Automatic single targeted re-request if Gemini omitted required diagrams on any items
+  const totalRejected =
+    rejectedBySection.warmupRetrieval +
+    rejectedBySection.coreFocus +
+    rejectedBySection.stretchReasoning;
+  if (totalRejected > 0) {
+    try {
+      const repairPrompt = privacy.scrubFinalPrompt(
+        `You previously omitted required "visualJson" diagrams on some questions for "${privacy.anonymizeText(
+          lesson.title
+        )}" (${lesson.targetStrand}, ${yearSummary}).
+Generate ONLY the replacement visual questions below — EVERY SINGLE item MUST include a valid, non-empty "visualJson" JSON object matching the prompt:
+- warmupRetrieval: ${rejectedBySection.warmupRetrieval} item(s)
+- coreFocus: ${rejectedBySection.coreFocus} item(s)
+- stretchReasoning: ${rejectedBySection.stretchReasoning} item(s)
+
+${VISUAL_JSON_SCHEMA_GUIDE}
+Keep prompts concise (put strategy hints in "hint", NOT "prompt") and avoid duplicating: ${JSON.stringify(
+          [...newCore, ...newStretch, ...newWarmup].map((q) => q.prompt).slice(0, 20)
+        )}`
+      );
+
+      const repairResp = await ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: repairPrompt,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              warmupRetrieval: { type: Type.ARRAY, items: itemSchema },
+              coreFocus: { type: Type.ARRAY, items: itemSchema },
+              stretchReasoning: { type: Type.ARRAY, items: itemSchema },
+            },
+            required: ["warmupRetrieval", "coreFocus", "stretchReasoning"],
+          },
+        },
+      });
+      const repairText = repairResp.text?.trim();
+      if (repairText) {
+        const repairParsed = JSON.parse(repairText) as Record<string, unknown>;
+        newWarmup = [
+          ...newWarmup,
+          ...normalizeList(repairParsed.warmupRetrieval, "warmupRetrieval", "-r"),
+        ];
+        newCore = [
+          ...newCore,
+          ...normalizeList(repairParsed.coreFocus, "coreFocus", "-r"),
+        ];
+        newStretch = [
+          ...newStretch,
+          ...normalizeList(repairParsed.stretchReasoning, "stretchReasoning", "-r"),
+        ];
+      }
+    } catch {
+      // Keep the valid verified items already collected
+    }
+  }
 
   if (appendMode && existingBank) {
     return {
@@ -1663,10 +1862,20 @@ export async function requestWarmUpItemsAI({
     privacy.anonymizeText(it.prompt)
   );
 
+  const visualTopicRequired = isVisualMathsTopic(
+    lesson.targetStrand,
+    lesson.recommendedTool,
+    lesson.title,
+    lesson.niObjective
+  );
+  const isDataLesson =
+    lesson.targetStrand === "Handling Data" ||
+    lesson.recommendedTool === "data-visualizer";
+
   const rawPrompt = `You are a Northern Ireland primary school numeracy specialist writing strictly PUPIL-FACING Promethean whiteboard warm-up prompts aligned with the CCEA Northern Ireland Curriculum (${yearSummary}).
 
 TASK:
-Generate exactly 4 varied, punchy, pupil-facing Warm-Up items for this lesson (DO NOT repeat or paraphrase any prompt in existingPromptsToAvoid).
+Generate exactly 4 varied, punchy, pupil-facing Warm-Up items for this lesson (DO NOT repeat or paraphrase any prompt in existingPromptsToAvoid, and NEVER repeat the exact same diagram dataset or scenario back to back).
 ${
   includeCleanShowMe
     ? `Also generate 1 clean, strictly pupil-facing Show-Me exit check ("showMe") aligned to the lesson's Show-Me focus.`
@@ -1675,27 +1884,21 @@ ${
 
 CRITICAL BOARD-SEPARATION RULES:
 1. 100% PUPIL-FACING TEXT ONLY:
-   - Write short, direct questions pupils can read straight off the board (e.g., "What number is shown? Write it in expanded form.", "Calculate mentally: 48 ÷ 4 = ?", "Find 15% of £80.").
+   - Write short, direct questions pupils can read straight off the board (e.g., "How many pupils chose Apples?", "What number is shown?", "Calculate mentally: 48 ÷ 4 = ?").
    - NEVER include pupil names, "Pupil A/B" labels, differentiation groupings, or teacher directions (NEVER write "Projector shows...", "Hold up mini whiteboards", "on 3-2-1", "Teacher calls...", "Pupils stamp/write/chant...", or "Discuss together").
 2. REAL MATHEMATICAL ANSWERS ONLY:
    - Every "answer" MUST be the exact mathematical answer (e.g. "206 (200 + 0 + 6)", "12", "£12", "Quarter to 3 (2:45)").
    - NEVER put a teacher instruction in the answer field.
-3. OPTIONAL SCAFFOLDING HINT:
-   - Provide a brief 1-sentence mathematical hint in "hint" (e.g., "Count the hundreds flats, tens rods, and ones cubes separately.") revealed only if tapped.
-4. MATCHING VISUALS WHEN RELEVANT ("visualJson"):
-   - Include a compact valid "visualJson" on 1–2 of the 4 warm-up items whenever a diagram strengthens understanding (and ALWAYS if the question asks pupils to read blocks, a clock, coins, a fraction bar, a measuring jug/ruler/scale, a pictogram, a bar chart, or a shape). Use "" for pure mental-arithmetic questions.
-   - Supported visualJson schemas:
-     * {"type":"base-10","hundreds":2,"tens":0,"ones":6}
-     * {"type":"ten-frame","red":8,"yellow":5,"frames":2}
-     * {"type":"bar-model","whole":100,"parts":[65,"?"],"label":"Make 100"}
-     * {"type":"number-line","min":0,"max":100,"step":10,"start":65,"jump":25,"mystery":true}
-     * {"type":"fraction-bar","totalParts":4,"shadedParts":3,"label":"3/4"}
-     * {"type":"clock","hour":2,"minute":45}
-     * {"type":"uk-coins","coins":["£1","20p","10p","5p"]}
-     * {"type":"measure","kind":"jug","value":650,"max":1000,"unit":"ml","hideReading":true} (kind: ruler|jug|scale)
-     * {"type":"shape","shape":"square-pyramid"} (triangle|square|rectangle|pentagon|hexagon|octagon|cube|cuboid|cylinder|square-pyramid|symmetry-butterfly|right-angle)
-     * {"type":"pictogram","title":"Books Read","keyVal":2,"symbol":"book","rows":[{"label":"Mon","value":9},{"label":"Tue","value":6}]} (ONLY for Handling Data lessons!)
-     * {"type":"bar-chart","title":"Recycling","unit":"kg","bars":[{"label":"P4","value":50},{"label":"P5","value":65}],"hideValues":true} (ONLY for Handling Data lessons!)
+3. COLLAPSIBLE STRATEGY HINT ("hint"):
+   - Put strategy reminders (e.g., "Use the key: 1 apple = 2 pupils." or "Count the hundreds flats, tens rods, and ones cubes separately.") strictly inside "hint" — NEVER inside "prompt".
+4. MANDATORY MATCHING VISUALS ("visualJson"):
+   ${
+     visualTopicRequired
+       ? `- THIS IS A VISUAL MATHS LESSON (${lesson.targetStrand} · ${privacy.anonymizeText(lesson.title)}). "visualJson" is REQUIRED (NOT optional!) on ALL 4 warm-up items (and on "showMe")! NEVER return an empty visualJson for a pictogram, bar chart, Venn diagram, tally chart, Base-10, fraction bar, or number line question.`
+       : `- Include a compact valid "visualJson" on 2 of the 4 warm-up items whenever a diagram strengthens understanding, and ALWAYS (REQUIRED) if a prompt refers to blocks, a clock, coins, a fraction bar, a measuring jug/ruler/scale, a pictogram, a bar chart, a Venn diagram, a tally chart, or a shape.`
+   }
+   - ${VISUAL_JSON_SCHEMA_GUIDE}
+   - Only use pictogram / bar-chart / venn / tally-chart visuals for Handling Data lessons!
 5. UK / NI LOCALISATION & ACCURACY:
    - Use British English and NI/UK units ONLY (£/p, cm, m, g, kg, ml, l). Double-check every calculation!
 
@@ -1719,6 +1922,22 @@ ${JSON.stringify(
 
   const safePrompt = privacy.scrubFinalPrompt(rawPrompt);
 
+  const warmUpItemSchema = {
+    type: Type.OBJECT,
+    properties: {
+      prompt: { type: Type.STRING },
+      answer: { type: Type.STRING },
+      visualJson: {
+        type: Type.STRING,
+        description: visualTopicRequired
+          ? "REQUIRED valid non-empty JSON diagram string matching the prompt"
+          : "Valid JSON diagram string (REQUIRED whenever prompt mentions a diagram), or empty string for pure mental arithmetic",
+      },
+      hint: { type: Type.STRING },
+    },
+    required: ["prompt", "answer", "visualJson", "hint"],
+  };
+
   const response = await ai.models.generateContent({
     model: GEMINI_MODEL,
     contents: safePrompt,
@@ -1729,16 +1948,7 @@ ${JSON.stringify(
         properties: {
           warmUpItems: {
             type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                prompt: { type: Type.STRING },
-                answer: { type: Type.STRING },
-                visualJson: { type: Type.STRING },
-                hint: { type: Type.STRING },
-              },
-              required: ["prompt", "answer", "visualJson", "hint"],
-            },
+            items: warmUpItemSchema,
           },
           ...(includeCleanShowMe
             ? {
@@ -1781,65 +1991,122 @@ ${JSON.stringify(
     throw new Error("Could not parse Gemini JSON response for Warm-Up items.");
   }
 
-  const rawList = Array.isArray(parsed.warmUpItems) ? parsed.warmUpItems : [];
-  const isDataLesson =
-    lesson.targetStrand === "Handling Data" ||
-    lesson.recommendedTool === "data-visualizer";
-
   const seen = new Set(existingItems.map((it) => it.prompt.trim().toLowerCase()));
   const stamp = Date.now();
   const warmUpItems: WarmUpItem[] = [];
+  let rejectedForMissingVisual = 0;
 
-  rawList.forEach((rawItem, idx) => {
-    if (!rawItem || typeof rawItem !== "object") return;
-    const rec = rawItem as Record<string, unknown>;
-    const promptText =
-      typeof rec.prompt === "string"
-        ? privacy.deanonymizeText(rec.prompt.trim())
-        : "";
-    const answerText =
-      typeof rec.answer === "string"
-        ? privacy.deanonymizeText(rec.answer.trim())
-        : "";
-    if (!promptText || !answerText) return;
-    if (
-      containsTeacherBoardLeak(promptText, pupilNamesExact) ||
-      isTeacherInstructionAnswer(answerText) ||
-      containsTeacherBoardLeak(answerText, pupilNamesExact)
-    ) {
-      return;
-    }
-    const norm = promptText.toLowerCase();
-    if (seen.has(norm)) return;
-    seen.add(norm);
+  const parseWarmUpBatch = (rawBatch: unknown, suffix = "") => {
+    if (!Array.isArray(rawBatch)) return;
+    rawBatch.forEach((rawItem, idx) => {
+      if (!rawItem || typeof rawItem !== "object") return;
+      const rec = rawItem as Record<string, unknown>;
+      const promptText =
+        typeof rec.prompt === "string"
+          ? privacy.deanonymizeText(rec.prompt.trim())
+          : "";
+      const answerText =
+        typeof rec.answer === "string"
+          ? privacy.deanonymizeText(rec.answer.trim())
+          : "";
+      if (!promptText || !answerText) return;
+      if (
+        containsTeacherBoardLeak(promptText, pupilNamesExact) ||
+        isTeacherInstructionAnswer(answerText) ||
+        containsTeacherBoardLeak(answerText, pupilNamesExact)
+      ) {
+        return;
+      }
 
-    const parsedVisual = parseSpiralVisualJson(
-      typeof rec.visualJson === "string"
-        ? privacy.deanonymizeText(rec.visualJson)
-        : ""
-    );
-    const allowVisual =
-      parsedVisual &&
-      (isDataLesson ||
-        (parsedVisual.type !== "pictogram" && parsedVisual.type !== "bar-chart"));
+      const rawVisual = parseSpiralVisualJson(
+        typeof rec.visualJson === "string"
+          ? privacy.deanonymizeText(rec.visualJson)
+          : ""
+      );
+      const { visual: resolvedVisual, missingRequiredVisual } = ensureVisualForPrompt(
+        promptText,
+        answerText,
+        rawVisual
+      );
+      const isDataDiagramType =
+        resolvedVisual?.type === "pictogram" ||
+        resolvedVisual?.type === "bar-chart" ||
+        resolvedVisual?.type === "venn" ||
+        resolvedVisual?.type === "tally-chart";
+      const safeVisual =
+        resolvedVisual && (isDataLesson || !isDataDiagramType)
+          ? resolvedVisual
+          : undefined;
 
-    const rawHint =
-      typeof rec.hint === "string"
-        ? privacy.deanonymizeText(rec.hint.trim())
-        : "";
-    const safeHint =
-      rawHint && !containsTeacherBoardLeak(rawHint, pupilNamesExact)
-        ? rawHint
-        : undefined;
+      if (missingRequiredVisual || (isDataLesson && !safeVisual)) {
+        rejectedForMissingVisual += 1;
+        return;
+      }
 
-    warmUpItems.push({
-      id: `wu-fresh-${day.toLowerCase()}-${stamp}-${idx}`,
-      prompt: promptText,
-      answer: answerText,
-      ...(allowVisual && parsedVisual ? { visual: parsedVisual } : {}),
-      ...(safeHint ? { hint: safeHint } : {}),
+      const rawHint =
+        typeof rec.hint === "string"
+          ? privacy.deanonymizeText(rec.hint.trim())
+          : "";
+      const safeRawHint =
+        rawHint && !containsTeacherBoardLeak(rawHint, pupilNamesExact)
+          ? rawHint
+          : undefined;
+      const splitPrompt = splitLeadInStrategyHint(promptText, safeRawHint);
+
+      const norm = splitPrompt.prompt.toLowerCase();
+      if (seen.has(norm)) return;
+      seen.add(norm);
+
+      warmUpItems.push({
+        id: `wu-fresh-${day.toLowerCase()}-${stamp}${suffix}-${idx}`,
+        prompt: splitPrompt.prompt,
+        answer: answerText,
+        ...(safeVisual ? { visual: safeVisual } : {}),
+        ...(splitPrompt.hint ? { hint: splitPrompt.hint } : {}),
+      });
     });
-  });
+  };
+
+  parseWarmUpBatch(parsed.warmUpItems);
+
+  // Automatic single targeted re-request if items were rejected for missing required diagrams
+  if (warmUpItems.length < 3 && rejectedForMissingVisual > 0) {
+    try {
+      const needed = Math.max(1, 4 - warmUpItems.length);
+      const repairPrompt = privacy.scrubFinalPrompt(
+        `Generate ${needed} replacement pupil-facing Warm-Up card(s) for "${privacy.anonymizeText(
+          lesson.title
+        )}" (${lesson.targetStrand}, ${yearSummary}).
+CRITICAL: EVERY item MUST include a valid, non-empty "visualJson" JSON object matching the prompt. Put any strategy reminder inside "hint", NOT "prompt".
+${VISUAL_JSON_SCHEMA_GUIDE}
+Avoid duplicating: ${JSON.stringify(warmUpItems.map((it) => it.prompt))}`
+      );
+      const repairResp = await ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: repairPrompt,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              warmUpItems: {
+                type: Type.ARRAY,
+                items: warmUpItemSchema,
+              },
+            },
+            required: ["warmUpItems"],
+          },
+        },
+      });
+      const repairText = repairResp.text?.trim();
+      if (repairText) {
+        const repairParsed = JSON.parse(repairText) as Record<string, unknown>;
+        parseWarmUpBatch(repairParsed.warmUpItems, "-r");
+      }
+    } catch {
+      // Keep the valid items already parsed
+    }
+  }
 
   if (warmUpItems.length === 0) {
     throw new Error(
@@ -1865,30 +2132,32 @@ ${JSON.stringify(
       !isTeacherInstructionAnswer(aText) &&
       !containsTeacherBoardLeak(aText, pupilNamesExact)
     ) {
-      const parsedVisual = parseSpiralVisualJson(
+      const rawVisual = parseSpiralVisualJson(
         typeof sm.visualJson === "string"
           ? privacy.deanonymizeText(sm.visualJson)
           : ""
       );
-      structuredShowMe = {
-        question: qText,
-        answer: aText,
-        topicTag: verifyTopicTag(
-          qText,
-          typeof sm.topicTag === "string"
-            ? privacy.deanonymizeText(sm.topicTag.trim())
-            : lesson.targetStrand
-        ),
-        ...(parsedVisual ? { visual: parsedVisual } : {}),
-        ...(typeof sm.workingMethodHint === "string" &&
-        sm.workingMethodHint.trim()
-          ? {
-              workingMethodHint: privacy.deanonymizeText(
-                sm.workingMethodHint.trim()
-              ),
-            }
-          : {}),
-      };
+      const { visual: resolvedVisual, missingRequiredVisual } =
+        ensureVisualForPrompt(qText, aText, rawVisual);
+      if (!missingRequiredVisual) {
+        const rawMethodHint =
+          typeof sm.workingMethodHint === "string" && sm.workingMethodHint.trim()
+            ? privacy.deanonymizeText(sm.workingMethodHint.trim())
+            : undefined;
+        const splitShowMe = splitLeadInStrategyHint(qText, rawMethodHint);
+        structuredShowMe = {
+          question: splitShowMe.prompt,
+          answer: aText,
+          topicTag: verifyTopicTag(
+            qText,
+            typeof sm.topicTag === "string"
+              ? privacy.deanonymizeText(sm.topicTag.trim())
+              : lesson.targetStrand
+          ),
+          ...(resolvedVisual ? { visual: resolvedVisual } : {}),
+          ...(splitShowMe.hint ? { workingMethodHint: splitShowMe.hint } : {}),
+        };
+      }
     }
   }
 

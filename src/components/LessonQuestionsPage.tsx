@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  Lightbulb,
   List,
   Loader2,
   Maximize2,
@@ -83,6 +84,7 @@ export default function LessonQuestionsPage({
   const [showQuestionList, setShowQuestionList] = useState<boolean>(false);
   const [peekListAnswers, setPeekListAnswers] = useState<boolean>(false);
   const [revealAnswer, setRevealAnswer] = useState<boolean>(false);
+  const [showHint, setShowHint] = useState<boolean>(false);
   const [showWorking, setShowWorking] = useState<boolean>(false);
   const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
 
@@ -193,19 +195,21 @@ export default function LessonQuestionsPage({
     return buildVisualWorkingPlan(activeItem.question, activeItem.visual);
   }, [activeItem]);
 
-  // Reset answer reveal, working panel, and optionally ink whenever active question changes
+  // Reset answer reveal, hint, working panel, and optionally ink whenever active question changes
   useEffect(() => {
     setRevealAnswer(false);
+    setShowHint(false);
     setShowWorking(false);
     if (autoClearOnNext) {
       setStrokes([]);
     }
   }, [activeItem?.question.id, mixFilter, sessionKey]);
 
-  // Reset active question ID & ink when switching group/day
+  // Reset active question ID, hint & ink when switching group/day
   useEffect(() => {
     setActiveQuestionId(null);
     setRevealAnswer(false);
+    setShowHint(false);
     setShowWorking(false);
     setStrokes([]);
   }, [sessionKey]);
@@ -282,6 +286,7 @@ export default function LessonQuestionsPage({
     });
     setActiveQuestionId(resolvedShowMeId);
     setRevealAnswer(false);
+    setShowHint(false);
     setShowWorking(false);
     setStrokes([]);
     setShowQuestionList(false);
@@ -302,6 +307,7 @@ export default function LessonQuestionsPage({
   function stepQuestion(delta: number) {
     if (visibleItems.length === 0) return;
     setRevealAnswer(false);
+    setShowHint(false);
     setShowWorking(false);
     if (autoClearOnNext) {
       setStrokes([]);
@@ -339,6 +345,7 @@ export default function LessonQuestionsPage({
         setActiveQuestionId(null);
       }
       setRevealAnswer(false);
+      setShowHint(false);
       setShowWorking(false);
       if (autoClearOnNext) setStrokes([]);
     }
@@ -543,6 +550,7 @@ export default function LessonQuestionsPage({
               setMixFilter("today");
               setActiveQuestionId(`sq-showme-${groupId}-${day.toLowerCase()}`);
               setRevealAnswer(false);
+              setShowHint(false);
               setShowWorking(false);
               setStrokes([]);
             }}
@@ -623,6 +631,7 @@ export default function LessonQuestionsPage({
                     onClick={() => {
                       setActiveQuestionId(item.question.id);
                       setRevealAnswer(false);
+                      setShowHint(false);
                       setShowWorking(false);
                       if (autoClearOnNext) setStrokes([]);
                       setShowQuestionList(false);
@@ -640,7 +649,7 @@ export default function LessonQuestionsPage({
                             : "text-[#1E293B]"
                         }`}
                       >
-                        {formatMathUnits(item.question.prompt)}
+                        {formatMathUnits(item.cleanPrompt)}
                       </span>
                     </div>
 
@@ -935,27 +944,41 @@ export default function LessonQuestionsPage({
                 />
               )}
 
-              {/* Diagram / Visual Area (for Visual & Hybrid questions) */}
+              {/* Diagram / Visual Area (Focal Point: ~75–85% stage width) */}
               {activeItem.visual && (
-                <div className="w-full flex justify-center">
-                  <SpiralQuestionVisualCard visual={activeItem.visual} />
+                <div className="w-full sm:w-[88%] lg:w-[82%] mx-auto flex justify-center">
+                  <SpiralQuestionVisualCard
+                    visual={activeItem.visual}
+                    featured
+                    revealAnswer={revealAnswer}
+                  />
                 </div>
               )}
 
-              {/* High-Contrast Centred Question Prompt */}
+              {/* High-Contrast Centred Question Prompt (Scaled cleanly beneath diagrams so visual stays focal) */}
               <p
-                className={`font-display font-extrabold text-[#1E293B] leading-snug text-balance max-w-3xl ${
+                className={`font-display ${
+                  activeItem.visual ? "font-bold" : "font-extrabold"
+                } text-[#1E293B] leading-snug text-balance max-w-3xl ${
                   activeItem.visual
                     ? isFullScreen
-                      ? "text-3xl sm:text-4xl lg:text-[40px]"
-                      : "text-2xl sm:text-3xl lg:text-[34px]"
+                      ? "text-2xl sm:text-3xl lg:text-[34px]"
+                      : "text-xl sm:text-2xl lg:text-[26px]"
                     : isFullScreen
                     ? "text-4xl sm:text-5xl lg:text-[52px]"
                     : "text-3xl sm:text-4xl lg:text-[42px]"
                 }`}
               >
-                {formatMathUnits(activeItem.question.prompt)}
+                {formatMathUnits(activeItem.cleanPrompt)}
               </p>
+
+              {/* Optional Tap-to-Reveal Strategy Hint (Hidden by default) */}
+              {showHint && activeItem.hint && (
+                <div className="relative z-30 inline-flex items-center gap-2.5 px-5 py-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-sm sm:text-base font-semibold max-w-2xl">
+                  <Lightbulb className="w-5 h-5 text-amber-600 shrink-0" />
+                  <span>{formatMathUnits(activeItem.hint)}</span>
+                </div>
+              )}
 
               {/* Revealed Answer Badge + Distinct Collapsible "Show Working" Trigger */}
               {revealAnswer && (
@@ -1019,28 +1042,46 @@ export default function LessonQuestionsPage({
                   </button>
                 </div>
 
-                {/* Visually Distinct Reveal / Hide Answer Action */}
-                <button
-                  type="button"
-                  onClick={handleToggleRevealAnswer}
-                  className={`inline-flex items-center justify-center gap-2.5 min-w-[220px] px-7 py-4 rounded-2xl border-2 text-base sm:text-lg font-display font-extrabold shadow-md active:scale-[0.99] transition-all whitespace-nowrap ${
-                    revealAnswer
-                      ? "bg-[#F59E0B] border-[#D97706] text-white hover:bg-[#D97706]"
-                      : "bg-emerald-600 border-emerald-700 text-white hover:bg-emerald-700"
-                  }`}
-                >
-                  {revealAnswer ? (
-                    <>
-                      <EyeOff className="w-5 h-5" />
-                      Hide Answer
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="w-5 h-5" />
-                      Reveal Answer
-                    </>
+                {/* Right Controls: Compact Show/Hide Hint + Reveal Answer */}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {activeItem.hint && (
+                    <button
+                      type="button"
+                      onClick={() => setShowHint((v) => !v)}
+                      aria-pressed={showHint}
+                      className={`inline-flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-xl border text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
+                        showHint
+                          ? "bg-amber-100 border-amber-400 text-amber-950"
+                          : "bg-white border-slate-300 text-slate-700 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-950"
+                      }`}
+                    >
+                      <Lightbulb className="w-4 h-4 shrink-0" />
+                      {showHint ? "Hide Hint" : "Show Hint"}
+                    </button>
                   )}
-                </button>
+
+                  <button
+                    type="button"
+                    onClick={handleToggleRevealAnswer}
+                    className={`inline-flex items-center justify-center gap-2.5 min-w-[220px] px-7 py-4 rounded-2xl border-2 text-base sm:text-lg font-display font-extrabold shadow-md active:scale-[0.99] transition-all whitespace-nowrap ${
+                      revealAnswer
+                        ? "bg-[#F59E0B] border-[#D97706] text-white hover:bg-[#D97706]"
+                        : "bg-emerald-600 border-emerald-700 text-white hover:bg-emerald-700"
+                    }`}
+                  >
+                    {revealAnswer ? (
+                      <>
+                        <EyeOff className="w-5 h-5" />
+                        Hide Answer
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="w-5 h-5" />
+                        Reveal Answer
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             )}
             </div>
@@ -1072,6 +1113,22 @@ export default function LessonQuestionsPage({
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
+                {activeItem.hint && (
+                  <button
+                    type="button"
+                    onClick={() => setShowHint((v) => !v)}
+                    aria-pressed={showHint}
+                    className={`inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
+                      showHint
+                        ? "bg-amber-100 border-amber-400 text-amber-950"
+                        : "bg-white border-slate-300 text-slate-700 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-950"
+                    }`}
+                  >
+                    <Lightbulb className="w-4 h-4 shrink-0" />
+                    {showHint ? "Hide Hint" : "Show Hint"}
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={handleToggleShowWorking}

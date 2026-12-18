@@ -386,7 +386,11 @@ export default function InteractiveWarmUpStage({
                     Hiding in {flashingCountdown}s...
                   </div>
                 )}
-                <SpiralQuestionVisualCard visual={activeItem.visual} featured />
+                <SpiralQuestionVisualCard
+                  visual={activeItem.visual}
+                  featured
+                  revealAnswer={revealAnswer}
+                />
               </div>
             )}
           </div>

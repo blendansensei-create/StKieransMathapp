@@ -20,11 +20,30 @@ interface TopicQuestionSpec {
   topicTag: string;
   modality?: QuestionModality;
   visual?: SpiralQuestionVisual;
+  hint?: string;
 }
 
 interface TopicBankPair {
   core: TopicQuestionSpec[];
   stretch: TopicQuestionSpec[];
+}
+
+type HandlingDataSubFocus = "pictogram" | "bar-chart" | "venn" | "mixed";
+
+function detectHandlingDataSubFocus(
+  lesson: Pick<LessonPlan, "title"> & Partial<Pick<LessonPlan, "niObjective">>
+): HandlingDataSubFocus {
+  const text = `${lesson.title} ${lesson.niObjective ?? ""}`.toLowerCase();
+  const hasPictogram = /\bpictogram\b|half[- ]?symbol/.test(text);
+  const hasBar = /\bbar\s+chart\b|\bbar\s+graph\b|\bscaled\s+data\b|\bmean\b|\brange\b/.test(text);
+  const hasVenn = /\bvenn\b|\bcarroll\b|\bsorting\s+diagram\b/.test(text);
+  const count = [hasPictogram, hasBar, hasVenn].filter(Boolean).length;
+  if (count === 1) {
+    if (hasPictogram) return "pictogram";
+    if (hasBar) return "bar-chart";
+    if (hasVenn) return "venn";
+  }
+  return "mixed";
 }
 
 /**
@@ -63,7 +82,8 @@ function detectSecondaryTopic(
 function getTopicBank(
   topic: EvaluationTopicKey,
   band: GroupYearBand,
-  shift: number
+  shift: number,
+  dataFocus: HandlingDataSubFocus = "mixed"
 ): TopicBankPair {
   const isLower = band === "lower";
 
@@ -345,19 +365,559 @@ function getTopicBank(
         ],
       };
 
-    case "handling-data":
+    case "handling-data": {
+      if (dataFocus === "pictogram") {
+        return {
+          core: [
+            {
+              prompt: `How many books were read on Monday?`,
+              answer: `9 books (4 full + 1 half symbol)`,
+              topicTag: "Pictograms",
+              modality: "visual",
+              hint: "Use the key (1 book = 2 books). A half book = 1.",
+              visual: {
+                type: "pictogram",
+                title: "Books Read This Week",
+                keyVal: 2,
+                keyUnit: "books",
+                symbol: "book",
+                rows: [
+                  { label: "Mon", value: 9 },
+                  { label: "Tue", value: 12 },
+                  { label: "Wed", value: 7 },
+                ],
+              },
+            },
+            {
+              prompt: `How many stars do you need to draw for 35 house points?`,
+              answer: `7 full stars (35 ÷ 5 = 7)`,
+              topicTag: "Pictograms",
+              modality: "hybrid",
+              hint: "Count in 5s using the key (1 star = 5 points).",
+              visual: {
+                type: "pictogram",
+                title: "House Points Target: 35",
+                keyVal: 5,
+                keyUnit: "points",
+                symbol: "star",
+                rows: [
+                  { label: "Oak", value: 15 },
+                  { label: "Elm", value: 20 },
+                ],
+              },
+            },
+            {
+              prompt: `How many pupils chose Bananas and Oranges altogether?`,
+              answer: `15 pupils (6 + 9)`,
+              topicTag: "Pictograms",
+              modality: "visual",
+              hint: "Find each row's total first using 1 circle = 2 pupils, then add them.",
+              visual: {
+                type: "pictogram",
+                title: "Snack Table Choices",
+                keyVal: 2,
+                keyUnit: "pupils",
+                symbol: "circle",
+                rows: [
+                  { label: "Bananas", value: 6 },
+                  { label: "Oranges", value: 9 },
+                  { label: "Melon", value: 4 },
+                ],
+              },
+            },
+            {
+              prompt: `Which club is the most popular, and how many pupils attend?`,
+              answer: `Football with 15 pupils (7 full + 1 half smiley)`,
+              topicTag: "Pictograms",
+              modality: "visual",
+              hint: "Count the full smileys in 2s, then add 1 for the half smiley.",
+              visual: {
+                type: "pictogram",
+                title: "After-School Clubs",
+                keyVal: 2,
+                keyUnit: "pupils",
+                symbol: "smiley",
+                rows: [
+                  { label: "Choir", value: 10 },
+                  { label: "Football", value: 15 },
+                  { label: "Coding", value: 8 },
+                ],
+              },
+            },
+            {
+              prompt: `How many fewer pupils chose Pears than Apples?`,
+              answer: `6 fewer pupils (11 − 5)`,
+              topicTag: "Pictograms",
+              modality: "visual",
+              hint: "Apples = 11 pupils; Pears = 5 pupils. Subtract to find the difference.",
+              visual: {
+                type: "pictogram",
+                title: "Healthy Break Survey",
+                keyVal: 2,
+                keyUnit: "pupils",
+                symbol: "apple",
+                rows: [
+                  { label: "Apples", value: 11 },
+                  { label: "Pears", value: 5 },
+                  { label: "Berries", value: 8 },
+                ],
+              },
+            },
+            {
+              prompt: `How many blue squares are shown in total for Year 4?`,
+              answer: `14 pupils (3 full + 1 half square)`,
+              topicTag: "Pictograms",
+              modality: "visual",
+              hint: "1 square = 4 pupils, so 1 half square = 2 pupils.",
+              visual: {
+                type: "pictogram",
+                title: "Library Visitors",
+                keyVal: 4,
+                keyUnit: "pupils",
+                symbol: "square",
+                rows: [
+                  { label: "Year 3", value: 12 },
+                  { label: "Year 4", value: 14 },
+                  { label: "Year 5", value: 16 },
+                ],
+              },
+            },
+          ],
+          stretch: [
+            {
+              prompt: `Spot the mistake: A pupil saw 4 stars for Red House and wrote "4 points". What is the true total?`,
+              answer: `20 points (4 × 5 = 20)`,
+              topicTag: "Pictograms",
+              modality: "hybrid",
+              hint: "Always multiply the number of symbols by the key value (5).",
+              visual: {
+                type: "pictogram",
+                title: "Sports Day Stars",
+                keyVal: 5,
+                keyUnit: "points",
+                symbol: "star",
+                rows: [
+                  { label: "Red House", value: 20 },
+                  { label: "Blue House", value: 15 },
+                ],
+              },
+            },
+            {
+              prompt: `How many more books were read on Tuesday than on Wednesday?`,
+              answer: `5 books (12 − 7)`,
+              topicTag: "Pictograms",
+              modality: "hybrid",
+              hint: "Compare the extra 2 full books + 1 half book, or subtract 12 − 7.",
+              visual: {
+                type: "pictogram",
+                title: "Class Reading Challenge",
+                keyVal: 2,
+                keyUnit: "books",
+                symbol: "book",
+                rows: [
+                  { label: "Tue", value: 12 },
+                  { label: "Wed", value: 7 },
+                  { label: "Thu", value: 10 },
+                ],
+              },
+            },
+            {
+              prompt: `Altogether, 24 pupils voted in the fruit survey. If Grapes got 10 and Apples got 9, how many symbols should be drawn for Pears?`,
+              answer: `2 full apples and 1 half apple (5 pupils left)`,
+              topicTag: "Pictograms",
+              modality: "hybrid",
+              hint: "Subtract 10 + 9 from 24 first to find how many pupils chose Pears.",
+              visual: {
+                type: "pictogram",
+                title: "Fruit Votes (Total = 24)",
+                keyVal: 2,
+                keyUnit: "pupils",
+                symbol: "apple",
+                rows: [
+                  { label: "Grapes", value: 10 },
+                  { label: "Apples", value: 9 },
+                ],
+              },
+            },
+          ],
+        };
+      }
+
+      if (dataFocus === "venn") {
+        return {
+          core: [
+            {
+              prompt: `Where does the number 20 belong on this Venn diagram?`,
+              answer: `In the middle overlap (both Even and a Multiple of 5)`,
+              topicTag: "Sorting Diagrams",
+              modality: "visual",
+              hint: "Check both rules: does 20 divide evenly by 2, AND is it in the 5 times table?",
+              visual: {
+                type: "venn",
+                title: "Number Sorting",
+                leftLabel: "Even Numbers",
+                rightLabel: "Multiples of 5",
+                leftItems: ["6", "14"],
+                bothItems: ["10"],
+                rightItems: ["15", "25"],
+                neitherItems: ["7"],
+                targetItem: "20",
+                targetRegion: "both",
+              },
+            },
+            {
+              prompt: `Where does the number 18 belong on this Venn diagram?`,
+              answer: `In the middle overlap (both Greater than 15 and a Multiple of 3)`,
+              topicTag: "Sorting Diagrams",
+              modality: "visual",
+              hint: "Test whether 18 is bigger than 15, then check the 3 times table.",
+              visual: {
+                type: "venn",
+                title: "Sorting Multiples of 3",
+                leftLabel: "Greater than 15",
+                rightLabel: "Multiples of 3",
+                leftItems: ["17", "22"],
+                bothItems: ["21"],
+                rightItems: ["9", "12"],
+                neitherItems: ["8"],
+                targetItem: "18",
+                targetRegion: "both",
+              },
+            },
+            {
+              prompt: `Where does the number 7 belong on this Venn diagram?`,
+              answer: `In the right circle only (Odd, but NOT a 2-digit number)`,
+              topicTag: "Sorting Diagrams",
+              modality: "visual",
+              hint: "Is 7 a 2-digit number? Is 7 odd?",
+              visual: {
+                type: "venn",
+                title: "Digits & Parity",
+                leftLabel: "2-Digit Numbers",
+                rightLabel: "Odd Numbers",
+                leftItems: ["12", "24"],
+                bothItems: ["19"],
+                rightItems: ["5"],
+                neitherItems: ["4"],
+                targetItem: "7",
+                targetRegion: "right",
+              },
+            },
+            {
+              prompt: `Where does the number 24 belong on this Venn diagram?`,
+              answer: `In the middle overlap (both a Multiple of 4 and a Multiple of 6)`,
+              topicTag: "Sorting Diagrams",
+              modality: "visual",
+              hint: "Check 4 × 6 = 24 — it belongs in both times tables.",
+              visual: {
+                type: "venn",
+                title: "Common Multiples",
+                leftLabel: "Multiples of 4",
+                rightLabel: "Multiples of 6",
+                leftItems: ["8", "16"],
+                bothItems: ["12"],
+                rightItems: ["18"],
+                neitherItems: ["11"],
+                targetItem: "24",
+                targetRegion: "both",
+              },
+            },
+          ],
+          stretch: [
+            {
+              prompt: `Where does the number 17 belong on this Venn diagram? Explain why.`,
+              answer: `Outside both circles (Neither) — 17 is odd and not a multiple of 3`,
+              topicTag: "Sorting Diagrams",
+              modality: "hybrid",
+              hint: "Check both rules carefully; if neither rule is true, place it in the outer box.",
+              visual: {
+                type: "venn",
+                title: "Testing Both Rules",
+                leftLabel: "Even Numbers",
+                rightLabel: "Multiples of 3",
+                leftItems: ["10", "14"],
+                bothItems: ["12"],
+                rightItems: ["9", "15"],
+                neitherItems: ["5"],
+                targetItem: "17",
+                targetRegion: "neither",
+              },
+            },
+            {
+              prompt: `Where does the number 25 belong on this Venn diagram? Explain why.`,
+              answer: `In the left circle only (Less than 30, but NOT an even number)`,
+              topicTag: "Sorting Diagrams",
+              modality: "hybrid",
+              hint: "25 is smaller than 30, and ends in 5 so it is odd.",
+              visual: {
+                type: "venn",
+                title: "Size & Evenness",
+                leftLabel: "Less than 30",
+                rightLabel: "Even Numbers",
+                leftItems: ["11", "19"],
+                bothItems: ["14"],
+                rightItems: ["36"],
+                neitherItems: ["33"],
+                targetItem: "25",
+                targetRegion: "left",
+              },
+            },
+          ],
+        };
+      }
+
+      if (dataFocus === "bar-chart") {
+        return isLower
+          ? {
+              core: [
+                {
+                  prompt: `How many pupils travel by Walk and Bus altogether?`,
+                  answer: `24 pupils (16 + 8)`,
+                  topicTag: "Bar Charts",
+                  modality: "visual",
+                  hint: "Read the top of Walk (16) and Bus (8) against the axis in 2s.",
+                  visual: {
+                    type: "bar-chart",
+                    title: "How P4 Travels to School",
+                    unit: "pupils",
+                    axisStep: 2,
+                    bars: [
+                      { label: "Walk", value: 16 },
+                      { label: "Car", value: 10 },
+                      { label: "Bus", value: 8 },
+                      { label: "Bike", value: 6 },
+                    ],
+                    hideValues: true,
+                  },
+                },
+                {
+                  prompt: `The vertical axis steps in 2s. What value does the orange bar (Tue) show halfway between 12 and 14?`,
+                  answer: `13 books`,
+                  topicTag: "Bar Charts",
+                  modality: "visual",
+                  hint: "Halfway between 12 and 14 is 1 more than 12.",
+                  visual: {
+                    type: "bar-chart",
+                    title: "Library Books Borrowed",
+                    unit: "books",
+                    axisStep: 2,
+                    bars: [
+                      { label: "Mon", value: 10 },
+                      { label: "Tue", value: 13 },
+                      { label: "Wed", value: 14 },
+                      { label: "Thu", value: 8 },
+                    ],
+                    hideValues: true,
+                  },
+                },
+                {
+                  prompt: `Look at this horizontal bar chart. How many more votes did Dog get than Fish?`,
+                  answer: `15 votes (25 − 10)`,
+                  topicTag: "Bar Charts",
+                  modality: "visual",
+                  hint: "Read Dog (25) and Fish (10) along the bottom axis stepping in 5s.",
+                  visual: {
+                    type: "bar-chart",
+                    title: "Favourite Class Pets",
+                    unit: "votes",
+                    axisStep: 5,
+                    orientation: "horizontal",
+                    bars: [
+                      { label: "Dog", value: 25 },
+                      { label: "Cat", value: 20 },
+                      { label: "Rabbit", value: 15 },
+                      { label: "Fish", value: 10 },
+                    ],
+                    hideValues: true,
+                  },
+                },
+                {
+                  prompt: `Which sport is the least popular, and how many pupils chose it?`,
+                  answer: `Tennis with 7 pupils`,
+                  topicTag: "Bar Charts",
+                  modality: "visual",
+                  hint: "Look closely at the shortest bar — it stops halfway between 6 and 8.",
+                  visual: {
+                    type: "bar-chart",
+                    title: "PE Club Choices",
+                    unit: "pupils",
+                    axisStep: 2,
+                    bars: [
+                      { label: "Gaelic", value: 14 },
+                      { label: "Soccer", value: 12 },
+                      { label: "Swimming", value: 10 },
+                      { label: "Tennis", value: 7 },
+                    ],
+                    hideValues: true,
+                  },
+                },
+              ],
+              stretch: [
+                {
+                  prompt: `How many pupils voted altogether across all four seasons?`,
+                  answer: `45 pupils (10 + 15 + 12 + 8)`,
+                  topicTag: "Bar Charts",
+                  modality: "hybrid",
+                  hint: "Read each bar carefully on the axis in 5s (check Summer and Autumn carefully).",
+                  visual: {
+                    type: "bar-chart",
+                    title: "Favourite Season",
+                    unit: "pupils",
+                    axisStep: 5,
+                    bars: [
+                      { label: "Spring", value: 10 },
+                      { label: "Summer", value: 15 },
+                      { label: "Autumn", value: 12 },
+                      { label: "Winter", value: 8 },
+                    ],
+                    hideValues: true,
+                  },
+                },
+                {
+                  prompt: `Spot the mistake: A bar stops halfway between 10 and 15 on a chart stepping in 5s. Can it represent 11 pupils?`,
+                  answer: `No — halfway between 10 and 15 is 12.5 (or about 12–13), not 11`,
+                  topicTag: "Bar Charts",
+                  modality: "hybrid",
+                  hint: "Half of a 5-unit step is 2.5.",
+                  visual: {
+                    type: "bar-chart",
+                    title: "House Points (Step 5)",
+                    unit: "points",
+                    axisStep: 5,
+                    bars: [
+                      { label: "Oak", value: 10 },
+                      { label: "Ash", value: 12.5 },
+                      { label: "Birch", value: 15 },
+                    ],
+                    hideValues: true,
+                  },
+                },
+              ],
+            }
+          : {
+              core: [
+                {
+                  prompt: `How many more kg did P5 recycle than P3?`,
+                  answer: `30 kg (65 − 35)`,
+                  topicTag: "Bar Charts",
+                  modality: "visual",
+                  hint: "Each halfway gridline between 10s represents 5 kg.",
+                  visual: {
+                    type: "bar-chart",
+                    title: "Eco-Club Recycling",
+                    unit: "kg",
+                    axisStep: 10,
+                    bars: [
+                      { label: "P3", value: 35 },
+                      { label: "P4", value: 50 },
+                      { label: "P5", value: 65 },
+                      { label: "P6", value: 55 },
+                    ],
+                    hideValues: true,
+                  },
+                },
+                {
+                  prompt: `Find the mean (average) of these 4 quiz scores: ${8 + shift}, ${10 + shift}, ${12 + shift}, ${10 + shift}.`,
+                  answer: `${10 + shift} (${40 + shift * 4} ÷ 4)`,
+                  topicTag: "Mean & Range",
+                  modality: "text",
+                  hint: "Add all 4 scores together, then divide by 4.",
+                },
+                {
+                  prompt: `Look at this horizontal bar chart (axis in 20s). What distance did Team B walk halfway between 40 and 60?`,
+                  answer: `50 km`,
+                  topicTag: "Bar Charts",
+                  modality: "visual",
+                  hint: "Halfway between 40 and 60 is 40 + 10 = 50.",
+                  visual: {
+                    type: "bar-chart",
+                    title: "Charity Walk Totals",
+                    unit: "km",
+                    axisStep: 20,
+                    orientation: "horizontal",
+                    bars: [
+                      { label: "Team A", value: 40 },
+                      { label: "Team B", value: 50 },
+                      { label: "Team C", value: 80 },
+                    ],
+                    hideValues: true,
+                  },
+                },
+                {
+                  prompt: `Find the range of these temperatures: 4°C, 11°C, 7°C, ${15 + shift}°C, 9°C.`,
+                  answer: `${11 + shift}°C (${15 + shift} − 4)`,
+                  topicTag: "Mean & Range",
+                  modality: "text",
+                  hint: "Range = Highest value minus Lowest value.",
+                },
+                {
+                  prompt: `What is the total mass recycled by P4 and P6 together?`,
+                  answer: `105 kg (50 + 55)`,
+                  topicTag: "Bar Charts",
+                  modality: "hybrid",
+                  hint: "Read P4 (50 kg) and P6 (55 kg) from the scaled axis.",
+                  visual: {
+                    type: "bar-chart",
+                    title: "School Paper Drive",
+                    unit: "kg",
+                    axisStep: 10,
+                    bars: [
+                      { label: "P4", value: 50 },
+                      { label: "P5", value: 40 },
+                      { label: "P6", value: 55 },
+                      { label: "P7", value: 70 },
+                    ],
+                    hideValues: true,
+                  },
+                },
+                {
+                  prompt: `A class of 28 pupils votes: 12 Football, 9 Gaelic, and the rest Swimming. How many chose Swimming?`,
+                  answer: `7 pupils`,
+                  topicTag: "Handling Data",
+                  modality: "hybrid",
+                  visual: { type: "bar-model", whole: 28, parts: [12, 9, "?"], label: "Class Votes" },
+                },
+              ],
+              stretch: [
+                {
+                  prompt: `The mean of 3 test scores is 14. Two of the scores are 12 and 17. What must the 3rd score be?`,
+                  answer: `13 (total must be 3 × 14 = 42; 42 − 29 = 13)`,
+                  topicTag: "Mean & Range",
+                  modality: "text",
+                  hint: "Work backwards: 3 scores with a mean of 14 must add up to 3 × 14.",
+                },
+                {
+                  prompt: `In a survey of 40 pupils, 10 chose Rugby. What percentage of the class chose Rugby?`,
+                  answer: `25% (10/40 = 1/4 = 25%)`,
+                  topicTag: "Data & Percentages",
+                  modality: "hybrid",
+                  visual: { type: "fraction-bar", totalParts: 4, shadedParts: 1, label: "10 out of 40 pupils" },
+                },
+                {
+                  prompt: `Spot the mistake: To find the mean of 6, 8, 10 and 12, Dara added them to get 36 and stopped. What did he forget?`,
+                  answer: `He forgot to divide by 4 (the number of values) — the true mean is 36 ÷ 4 = 9`,
+                  topicTag: "Mean & Range",
+                  modality: "text",
+                },
+              ],
+            };
+      }
+
+      // Broad Mixed Handling Data (diverse chart types, EVERY chart has a rich inline SVG, zero duplicate Venn templates)
       return isLower
         ? {
             core: [
               {
-                prompt: `Look at the bar chart: how many pupils travel by Walk and Bus altogether?`,
+                prompt: `How many pupils travel by Walk and Bus altogether?`,
                 answer: `24 pupils (16 + 8)`,
                 topicTag: "Bar Charts",
                 modality: "visual",
+                hint: "Read Walk (16) and Bus (8) from the axis in 2s.",
                 visual: {
                   type: "bar-chart",
                   title: "How P4 Travels to School",
                   unit: "pupils",
+                  axisStep: 2,
                   bars: [
                     { label: "Walk", value: 16 },
                     { label: "Car", value: 10 },
@@ -368,14 +928,16 @@ function getTopicBank(
                 },
               },
               {
-                prompt: `Use the pictogram key: how many books were read on Monday?`,
+                prompt: `How many books were read on Monday?`,
                 answer: `9 books (4 full + 1 half symbol)`,
                 topicTag: "Pictograms",
                 modality: "visual",
+                hint: "Use the pictogram key: 1 full book = 2, 1 half book = 1.",
                 visual: {
                   type: "pictogram",
                   title: "Books Read This Week",
                   keyVal: 2,
+                  keyUnit: "books",
                   symbol: "book",
                   rows: [
                     { label: "Mon", value: 9 },
@@ -385,73 +947,153 @@ function getTopicBank(
                 },
               },
               {
-                prompt: `In a pictogram where 1 star = 5 house points, how many stars represent 35 points?`,
-                answer: `7 stars`,
-                topicTag: "Pictograms",
-                modality: "text",
-              },
-              {
-                prompt: `Where would the number 20 go in a Venn diagram for "Even Numbers" and "Multiples of 5"?`,
+                prompt: `Where would the number 20 go in this Venn diagram?`,
                 answer: `In the middle overlap (both Even and a Multiple of 5)`,
                 topicTag: "Sorting Diagrams",
-                modality: "text",
+                modality: "visual",
+                hint: "Check if 20 is even AND in the 5 times table.",
+                visual: {
+                  type: "venn",
+                  title: "Sorting Numbers",
+                  leftLabel: "Even Numbers",
+                  rightLabel: "Multiples of 5",
+                  leftItems: ["6", "14"],
+                  bothItems: ["10"],
+                  rightItems: ["15"],
+                  neitherItems: ["7"],
+                  targetItem: "20",
+                  targetRegion: "both",
+                },
               },
               {
-                prompt: `On a bar chart with an axis going up in 2s, what value sits halfway between 12 and 14?`,
-                answer: `13`,
+                prompt: `The axis steps in 2s. What value does the orange bar (Tue) sit at halfway between 12 and 14?`,
+                answer: `13 pupils`,
                 topicTag: "Bar Charts",
-                modality: "text",
+                modality: "visual",
+                hint: "Follow the faint dotted halfway line between 12 and 14.",
+                visual: {
+                  type: "bar-chart",
+                  title: "Breakfast Club Attendance",
+                  unit: "pupils",
+                  axisStep: 2,
+                  bars: [
+                    { label: "Mon", value: 10 },
+                    { label: "Tue", value: 13 },
+                    { label: "Wed", value: 14 },
+                    { label: "Thu", value: 8 },
+                  ],
+                  hideValues: true,
+                },
               },
               {
-                prompt: `A tally table shows Apples: 14, Grapes: 19, Oranges: 11. What is the difference between the most and least popular?`,
+                prompt: `Count the tallies: what is the difference between the most and least popular fruit?`,
                 answer: `8 pupils (19 − 11)`,
                 topicTag: "Tally & Frequency",
-                modality: "text",
+                modality: "visual",
+                hint: "Count each tally gate in 5s, then add the single strokes.",
+                visual: {
+                  type: "tally-chart",
+                  title: "Fruit Basket Tallies",
+                  rows: [
+                    { label: "Apples", count: 14 },
+                    { label: "Grapes", count: 19 },
+                    { label: "Oranges", count: 11 },
+                  ],
+                  hideTotals: true,
+                },
+              },
+              {
+                prompt: `How many stars represent 35 house points on this chart?`,
+                answer: `7 stars (35 ÷ 5 = 7)`,
+                topicTag: "Pictograms",
+                modality: "hybrid",
+                hint: "Count in 5s until you reach 35.",
+                visual: {
+                  type: "pictogram",
+                  title: "House Points (Target: 35)",
+                  keyVal: 5,
+                  keyUnit: "points",
+                  symbol: "star",
+                  rows: [
+                    { label: "Oak", value: 15 },
+                    { label: "Ash", value: 20 },
+                  ],
+                },
               },
             ],
             stretch: [
               {
-                prompt: `Look at the pictogram: how many more books were read on Tuesday than on Wednesday?`,
-                answer: `5 books (12 − 7)`,
+                prompt: `Where would the number 17 go in this Venn diagram? Explain why.`,
+                answer: `Outside both circles (Neither) — 17 is odd and not a multiple of 3`,
+                topicTag: "Sorting Diagrams",
+                modality: "visual",
+                hint: "Test 17 against both circles; if it fits neither rule, place it in the outer box.",
+                visual: {
+                  type: "venn",
+                  title: "Sorting into Two Sets",
+                  leftLabel: "Even Numbers",
+                  rightLabel: "Multiples of 3",
+                  leftItems: ["8", "14"],
+                  bothItems: ["12"],
+                  rightItems: ["9", "15"],
+                  neitherItems: ["5"],
+                  targetItem: "17",
+                  targetRegion: "neither",
+                },
+              },
+              {
+                prompt: `Spot the mistake: A pupil saw 4 stars for Red House and wrote "4 pupils". What is the real total?`,
+                answer: `20 pupils (4 × 5 = 20)`,
                 topicTag: "Pictograms",
                 modality: "hybrid",
+                hint: "Always check the Key badge: 1 star = 5 pupils.",
                 visual: {
                   type: "pictogram",
-                  title: "Books Read This Week",
-                  keyVal: 2,
-                  symbol: "book",
+                  title: "Gold Star Winners",
+                  keyVal: 5,
+                  keyUnit: "pupils",
+                  symbol: "star",
                   rows: [
-                    { label: "Mon", value: 9 },
-                    { label: "Tue", value: 12 },
-                    { label: "Wed", value: 7 },
+                    { label: "Red House", value: 20 },
+                    { label: "Blue House", value: 15 },
                   ],
                 },
               },
               {
-                prompt: `Where would the number 13 go in a Venn diagram for "Even Numbers" and "Multiples of 5"? Explain why.`,
-                answer: `Outside both circles — 13 is odd and not in the 5 times table`,
-                topicTag: "Sorting Diagrams",
-                modality: "text",
-              },
-              {
-                prompt: `Spot the mistake: A pupil saw 4 stars on a pictogram (Key: 1 star = 5) and wrote "4 pupils". What is the real total?`,
-                answer: `20 pupils (4 × 5 = 20)`,
-                topicTag: "Pictograms",
-                modality: "text",
+                prompt: `Look at this horizontal bar chart. How many pupils voted for Dog and Cat together?`,
+                answer: `45 pupils (25 + 20)`,
+                topicTag: "Bar Charts",
+                modality: "hybrid",
+                hint: "Read Dog (25) and Cat (20) against the bottom scale in 5s.",
+                visual: {
+                  type: "bar-chart",
+                  title: "Class Pet Survey",
+                  unit: "pupils",
+                  axisStep: 5,
+                  orientation: "horizontal",
+                  bars: [
+                    { label: "Dog", value: 25 },
+                    { label: "Cat", value: 20 },
+                    { label: "Fish", value: 10 },
+                  ],
+                  hideValues: true,
+                },
               },
             ],
           }
         : {
             core: [
               {
-                prompt: `Look at the bar chart: how many more kg did P5 recycle than P3?`,
+                prompt: `How many more kg did P5 recycle than P3?`,
                 answer: `30 kg (65 − 35)`,
                 topicTag: "Bar Charts",
                 modality: "visual",
+                hint: "Read P5 (65 kg) and P3 (35 kg) on the 10-step scale.",
                 visual: {
                   type: "bar-chart",
                   title: "Eco-Club Recycling",
                   unit: "kg",
+                  axisStep: 10,
                   bars: [
                     { label: "P3", value: 35 },
                     { label: "P4", value: 50 },
@@ -462,14 +1104,16 @@ function getTopicBank(
                 },
               },
               {
-                prompt: `Use the pictogram key: how many house stars did Oak House earn?`,
+                prompt: `How many house stars did Oak House earn?`,
                 answer: `25 stars (2 full + 1 half symbol)`,
                 topicTag: "Pictograms",
                 modality: "visual",
+                hint: "Use the key (1 star = 10 stars), so a half star = 5.",
                 visual: {
                   type: "pictogram",
                   title: "Term House Stars",
                   keyVal: 10,
+                  keyUnit: "points",
                   symbol: "star",
                   rows: [
                     { label: "Oak", value: 25 },
@@ -483,43 +1127,53 @@ function getTopicBank(
                 answer: `${10 + shift} (${40 + shift * 4} ÷ 4)`,
                 topicTag: "Mean & Range",
                 modality: "text",
+                hint: "Add all 4 scores, then divide by 4.",
+              },
+              {
+                prompt: `Where does the number 24 belong on this Venn diagram?`,
+                answer: `In the middle overlap (both a Multiple of 4 and a Multiple of 6)`,
+                topicTag: "Sorting Diagrams",
+                modality: "visual",
+                hint: "Check both the 4 times table and the 6 times table.",
+                visual: {
+                  type: "venn",
+                  title: "Common Multiples",
+                  leftLabel: "Multiples of 4",
+                  rightLabel: "Multiples of 6",
+                  leftItems: ["8", "16"],
+                  bothItems: ["12"],
+                  rightItems: ["18"],
+                  neitherItems: ["11"],
+                  targetItem: "24",
+                  targetRegion: "both",
+                },
+              },
+              {
+                prompt: `Look at this horizontal bar chart (axis in 20s). What value does Team B show?`,
+                answer: `50 km (halfway between 40 and 60)`,
+                topicTag: "Bar Charts",
+                modality: "visual",
+                hint: "Halfway between 40 and 60 on a 20-step axis is 50.",
+                visual: {
+                  type: "bar-chart",
+                  title: "Sponsored Cycle Distance",
+                  unit: "km",
+                  axisStep: 20,
+                  orientation: "horizontal",
+                  bars: [
+                    { label: "Team A", value: 40 },
+                    { label: "Team B", value: 50 },
+                    { label: "Team C", value: 80 },
+                  ],
+                  hideValues: true,
+                },
               },
               {
                 prompt: `Find the range of these temperatures: 4°C, 11°C, 7°C, ${15 + shift}°C, 9°C.`,
                 answer: `${11 + shift}°C (${15 + shift} − 4)`,
                 topicTag: "Mean & Range",
                 modality: "text",
-              },
-              {
-                prompt: `Look at the bar chart: what is the total mass recycled by P4 and P6 together?`,
-                answer: `105 kg (50 + 55)`,
-                topicTag: "Bar Charts",
-                modality: "hybrid",
-                visual: {
-                  type: "bar-chart",
-                  title: "Eco-Club Recycling",
-                  unit: "kg",
-                  bars: [
-                    { label: "P3", value: 35 },
-                    { label: "P4", value: 50 },
-                    { label: "P5", value: 65 },
-                    { label: "P6", value: 55 },
-                  ],
-                  hideValues: true,
-                },
-              },
-              {
-                prompt: `On a scaled bar chart with an axis step of 20, where does a value of 50 sit?`,
-                answer: `Halfway between 40 and 60`,
-                topicTag: "Bar Charts",
-                modality: "text",
-              },
-              {
-                prompt: `A class of 28 pupils votes: 12 Football, 9 Gaelic, and the rest Swimming. How many chose Swimming?`,
-                answer: `7 pupils`,
-                topicTag: "Handling Data",
-                modality: "hybrid",
-                visual: { type: "bar-model", whole: 28, parts: [12, 9, "?"], label: "Class Votes" },
+                hint: "Range = Highest temperature − Lowest temperature.",
               },
             ],
             stretch: [
@@ -528,12 +1182,14 @@ function getTopicBank(
                 answer: `13 (total must be 3 × 14 = 42; 42 − 29 = 13)`,
                 topicTag: "Mean & Range",
                 modality: "text",
+                hint: "Find the required total first: 3 × 14 = 42.",
               },
               {
                 prompt: `In a survey of 40 pupils, 10 chose Rugby. What percentage of the class chose Rugby?`,
                 answer: `25% (10/40 = 1/4 = 25%)`,
                 topicTag: "Data & Percentages",
-                modality: "text",
+                modality: "hybrid",
+                visual: { type: "fraction-bar", totalParts: 4, shadedParts: 1, label: "10 out of 40 pupils" },
               },
               {
                 prompt: `Spot the mistake: To find the mean of 6, 8, 10 and 12, Dara added them to get 36 and stopped. What did he forget?`,
@@ -543,6 +1199,7 @@ function getTopicBank(
               },
             ],
           };
+    }
 
     case "angles":
       return {
@@ -1372,10 +2029,22 @@ function buildPriorTopicPool(
         {
           topic: "handling-data",
           spec: {
-            prompt: `In a pictogram where 1 star = 2 pupils, how many pupils are shown by 4 stars?`,
-            answer: `8 pupils`,
+            prompt: `How many pupils earned stars in Red Team?`,
+            answer: `8 pupils (4 × 2 = 8)`,
             topicTag: "Pictograms",
-            modality: "text",
+            modality: "visual",
+            hint: "Use the key (1 star = 2 pupils) and count in 2s.",
+            visual: {
+              type: "pictogram",
+              title: "Star Awards",
+              keyVal: 2,
+              keyUnit: "pupils",
+              symbol: "star",
+              rows: [
+                { label: "Red Team", value: 8 },
+                { label: "Blue Team", value: 5 },
+              ],
+            },
           },
         },
         {
@@ -1533,15 +2202,16 @@ export function buildPerDayTopicQuestionBank(
     band
   );
   const secondaryTopic = detectSecondaryTopic(primaryTopic, lesson);
+  const dataFocus = detectHandlingDataSubFocus(lesson);
 
-  const primaryPair = getTopicBank(primaryTopic, band, shift);
+  const primaryPair = getTopicBank(primaryTopic, band, shift, dataFocus);
   let coreSpecs = [...primaryPair.core];
   let stretchSpecs = [...primaryPair.stretch];
 
   // If the day's lesson genuinely combines two topics (e.g., "Diagonal Symmetry & Ratio/%"),
   // blend balanced items from both topics cleanly into Today's Topic!
   if (secondaryTopic) {
-    const secondaryPair = getTopicBank(secondaryTopic, band, shift);
+    const secondaryPair = getTopicBank(secondaryTopic, band, shift, dataFocus);
     coreSpecs = [...primaryPair.core.slice(0, 4), ...secondaryPair.core.slice(0, 4)];
     stretchSpecs = [
       ...primaryPair.stretch.slice(0, 2),
@@ -1566,6 +2236,7 @@ export function buildPerDayTopicQuestionBank(
       section,
       modality: spec.modality ?? (spec.visual ? "hybrid" : "text"),
       ...(spec.visual ? { visual: spec.visual } : {}),
+      ...(spec.hint ? { hint: spec.hint } : {}),
     }));
 
   return {
