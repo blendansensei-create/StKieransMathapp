@@ -13,15 +13,15 @@ export const IPAD_RESULT_LOG_KEY = "stkierans_ipad_result_log_v1";
 export const IPAD_LOCKED_SESSION_KEY = "stkierans_ipad_locked_state_v1";
 export const IPAD_MODE_ACTIVE_KEY = "stkierans_ipad_mode_active_v1";
 export const TEACHER_PIN_STORAGE_KEY = "stkierans_teacher_pin_v1";
-export const DEFAULT_TEACHER_PIN = "1234";
+export const DEFAULT_TEACHER_PIN = "112233";
 
 export interface IpadSafetyLogEntry {
   id: string;
-  code: string; // Single-line Result Code: e.g. CALLUM-R-8/12-P4M-N2M2S2D2
+  code: string; // Short Result Code: e.g. ERINL-5B-1113
   detailedCode: string; // Alias matching code for backwards compatibility
-  joinCode?: string; // e.g. CALLUM-R-P4M
-  pupilFirstName: string; // Display name e.g. "Callum R."
-  groupCode: string; // e.g. "P4M"
+  joinCode?: string; // e.g. ERIN-L-P5B
+  pupilFirstName: string; // Display name e.g. "Erin L."
+  groupCode: string; // e.g. "P5B"
   yearGroup: YearGroup;
   assessmentType?: AssessmentType;
   correctCount: number;
@@ -36,31 +36,42 @@ export interface IpadSafetyLogEntry {
 }
 
 export interface ParsedJoinCode {
-  joinCode: string; // e.g. "CALLUM-R-P4M"
-  nameToken: string; // e.g. "CALLUM-R" or "CONOR"
-  firstName: string; // e.g. "Callum"
-  lastInitial: string | null; // e.g. "R"
-  displayName: string; // e.g. "Callum R."
+  joinCode: string; // e.g. "ERIN-L-P5B"
+  nameToken: string; // e.g. "ERIN-L" or "CONOR"
+  firstName: string; // e.g. "Erin"
+  lastInitial: string | null; // e.g. "L"
+  displayName: string; // e.g. "Erin L."
   yearGroup: YearGroup;
   assessmentType: AssessmentType;
-  periodTag: string; // e.g. "P4M" or "P4B"
+  periodTag: string; // e.g. "P5B" or "P4M"
 }
 
 export function getTeacherPin(): string {
   try {
     const saved = window.localStorage.getItem(TEACHER_PIN_STORAGE_KEY)?.trim();
-    if (saved && /^\d{4}$/.test(saved)) return saved;
+    if (saved && /^\d{6}$/.test(saved)) return saved;
   } catch {
     // ignore storage errors
   }
   return DEFAULT_TEACHER_PIN;
 }
 
+export function saveTeacherPin(newPin: string): boolean {
+  const cleaned = newPin.trim();
+  if (!/^\d{6}$/.test(cleaned)) return false;
+  try {
+    window.localStorage.setItem(TEACHER_PIN_STORAGE_KEY, cleaned);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function verifyTeacherPin(input: string): boolean {
   return input.trim() === getTeacherPin();
 }
 
-export function sanitizeAlphaToken(token: string, maxLen = 14): string {
+export function sanitizeAlphaToken(token: string, maxLen = 16): string {
   return token.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, maxLen);
 }
 
@@ -70,7 +81,7 @@ function toTitleCase(word: string): string {
 }
 
 /**
- * Extracts first name and surname token from a pupil's stored name (e.g. "Callum R." or "Callum Reid").
+ * Extracts first name and surname token from a pupil's stored name (e.g. "Erin L." or "Callum Reid").
  */
 export function splitPupilNameParts(fullName: string): {
   firstNameClean: string;
@@ -92,7 +103,7 @@ export function splitPupilNameParts(fullName: string): {
 /**
  * Builds a unique short Pupil Join Code for every pupil in a group using
  * First Name + Last Initial + Year Group + Period (B=Baseline, M=Monthly),
- * e.g. "CALLUM-R-P4M", "AOIFE-D-P4M".
+ * e.g. "ERIN-L-P5B", "CALLUM-R-P4M".
  * Automatically disambiguates with 2-letter surname prefix if two pupils in the
  * same group share both first name and last initial.
  */
@@ -102,7 +113,6 @@ export function buildGroupJoinCodes(
 ): Array<{ pupil: Pupil; joinCode: string }> {
   const periodChar = assessmentType === "Baseline" ? "B" : "M";
 
-  // Detect any collisions on firstName + 1-letter lastInitial within the group
   const baseKeyCounts = new Map<string, number>();
   pupils.forEach((p) => {
     const { firstNameClean, lastInitial } = splitPupilNameParts(p.name);
@@ -127,7 +137,6 @@ export function buildGroupJoinCodes(
       ? `${firstNameClean}-${initialPart}-${periodTag}`
       : `${firstNameClean}-${periodTag}`;
 
-    // Final guarantee of uniqueness even if identical initials exist
     if (usedCodes.has(joinCode)) {
       let suffix = 2;
       while (
@@ -150,7 +159,7 @@ export function buildGroupJoinCodes(
 }
 
 /**
- * Parses a Pupil Join Code entered on a classroom iPad (e.g. "CALLUM-R-P4M", "AOIFE-D-P4B")
+ * Parses a Pupil Join Code entered on a classroom iPad (e.g. "ERIN-L-P5B", "CALLUM-R-P4M")
  * directly without needing any class roster on the public pupil screen.
  */
 export function parsePupilJoinCode(rawInput: string): ParsedJoinCode | null {
@@ -213,33 +222,35 @@ export function parsePupilJoinCode(rawInput: string): ParsedJoinCode | null {
 }
 
 /**
- * Generates the single-line locked iPad Result Code encoding pupil identity (with last initial),
- * score, year group + Baseline/Monthly period, and 4-strand CCEA counts:
- *   e.g. "CALLUM-R-8/12-P4M-N2M2S2D2"
+ * Generates the compact v1.6 Teacher Result Code:
+ *   FIRSTNAME+LASTINITIAL-YEARPERIOD-NMSD
+ *   e.g. "ERINL-5B-1113" (Erin L., P5 Baseline, N=1, M=1, S=1, D=3 => 6/12)
+ * Fixed order: Number (N), Measures (M), Shape & Space (S), Handling Data (D).
  */
 export function buildIpadResultCodes(params: {
-  nameToken: string; // e.g. "CALLUM-R"
+  nameToken: string; // e.g. "ERIN-L" or "CONOR"
   correctCount: number;
   totalQuestions: number;
   yearGroup: YearGroup;
   assessmentType: AssessmentType;
   strandCounts: Record<NIStrand, { correct: number; total: number }>;
 }): { code: string; detailedCode: string } {
+  const yearNum = params.yearGroup.replace(/\D/g, "") || "4";
   const periodChar = params.assessmentType === "Baseline" ? "B" : "M";
-  const periodTag = `${params.yearGroup}${periodChar}`;
-  const cleanToken = params.nameToken
-    .toUpperCase()
-    .replace(/[^A-Z0-9-]/g, "")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "") || "PUPIL";
+  const compactName =
+    params.nameToken
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 18) || "PUPIL";
 
-  const n = params.strandCounts.Number.correct;
-  const m = params.strandCounts.Measures.correct;
-  const s = params.strandCounts["Shape & Space"].correct;
-  const d = params.strandCounts["Handling Data"].correct;
+  const clampDigit = (val: number) => Math.max(0, Math.min(9, Math.round(val)));
+  const n = clampDigit(params.strandCounts.Number.correct);
+  const m = clampDigit(params.strandCounts.Measures.correct);
+  const s = clampDigit(params.strandCounts["Shape & Space"].correct);
+  const d = clampDigit(params.strandCounts["Handling Data"].correct);
 
-  const singleLineCode = `${cleanToken}-${params.correctCount}/${params.totalQuestions}-${periodTag}-N${n}M${m}S${s}D${d}`;
-  return { code: singleLineCode, detailedCode: singleLineCode };
+  const shortCode = `${compactName}-${yearNum}${periodChar}-${n}${m}${s}${d}`;
+  return { code: shortCode, detailedCode: shortCode };
 }
 
 export function loadIpadSafetyLog(): IpadSafetyLogEntry[] {
@@ -310,6 +321,7 @@ export function saveIpadModeActive(active: boolean): void {
 export interface ParsedIpadCodeRow {
   rowKey: string;
   rawInput: string;
+  normalizedCode: string;
   codeName: string;
   lastInitial: string | null;
   correctCount: number;
@@ -343,8 +355,8 @@ function normalizeDateToken(token?: string): string {
 }
 
 /**
- * Matches a parsed code's first name + optional last initial + optional year group
- * against all pupils in the teacher's groups so pupils sharing a first name never collide.
+ * Matches a parsed code's first name + optional last initial (or compact FIRSTNAMELASTINITIAL token)
+ * + optional year group against all pupils in the teacher's groups so pupils sharing a first name never collide.
  */
 function matchPupilFromCode(
   firstNameToken: string,
@@ -359,6 +371,50 @@ function matchPupilFromCode(
   const cleanInit = lastInitialToken
     ? lastInitialToken.replace(/[^A-Za-z]/g, "").toUpperCase()
     : null;
+
+  const filterByYearIfAmbiguous = (
+    candidates: Array<{ pupil: Pupil; group: SupportGroup }>
+  ): {
+    matched: { pupil: Pupil; group: SupportGroup } | null;
+    ambiguousIds: string[];
+  } => {
+    if (candidates.length === 1) {
+      return { matched: candidates[0], ambiguousIds: [] };
+    }
+    if (candidates.length > 1 && yearGroup) {
+      const yearFiltered = candidates.filter(({ pupil }) => pupil.yearGroup === yearGroup);
+      if (yearFiltered.length === 1) {
+        return { matched: yearFiltered[0], ambiguousIds: [] };
+      }
+      return {
+        matched: null,
+        ambiguousIds: (yearFiltered.length > 0 ? yearFiltered : candidates).map(
+          (m) => m.pupil.id
+        ),
+      };
+    }
+    return { matched: null, ambiguousIds: candidates.map((m) => m.pupil.id) };
+  };
+
+  // 0. Compact combined token check (e.g. "ERINL" matching "Erin L." / "Erin Lynch", or "CALLUMRE" matching "Callum Reid")
+  if (!cleanInit) {
+    const cleanAlphaOnly = cleanFirst.replace(/\d+$/, "");
+    const compactExactMatches = allPupils.filter(({ pupil }) => {
+      const parts = splitPupilNameParts(pupil.name);
+      if (!parts.lastInitial) return false;
+      if (`${parts.firstNameClean}${parts.lastInitial}` === cleanAlphaOnly) return true;
+      if (
+        parts.lastTokenClean.length >= 2 &&
+        `${parts.firstNameClean}${parts.lastTokenClean.slice(0, 2)}` === cleanAlphaOnly
+      ) {
+        return true;
+      }
+      return false;
+    });
+    if (compactExactMatches.length > 0) {
+      return filterByYearIfAmbiguous(compactExactMatches);
+    }
+  }
 
   const firstMatches = allPupils.filter(
     ({ pupil }) => splitPupilNameParts(pupil.name).firstNameClean === cleanFirst
@@ -375,43 +431,30 @@ function matchPupilFromCode(
       return parts.lastInitial === cleanInit.charAt(0);
     });
 
-    if (initMatches.length === 1) {
-      return { matched: initMatches[0], ambiguousIds: [] };
-    }
-    if (initMatches.length > 1 && yearGroup) {
-      const yearFiltered = initMatches.filter(({ pupil }) => pupil.yearGroup === yearGroup);
-      if (yearFiltered.length === 1) {
-        return { matched: yearFiltered[0], ambiguousIds: [] };
-      }
-      return {
-        matched: null,
-        ambiguousIds: (yearFiltered.length > 0 ? yearFiltered : initMatches).map(
-          (m) => m.pupil.id
-        ),
-      };
-    }
-    if (initMatches.length > 1) {
-      return { matched: null, ambiguousIds: initMatches.map((m) => m.pupil.id) };
+    if (initMatches.length > 0) {
+      return filterByYearIfAmbiguous(initMatches);
     }
   }
 
   // 2. First name + year group match
-  if (firstMatches.length > 1 && yearGroup) {
-    const yearFiltered = firstMatches.filter(({ pupil }) => pupil.yearGroup === yearGroup);
-    if (yearFiltered.length === 1) {
-      return { matched: yearFiltered[0], ambiguousIds: [] };
+  if (firstMatches.length > 0) {
+    return filterByYearIfAmbiguous(firstMatches);
+  }
+
+  // 3. Fallback: if compact token had trailing initial (e.g. ERINL) and pupil only has first name or nickname
+  if (!cleanInit && cleanFirst.length >= 3) {
+    const splitFirst = cleanFirst.slice(0, -1);
+    const splitInit = cleanFirst.slice(-1);
+    const splitMatches = allPupils.filter(({ pupil }) => {
+      const parts = splitPupilNameParts(pupil.name);
+      return parts.firstNameClean === splitFirst && parts.lastInitial === splitInit;
+    });
+    if (splitMatches.length > 0) {
+      return filterByYearIfAmbiguous(splitMatches);
     }
   }
 
-  if (firstMatches.length === 1) {
-    return { matched: firstMatches[0], ambiguousIds: [] };
-  }
-
-  if (firstMatches.length > 1) {
-    return { matched: null, ambiguousIds: firstMatches.map((m) => m.pupil.id) };
-  }
-
-  // 3. Prefix fallback for nicknames
+  // 4. Prefix fallback for nicknames
   const prefixMatches = allPupils.filter(({ pupil }) =>
     splitPupilNameParts(pupil.name).firstNameClean.startsWith(cleanFirst)
   );
@@ -427,12 +470,16 @@ function matchPupilFromCode(
 
 /**
  * Parses pasted or typed iPad Result Codes (one per line or comma/semicolon-separated).
+ * Trims whitespace and converts to uppercase automatically.
  * Supports:
- *   CALLUM-R-8/12-P4M-N2M2S2D2   (new single-line Join-Code Result format)
- *   AOIFE-D-10/12-P4B-N3M2S3D2   (Baseline with last initial & strand breakdown)
- *   CONOR-9/12-P6M               (short single-line format without strand suffix)
- *   CONOR-8/10-20261216          (legacy date-based format)
- *   AOIFE-9/12-20261216-N3M2S2D2 (legacy date + strand format)
+ *   ERINL-5B-1113                  (v1.6 short format: FIRSTNAME+LASTINITIAL-YEARPERIOD-NMSD)
+ *   ERIN-L-5B-1113                 (v1.6 short format with hyphen before last initial)
+ *   ERINL-P5B-1113                 (tolerant of optional 'P' before year digit)
+ *   ERIN-L-6/12-P5B-N1M1S1D3       (v1.5 full single-line format)
+ *   CALLUM-R-8/12-P4M-N2M2S2D2     (v1.5 full single-line format)
+ *   CONOR-9/12-P6M                 (v1.5 short score format)
+ *   CONOR-8/10-20261216            (legacy date-based format)
+ *   AOIFE-9/12-20261216-N3M2S2D2   (legacy date + strand format)
  */
 export function parseIpadResultCodes(
   rawText: string,
@@ -447,39 +494,109 @@ export function parseIpadResultCodes(
     g.pupils.map((p) => ({ pupil: p, group: g }))
   );
 
-  return lines.map((line, idx) => {
+  return lines.map((rawLine, idx) => {
+    const line = rawLine.trim().toUpperCase().replace(/\s+/g, " ");
     const rowKey = `ipad-row-${idx}-${line}`;
     const todayIso = new Date().toISOString().slice(0, 10);
 
-    // Format 1: New single-line format with YearGroup + B/M period
-    // e.g. CALLUM-R-8/12-P4M-N2M2S2D2  or  CONOR-8/12-P4B-N2M2S2D2  or  CALLUM-R-8/12-P4M
-    const newFormat = line.match(
-      /^([A-Za-z]{2,16})(?:[-\s]+([A-Za-z]{1,2}\d?))?[-\s]+(\d{1,2})\s*\/\s*(\d{1,2})[-\s]+(P[2-7])([BM])(?:[-\s]+N(\d+)M(\d+)S(\d+)D(\d+))?(?:[-\s]+(\d{4}-?\d{2}-?\d{2}))?$/i
+    // Format 1 (v1.6 Short Format):
+    //   ERINL-5B-1113  or  ERIN-L-5B-1113  or  ERINL-P5B-1113  or  ERIN-L-P5B-1113
+    const shortV16 = line.match(
+      /^([A-Z]{2,18})(?:[-\s]+([A-Z]{1,2}\d?))?[-\s]+P?([2-7])([BM])[-\s]+(\d)(\d)(\d)(\d)$/
     );
-
-    if (newFormat) {
-      const firstToken = newFormat[1].toUpperCase();
-      const lastInitToken = newFormat[2] ? newFormat[2].toUpperCase() : null;
-      const correctCount = Number(newFormat[3]);
-      const totalQuestions = Number(newFormat[4]);
-      const detectedYearGroup = newFormat[5].toUpperCase() as YearGroup;
+    if (shortV16) {
+      const firstToken = shortV16[1];
+      const lastInitToken = shortV16[2] ?? null;
+      const yearDigit = shortV16[3];
+      const periodChar = shortV16[4];
+      const detectedYearGroup = `P${yearDigit}` as YearGroup;
       const detectedAssessmentType: AssessmentType =
-        newFormat[6].toUpperCase() === "B" ? "Baseline" : "Monthly";
+        periodChar === "B" ? "Baseline" : "Monthly";
+      const n = Number(shortV16[5]);
+      const m = Number(shortV16[6]);
+      const s = Number(shortV16[7]);
+      const d = Number(shortV16[8]);
+      const strandCounts = { N: n, M: m, S: s, D: d };
+      const totalQuestions = 12;
+      const correctCount = n + m + s + d;
+      const normalizedCode = `${firstToken}${lastInitToken ?? ""}-${yearDigit}${periodChar}-${n}${m}${s}${d}`;
+
+      if (n > 3 || m > 3 || s > 3 || d > 3 || correctCount > totalQuestions) {
+        return {
+          rowKey,
+          rawInput: rawLine,
+          normalizedCode,
+          codeName: lastInitToken ? `${firstToken}-${lastInitToken}` : firstToken,
+          lastInitial: lastInitToken,
+          correctCount,
+          totalQuestions,
+          accuracyPct: 0,
+          dateIso: todayIso,
+          detectedYearGroup,
+          detectedAssessmentType,
+          strandCounts,
+          matchedPupilId: null,
+          matchedGroupId: null,
+          ambiguousCandidateIds: [],
+          error: `Each NMSD digit must be 0–3 (3 questions per strand, max 12 total).`,
+        };
+      }
+
+      const { matched, ambiguousIds } = matchPupilFromCode(
+        firstToken,
+        lastInitToken,
+        detectedYearGroup,
+        allPupils
+      );
+
+      return {
+        rowKey,
+        rawInput: rawLine,
+        normalizedCode,
+        codeName: lastInitToken ? `${firstToken}-${lastInitToken}` : firstToken,
+        lastInitial: lastInitToken,
+        correctCount,
+        totalQuestions,
+        accuracyPct: Math.round((correctCount / totalQuestions) * 100),
+        dateIso: todayIso,
+        detectedYearGroup,
+        detectedAssessmentType,
+        strandCounts,
+        matchedPupilId: matched?.pupil.id ?? null,
+        matchedGroupId: matched?.group.id ?? null,
+        ambiguousCandidateIds: ambiguousIds,
+      };
+    }
+
+    // Format 2 (v1.5 Full Single-Line Format):
+    //   ERIN-L-6/12-P5B-N1M1S1D3  or  CALLUM-R-8/12-P4M-N2M2S2D2  or  CONOR-9/12-P6M
+    const fullV15 = line.match(
+      /^([A-Z]{2,18})(?:[-\s]+([A-Z]{1,2}\d?))?[-\s]+(\d{1,2})\s*\/\s*(\d{1,2})[-\s]+P?([2-7])([BM])(?:[-\s]+N(\d+)M(\d+)S(\d+)D(\d+))?(?:[-\s]+(\d{4}-?\d{2}-?\d{2}))?$/
+    );
+    if (fullV15) {
+      const firstToken = fullV15[1];
+      const lastInitToken = fullV15[2] ?? null;
+      const correctCount = Number(fullV15[3]);
+      const totalQuestions = Number(fullV15[4]);
+      const detectedYearGroup = `P${fullV15[5]}` as YearGroup;
+      const detectedAssessmentType: AssessmentType =
+        fullV15[6] === "B" ? "Baseline" : "Monthly";
       const strandCounts =
-        newFormat[7] !== undefined
+        fullV15[7] !== undefined
           ? {
-              N: Number(newFormat[7]),
-              M: Number(newFormat[8]),
-              S: Number(newFormat[9]),
-              D: Number(newFormat[10]),
+              N: Number(fullV15[7]),
+              M: Number(fullV15[8]),
+              S: Number(fullV15[9]),
+              D: Number(fullV15[10]),
             }
           : undefined;
-      const dateIso = newFormat[11] ? normalizeDateToken(newFormat[11]) : todayIso;
+      const dateIso = fullV15[11] ? normalizeDateToken(fullV15[11]) : todayIso;
 
       if (totalQuestions <= 0 || correctCount < 0 || correctCount > totalQuestions) {
         return {
           rowKey,
-          rawInput: line,
+          rawInput: rawLine,
+          normalizedCode: line,
           codeName: lastInitToken ? `${firstToken}-${lastInitToken}` : firstToken,
           lastInitial: lastInitToken,
           correctCount,
@@ -504,7 +621,8 @@ export function parseIpadResultCodes(
 
       return {
         rowKey,
-        rawInput: line,
+        rawInput: rawLine,
+        normalizedCode: line,
         codeName: lastInitToken ? `${firstToken}-${lastInitToken}` : firstToken,
         lastInitial: lastInitToken,
         correctCount,
@@ -520,15 +638,17 @@ export function parseIpadResultCodes(
       };
     }
 
-    // Format 2: Legacy date-based format (e.g. CONOR-8/10-20261216 or CALLUM-R-8/12-20261216-N2M2S2D2)
+    // Format 3 (Legacy Date-Based Format):
+    //   CONOR-8/10-20261216  or  AOIFE-9/12-20261216-N3M2S2D2
     const legacy = line.match(
-      /^([A-Za-z]{2,16})(?:[-\s]+([A-Za-z]{1,2}))?[-\s]+(\d{1,2})\s*\/\s*(\d{1,2})(?:[-\s]+(\d{4}-?\d{2}-?\d{2}))?(?:[-\s]+N(\d+)M(\d+)S(\d+)D(\d+))?$/i
+      /^([A-Z]{2,18})(?:[-\s]+([A-Z]{1,2}))?[-\s]+(\d{1,2})\s*\/\s*(\d{1,2})(?:[-\s]+(\d{4}-?\d{2}-?\d{2}))?(?:[-\s]+N(\d+)M(\d+)S(\d+)D(\d+))?$/
     );
 
     if (!legacy) {
       return {
         rowKey,
-        rawInput: line,
+        rawInput: rawLine,
+        normalizedCode: line,
         codeName: "",
         lastInitial: null,
         correctCount: 0,
@@ -539,12 +659,12 @@ export function parseIpadResultCodes(
         matchedGroupId: null,
         ambiguousCandidateIds: [],
         error:
-          'Use format like "CALLUM-R-8/12-P4M-N2M2S2D2" or "CONOR-8/10-20261216".',
+          'Use short format like "ERINL-5B-1113" (or "ERIN-L-5B-1113") or legacy "ERIN-L-6/12-P5B-N1M1S1D3".',
       };
     }
 
-    const firstToken = legacy[1].toUpperCase();
-    const lastInitToken = legacy[2] ? legacy[2].toUpperCase() : null;
+    const firstToken = legacy[1];
+    const lastInitToken = legacy[2] ?? null;
     const correctCount = Number(legacy[3]);
     const totalQuestions = Number(legacy[4]);
     const dateIso = normalizeDateToken(legacy[5]);
@@ -552,7 +672,8 @@ export function parseIpadResultCodes(
     if (totalQuestions <= 0 || correctCount < 0 || correctCount > totalQuestions) {
       return {
         rowKey,
-        rawInput: line,
+        rawInput: rawLine,
+        normalizedCode: line,
         codeName: lastInitToken ? `${firstToken}-${lastInitToken}` : firstToken,
         lastInitial: lastInitToken,
         correctCount,
@@ -585,7 +706,8 @@ export function parseIpadResultCodes(
 
     return {
       rowKey,
-      rawInput: line,
+      rawInput: rawLine,
+      normalizedCode: line,
       codeName: lastInitToken ? `${firstToken}-${lastInitToken}` : firstToken,
       lastInitial: lastInitToken,
       correctCount,
@@ -602,8 +724,8 @@ export function parseIpadResultCodes(
 
 /**
  * Converts a parsed & pupil-matched iPad Result Code row into a standard PTMAssessmentRecord.
- * Automatically uses the Baseline/Monthly period encoded in the Result Code (e.g. P4B / P4M)
- * when present, falling back to the teacher's selected fallbackType for legacy codes.
+ * Automatically uses the Baseline/Monthly period encoded in the Result Code (e.g. 5B / P5B / 4M)
+ * when present, falling back to the teacher's selected fallbackAssessmentType for legacy codes.
  */
 export function buildAssessmentRecordFromIpadCode(params: {
   row: ParsedIpadCodeRow;
@@ -646,7 +768,7 @@ export function buildAssessmentRecordFromIpadCode(params: {
     ([strand, pct]) => {
       if (pct < 67) {
         missedTopics.push(
-          `${strand}: Follow-up needed from iPad Check-In (${row.rawInput.trim()})`
+          `${strand}: Follow-up needed from iPad Check-In (${row.normalizedCode})`
         );
       }
     }
@@ -666,10 +788,13 @@ export function buildAssessmentRecordFromIpadCode(params: {
     correctCount: row.correctCount,
     totalQuestions: row.totalQuestions,
     strandScores,
+    strandCounts: row.strandCounts,
     processScores: {
       Fluency: accuracyPct,
       Reasoning: Math.max(0, Math.min(100, accuracyPct - (accuracyPct < 75 ? 5 : 0))),
     },
+    source: "iPad Import",
+    rawCode: row.normalizedCode,
     missedTopics,
   };
 }

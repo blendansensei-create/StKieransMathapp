@@ -11,8 +11,10 @@ import {
   HardDrive,
   Info,
   KeyRound,
+  Lock,
   MonitorPlay,
   RotateCcw,
+  ShieldCheck,
   Sparkles,
   Tablet,
   Trash2,
@@ -29,6 +31,7 @@ import PupilIpadMode from "./components/PupilIpadMode";
 import PupilProfileCard from "./components/PupilProfileCard";
 import SchoolBadge from "./components/SchoolBadge";
 import TeacherLogTab from "./components/TeacherLogTab";
+import WelcomeGate from "./components/WelcomeGate";
 import WhatsNewModal from "./components/WhatsNewModal";
 import { EMPTY_HUB_STATE, createDemoHubState } from "./data/demoData";
 import {
@@ -55,12 +58,15 @@ import {
   saveGeminiKey,
 } from "./utils/aiPlanner";
 import {
+  buildFallbackPupilSnapshot,
   buildStarterQuestionBank,
   buildStarterWeeklyLessons,
   computePupilAnalytics,
   getDefaultScheduledDay,
   getLessonForDay,
+  getPupilAssessments,
   getRemainingScheduledDays,
+  labelPupilAssessments,
 } from "./utils/analytics";
 import {
   AutoBackupFileHandle,
@@ -68,9 +74,13 @@ import {
   writeAutoBackupFile,
 } from "./utils/fileBackup";
 import {
+  DEFAULT_TEACHER_PIN,
+  getTeacherPin,
   loadFrozenIpadResult,
   loadIpadModeActive,
   saveIpadModeActive,
+  saveTeacherPin,
+  verifyTeacherPin,
 } from "./utils/ipadCheckIn";
 import { TAB_THEMES } from "./utils/tabThemes";
 
@@ -256,53 +266,170 @@ export default function App() {
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showLoadSampleConfirm, setShowLoadSampleConfirm] = useState(false);
 
-  // Locked Pupil iPad Mode (persists across accidental Safari refreshes if locked)
-  const [ipadModeActive, setIpadModeActive] = useState<boolean>(
-    () => loadIpadModeActive() || Boolean(loadFrozenIpadResult())
+  // Entry Gate View: Welcome Screen (Pupil vs Teacher), Locked Pupil iPad Mode, or Unlocked Teacher Hub
+  const [entryView, setEntryView] = useState<"welcome" | "pupil" | "teacher">(() =>
+    loadIpadModeActive() || Boolean(loadFrozenIpadResult()) ? "pupil" : "welcome"
   );
+
+  // Change Teacher PIN modal state (6-digit PIN stored in localStorage, default 112233)
+  const [showPinSettingsModal, setShowPinSettingsModal] = useState(false);
+  const [currentPinDraft, setCurrentPinDraft] = useState("");
+  const [newPinDraft, setNewPinDraft] = useState("");
+  const [confirmPinDraft, setConfirmPinDraft] = useState("");
+  const [pinSettingsError, setPinSettingsError] = useState<string | null>(null);
+
+  function openPinSettingsModal() {
+    setCurrentPinDraft("");
+    setNewPinDraft("");
+    setConfirmPinDraft("");
+    setPinSettingsError(null);
+    setShowPinSettingsModal(true);
+  }
+
+  function handleSaveNewTeacherPin(e: React.FormEvent) {
+    e.preventDefault();
+    if (!verifyTeacherPin(currentPinDraft)) {
+      setPinSettingsError("Current 6-digit Teacher PIN is incorrect.");
+      return;
+    }
+    if (!/^\d{6}$/.test(newPinDraft)) {
+      setPinSettingsError("New Teacher PIN must be exactly 6 digits (0–9).");
+      return;
+    }
+    if (newPinDraft !== confirmPinDraft) {
+      setPinSettingsError("New PIN and confirmation PIN do not match.");
+      return;
+    }
+    if (!saveTeacherPin(newPinDraft)) {
+      setPinSettingsError("Could not save PIN. Please enter 6 digits.");
+      return;
+    }
+    setShowPinSettingsModal(false);
+    showToast("ok", "Updated 6-digit Teacher PIN locally on this device.");
+  }
 
   function handleEnterIpadMode() {
     saveIpadModeActive(true);
-    setIpadModeActive(true);
+    setEntryView("pupil");
   }
 
-  function handleExitIpadMode() {
+  function handleSwitchToWelcome() {
     saveIpadModeActive(false);
-    setIpadModeActive(false);
+    setEntryView("welcome");
+  }
+
+  function handleExitIpadToTeacherHub() {
+    saveIpadModeActive(false);
+    setEntryView("teacher");
   }
 
   function handleImportIpadAssessments(records: PTMAssessmentRecord[]) {
     if (records.length === 0) return;
-    setHubState((prev) => ({
-      ...prev,
-      assessments: [...prev.assessments, ...records],
-    }));
+
+    const affectedPupilIds = new Set(records.map((r) => r.pupilId));
+    const nextAssessments = [...hubState.assessments, ...records];
+    const currentLogs = hubState.sessionLogs;
+
+    // Synchronously update assessments + refresh each affected pupil's Top Narrative Summary
+    setHubState((prev) => {
+      const mergedAssessments = [...prev.assessments, ...records];
+      const updatedGroups = prev.groups.map((group) => ({
+        ...group,
+        pupils: group.pupils.map((pupil) => {
+          if (!affectedPupilIds.has(pupil.id)) return pupil;
+          const analytics = computePupilAnalytics(
+            pupil,
+            group,
+            mergedAssessments,
+            prev.sessionLogs
+          );
+          const refreshed = buildFallbackPupilSnapshot(analytics);
+          return {
+            ...pupil,
+            currentSnapshot: refreshed,
+          };
+        }),
+      }));
+      return {
+        ...prev,
+        assessments: mergedAssessments,
+        groups: updatedGroups,
+      };
+    });
+
     showToast(
       "ok",
       `Imported ${records.length} iPad check-in ${
         records.length === 1 ? "result" : "results"
-      } into your main class file.`
+      } and synced pupil summaries.`
     );
+
+    // If Gemini API key is configured, also refresh each imported pupil's AI narrative in the background
+    if (geminiKey.trim()) {
+      const allPupils = hubState.groups.flatMap((g) => g.pupils);
+      const targets: Array<{ group: SupportGroup; pupil: SupportGroup["pupils"][number] }> = [];
+      hubState.groups.forEach((group) => {
+        group.pupils.forEach((pupil) => {
+          if (affectedPupilIds.has(pupil.id)) {
+            targets.push({ group, pupil });
+          }
+        });
+      });
+
+      targets.forEach(({ group, pupil }) => {
+        const pupilAssessments = getPupilAssessments(pupil.id, nextAssessments);
+        const labeled = labelPupilAssessments(pupilAssessments);
+        const latestLabeled = labeled[labeled.length - 1] ?? null;
+
+        void requestPupilSnapshotAI({
+          apiKey: geminiKey,
+          pupil,
+          group,
+          assessments: nextAssessments,
+          sessionLogs: currentLogs,
+          allPupils,
+        })
+          .then((aiSnapshot) => {
+            const stampedSnapshot = {
+              ...aiSnapshot,
+              syncedCheckInDate: latestLabeled?.record.date,
+              syncedCheckInLabel: latestLabeled?.periodLabel,
+            };
+            setHubState((prev) => ({
+              ...prev,
+              groups: prev.groups.map((g) =>
+                g.id !== group.id
+                  ? g
+                  : {
+                      ...g,
+                      pupils: g.pupils.map((p) =>
+                        p.id === pupil.id ? { ...p, currentSnapshot: stampedSnapshot } : p
+                      ),
+                    }
+              ),
+            }));
+          })
+          .catch(() => {
+            // Fallback synced snapshot is already in place
+          });
+      });
+    }
   }
 
-  // What's New & Release Notes modal (auto-opens once when a new version deploys)
-  const [showWhatsNew, setShowWhatsNew] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem(LAST_SEEN_VERSION_KEY) !== __APP_VERSION__;
-    } catch {
-      return false;
-    }
-  });
+  // What's New & Release Notes modal (auto-opens once in Teacher Hub when a new version deploys)
+  const [showWhatsNew, setShowWhatsNew] = useState<boolean>(false);
 
   useEffect(() => {
-    if (showWhatsNew) {
-      try {
+    if (entryView !== "teacher") return;
+    try {
+      if (window.localStorage.getItem(LAST_SEEN_VERSION_KEY) !== __APP_VERSION__) {
+        setShowWhatsNew(true);
         window.localStorage.setItem(LAST_SEEN_VERSION_KEY, __APP_VERSION__);
-      } catch {
-        // Ignore storage errors
       }
+    } catch {
+      // Ignore storage errors
     }
-  }, [showWhatsNew]);
+  }, [entryView]);
 
   function handleCloseWhatsNew() {
     try {
@@ -844,10 +971,33 @@ export default function App() {
     groupId: string
   ): Promise<{ aiUpdated: boolean; updatedDays?: Weekday[]; aiError?: string }> {
     const nextAssessments = [...hubState.assessments, record];
-    setHubState((prev) => ({
-      ...prev,
-      assessments: [...prev.assessments, record],
-    }));
+    setHubState((prev) => {
+      const mergedAssessments = [...prev.assessments, record];
+      return {
+        ...prev,
+        assessments: mergedAssessments,
+        groups: prev.groups.map((g) =>
+          g.id !== groupId
+            ? g
+            : {
+                ...g,
+                pupils: g.pupils.map((p) => {
+                  if (p.id !== record.pupilId) return p;
+                  const analytics = computePupilAnalytics(
+                    p,
+                    g,
+                    mergedAssessments,
+                    prev.sessionLogs
+                  );
+                  return {
+                    ...p,
+                    currentSnapshot: buildFallbackPupilSnapshot(analytics),
+                  };
+                }),
+              }
+        ),
+      };
+    });
 
     const group = hubState.groups.find((g) => g.id === groupId);
     if (!group) return { aiUpdated: false, aiError: "Group not found." };
@@ -966,6 +1116,16 @@ export default function App() {
         allPupils: hubState.groups.flatMap((g) => g.pupils),
       });
 
+      const pupilAssessments = getPupilAssessments(pupilId, hubState.assessments);
+      const labeled = labelPupilAssessments(pupilAssessments);
+      const latestLabeled = labeled[labeled.length - 1] ?? null;
+
+      const stampedSnapshot = {
+        ...snapshot,
+        syncedCheckInDate: latestLabeled?.record.date,
+        syncedCheckInLabel: latestLabeled?.periodLabel,
+      };
+
       setHubState((prev) => ({
         ...prev,
         groups: prev.groups.map((g) =>
@@ -974,7 +1134,7 @@ export default function App() {
             : {
                 ...g,
                 pupils: g.pupils.map((p) =>
-                  p.id === pupilId ? { ...p, currentSnapshot: snapshot } : p
+                  p.id === pupilId ? { ...p, currentSnapshot: stampedSnapshot } : p
                 ),
               }
         ),
@@ -1056,10 +1216,27 @@ export default function App() {
 
   const activeTheme = TAB_THEMES[activeTab];
 
+  // Welcome Entry Landing Gate (Pupil Check-In vs Teacher Hub 6-digit PIN)
+  if (entryView === "welcome") {
+    return (
+      <WelcomeGate
+        version={__APP_VERSION__}
+        buildDate={__APP_BUILD_DATE__}
+        onSelectPupilCheckIn={handleEnterIpadMode}
+        onUnlockTeacherHub={() => setEntryView("teacher")}
+      />
+    );
+  }
+
   // When Pupil iPad Mode is active, hide all 6 tabs, teacher records, and Gemini buttons completely
   // (Zero class roster or group data is passed to the public pupil screen)
-  if (ipadModeActive) {
-    return <PupilIpadMode onExitIpadMode={handleExitIpadMode} />;
+  if (entryView === "pupil") {
+    return (
+      <PupilIpadMode
+        onExitToWelcome={handleSwitchToWelcome}
+        onExitToTeacherHub={handleExitIpadToTeacherHub}
+      />
+    );
   }
 
   return (
@@ -1105,16 +1282,36 @@ export default function App() {
               </button>
             </div>
 
-            {/* Pupil iPad Mode + Gemini Key + Auto-Backup File Linking + JSON Export/Import + Sample Data */}
+            {/* Welcome Lock + Pupil iPad Mode + Teacher PIN + Gemini Key + Auto-Backup + JSON Export/Import + Sample Data */}
             <div className="flex items-center gap-2 overflow-x-auto">
+              <button
+                type="button"
+                onClick={handleSwitchToWelcome}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-slate-100 text-xs font-bold text-slate-800 hover:bg-slate-200 transition-colors whitespace-nowrap shrink-0"
+                title="Switch to Welcome Screen / Lock Teacher Hub before handing this device to a pupil"
+              >
+                <Lock className="w-3.5 h-3.5 text-slate-700" />
+                Switch to Welcome
+              </button>
+
               <button
                 type="button"
                 onClick={handleEnterIpadMode}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-950 hover:bg-amber-100 transition-colors whitespace-nowrap shrink-0"
-                title="Lock this iPad into Pupil iPad Mode (hides all 6 tabs, teacher records, and Gemini API buttons behind Teacher PIN 1234)"
+                title="Lock this iPad into Pupil iPad Mode (hides all 6 tabs, teacher records, and Gemini API buttons behind your 6-digit Teacher PIN)"
               >
                 <Tablet className="w-3.5 h-3.5 text-amber-700" />
                 Pupil iPad Mode
+              </button>
+
+              <button
+                type="button"
+                onClick={openPinSettingsModal}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 text-xs font-semibold text-indigo-900 hover:bg-indigo-100 transition-colors whitespace-nowrap shrink-0"
+                title="Change your 6-digit Teacher PIN (default: 112233)"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-indigo-700" />
+                Change PIN
               </button>
 
               <button
@@ -1491,6 +1688,112 @@ export default function App() {
                   className="px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800"
                 >
                   Save Key Locally
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Change 6-Digit Teacher PIN Settings Modal */}
+      {showPinSettingsModal && (
+        <div className="no-print fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-indigo-700" />
+                Change 6-Digit Teacher PIN
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowPinSettingsModal(false)}
+                className="p-1 text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              This 6-digit PIN unlocks the <strong>Teacher Hub</strong> from the Welcome screen and unlocks frozen <strong>Pupil iPad Mode</strong> result screens on this device. Stored locally in this browser.
+              {getTeacherPin() === DEFAULT_TEACHER_PIN && (
+                <>
+                  {" "}
+                  Current default PIN: <span className="font-mono font-bold text-slate-800">{DEFAULT_TEACHER_PIN}</span>.
+                </>
+              )}
+            </p>
+            <form onSubmit={handleSaveNewTeacherPin} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Current 6-Digit PIN
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={currentPinDraft}
+                  onChange={(e) => {
+                    setPinSettingsError(null);
+                    setCurrentPinDraft(e.target.value.replace(/\D/g, "").slice(0, 6));
+                  }}
+                  placeholder="••••••"
+                  autoComplete="off"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 font-mono text-base tracking-[0.25em] focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  New 6-Digit PIN
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={newPinDraft}
+                  onChange={(e) => {
+                    setPinSettingsError(null);
+                    setNewPinDraft(e.target.value.replace(/\D/g, "").slice(0, 6));
+                  }}
+                  placeholder="6 digits (e.g. 246810)"
+                  autoComplete="off"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 font-mono text-base tracking-[0.25em] focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Confirm New 6-Digit PIN
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={confirmPinDraft}
+                  onChange={(e) => {
+                    setPinSettingsError(null);
+                    setConfirmPinDraft(e.target.value.replace(/\D/g, "").slice(0, 6));
+                  }}
+                  placeholder="Re-enter 6 digits"
+                  autoComplete="off"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 font-mono text-base tracking-[0.25em] focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                />
+              </div>
+              {pinSettingsError && (
+                <div className="px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+                  {pinSettingsError}
+                </div>
+              )}
+              <div className="flex justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowPinSettingsModal(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-indigo-700 text-white text-sm font-semibold hover:bg-indigo-800"
+                >
+                  Save New PIN
                 </button>
               </div>
             </form>

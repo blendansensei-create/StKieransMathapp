@@ -4,6 +4,28 @@ All notable updates to the **NI Numeracy Support Hub** are documented here in pl
 
 ---
 
+## v1.6 — Welcome Entry Gate & 6-Digit Teacher PIN, Short iPad Result Codes & Separated Progress Sections
+
+### What changed
+- **Welcome / Entry Landing Page (Pupil vs. Teacher Gate) & 6-Digit Teacher PIN**:
+  - Opening the app now presents a clean St Kieran's Primary School landing screen with two large cards: **Pupil Check-In** (launches **Pupil iPad Mode** directly with zero teacher tabs visible) and **Teacher Hub** (opens a 6-digit PIN keypad, default PIN `112233`).
+  - Added a **Switch to Welcome** lock button and a **Change PIN** button in the Teacher Hub header so you can safely lock the hub before handing a device to a pupil or customise your 6-digit Teacher PIN in `localStorage`.
+- **Short iPad Result Codes & Backwards-Compatible Importer**:
+  - Updated the frozen completion code on classroom iPads to a compact format `FIRSTNAMELASTINITIAL-YEARPERIOD-NMSD` (e.g. `ERINL-5B-1113` for Erin L., P5 Baseline, N=1, M=1, S=1, D=3, summed automatically out of 12) and widened the green code box with responsive text sizing so codes never clip on the right edge.
+  - Updated **Paste / Enter iPad Result Codes** to trim whitespace, ignore case, and accept both short codes (`ERINL-5B-1113`, `ERIN-L-5B-1113`) and legacy formats (`ERIN-L-6/12-P5B-N1M1S1D3`, `CONOR-8/10-20261216`) with a live preview table before clicking **Import iPad Results**.
+- **Clear Section A / B / C Separation on Pupil Progress Profiles**:
+  - **Section A — ANNUAL FORMAL TEST (GL Assessment PTM)**: Cool slate/indigo card displaying SAS, Stanine, vs. 100 Benchmark, weak strands, and the SAS Benchmark bar chart.
+  - **Section B — CLASSROOM CHECK-INS (12-Question Adaptive)**: Teal/amber card with a chronological table showing numbered periods (`Baseline 1 (18 Sep)`, `Baseline 2 (18 Dec)`), source badges (**iPad Import**, **Teacher Entry**, **Sample Data**), exact score & `N# · M# · S# · D#` strand breakdown, and an interactive **Strand Mastery Chart Switcher** with bold `Showing: ...` subtitle.
+  - **Section C — DAILY SESSION LOGS (Effort & Understanding)**: Dedicated card for attendance, effort/understanding trends, and recent session logs.
+  - **Synced Top Narrative Summary**: Displays a timestamp pill showing which check-in date it reflects and refreshes automatically whenever new iPad codes are imported (plus a **Refresh Summary** button).
+
+### Where to find it
+- **Welcome Gate & Change PIN**: Appears automatically on app open; click **Switch to Welcome** or **Change PIN** in the top-right Teacher Hub header anytime.
+- **Short iPad Result Codes**: Displayed automatically at the end of a pupil's iPad test; paste them in **PTM Check-in** → **Paste / Enter iPad Result Codes**.
+- **Separated Progress Sections & Strand Switcher**: Go to the **Progress** tab → select any pupil → toggle check-ins in the **CCEA NI Curriculum Strand Mastery & Process Gaps** header or click **Refresh Summary** on the top summary card.
+
+---
+
 ## v1.5 — Classroom Whiteboard Projector Theme, 4-Strand Interactive Visuals, P4–P7 Sample Data & In-App Update Guide
 
 ### What changed

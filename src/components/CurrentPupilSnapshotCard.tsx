@@ -1,13 +1,18 @@
 import React from "react";
-import { Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { CalendarClock, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { YEAR_GROUP_META } from "../types";
-import { PupilAnalytics, buildFallbackPupilSnapshot } from "../utils/analytics";
+import {
+  PupilAnalytics,
+  buildFallbackPupilSnapshot,
+  formatUKDate,
+} from "../utils/analytics";
 
 interface CurrentPupilSnapshotCardProps {
   analytics: PupilAnalytics;
   onRefreshSnapshot: (groupId: string, pupilId: string) => Promise<void>;
   refreshing: boolean;
   compact?: boolean;
+  latestCheckInLabel?: string;
 }
 
 export default function CurrentPupilSnapshotCard({
@@ -15,24 +20,66 @@ export default function CurrentPupilSnapshotCard({
   onRefreshSnapshot,
   refreshing,
   compact = false,
+  latestCheckInLabel,
 }: CurrentPupilSnapshotCardProps) {
-  const { pupil, group } = analytics;
+  const { pupil, group, latest } = analytics;
   const snapshot = pupil.currentSnapshot ?? buildFallbackPupilSnapshot(analytics);
   const yearMeta = YEAR_GROUP_META[pupil.yearGroup];
+
+  const reflectedDate =
+    snapshot.syncedCheckInDate ??
+    latest?.date ??
+    (snapshot.updatedAt ? snapshot.updatedAt.slice(0, 10) : undefined);
+
+  const reflectedLabel =
+    snapshot.syncedCheckInLabel ??
+    latestCheckInLabel ??
+    (reflectedDate ? formatUKDate(reflectedDate) : "Baseline profile");
+
+  const isOutOfDate = Boolean(
+    latest &&
+      snapshot.syncedCheckInDate &&
+      latest.date > snapshot.syncedCheckInDate
+  );
 
   return (
     <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-teal-800">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>
-              Current Pupil Snapshot · {pupil.name} ({yearMeta.label} / {yearMeta.ptmLevel})
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-teal-800">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>
+                Current Pupil Summary · {pupil.name} ({yearMeta.label} / {yearMeta.ptmLevel})
+              </span>
+            </div>
+
+            {/* Timestamp Pill showing which check-in date this narrative reflects */}
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                isOutOfDate
+                  ? "bg-amber-50 text-amber-900 border-amber-300"
+                  : "bg-teal-50 text-teal-900 border-teal-200"
+              }`}
+            >
+              <CalendarClock className="w-3 h-3 shrink-0" />
+              <span>
+                {reflectedDate
+                  ? `Reflects check-in: ${reflectedLabel} (${formatUKDate(reflectedDate)})`
+                  : "Reflects current baseline"}
+              </span>
             </span>
           </div>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            Synthesises GL PTM baseline, 12-question check-ins &amp; teacher logs ·{" "}
-            {snapshot.generatedByAI ? "Refreshed by Gemini" : "Auto-summary"}
+
+          <p className="text-[11px] text-slate-500">
+            Synthesises formal GL PTM baseline, 12-question adaptive check-ins &amp; daily session logs ·{" "}
+            {snapshot.generatedByAI ? "Refreshed by Gemini" : "Synced auto-summary"}
+            {isOutOfDate && (
+              <span className="text-amber-700 font-semibold">
+                {" "}
+                · Newer check-in recorded — click Refresh Summary
+              </span>
+            )}
           </p>
         </div>
 
@@ -47,7 +94,7 @@ export default function CurrentPupilSnapshotCard({
           ) : (
             <RefreshCw className="w-3.5 h-3.5 text-teal-700" />
           )}
-          {refreshing ? "Refreshing..." : "Refresh Snapshot"}
+          {refreshing ? "Refreshing..." : "Refresh Summary"}
         </button>
       </div>
 

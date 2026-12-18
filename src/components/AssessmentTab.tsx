@@ -336,6 +336,9 @@ export default function AssessmentTab({
           .filter((a) => !a.correct)
           .map((a) => `${a.question.strand} (${a.question.process}): ${a.question.prompt.slice(0, 65)}`);
 
+        const calcStrandHits = (strand: NIStrand) =>
+          nextAnswered.filter((a) => a.question.strand === strand && a.correct).length;
+
         const record: PTMAssessmentRecord = {
           id: `asm-${Date.now()}`,
           pupilId: activePupil.id,
@@ -347,10 +350,17 @@ export default function AssessmentTab({
           correctCount,
           totalQuestions: TOTAL_QUESTIONS,
           strandScores,
+          strandCounts: {
+            N: calcStrandHits("Number"),
+            M: calcStrandHits("Measures"),
+            S: calcStrandHits("Shape & Space"),
+            D: calcStrandHits("Handling Data"),
+          },
           processScores: {
             Fluency: calcProcessPct("Fluency"),
             Reasoning: calcProcessPct("Reasoning"),
           },
+          source: "Teacher Entry",
           missedTopics,
         };
 
@@ -666,7 +676,7 @@ export default function AssessmentTab({
           type="button"
           onClick={onEnterIpadMode}
           className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white text-amber-950 font-display font-bold text-sm hover:bg-amber-50 shadow-sm transition-colors whitespace-nowrap shrink-0"
-          title="Lock this iPad into Pupil iPad Mode (hides all teacher tabs, records, and AI controls behind Teacher PIN 1234)"
+          title="Lock this iPad into Pupil iPad Mode (hides all teacher tabs, records, and AI controls behind your 6-digit Teacher PIN)"
         >
           <Tablet className="w-4 h-4 text-amber-700" />
           Pupil iPad Mode
@@ -880,11 +890,19 @@ export default function AssessmentTab({
               </h2>
             </div>
             <p className="text-sm text-slate-600 mt-1">
-              Finished a whole-group iPad session? Paste all 7–10 single-line Result Codes below (one per line, e.g.{" "}
+              Finished a whole-group iPad session? Paste or type the short Result Codes below (one per line, e.g.{" "}
               <code className="font-mono text-xs bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 text-amber-950">
-                CALLUM-R-8/12-P4M-N2M2S2D2
+                ERINL-5B-1113
+              </code>{" "}
+              or{" "}
+              <code className="font-mono text-xs bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 text-amber-950">
+                ERIN-L-5B-1113
               </code>
-              ). Each pupil (including last initial) and their exact Baseline or Monthly period is matched automatically.
+              ). Also accepts legacy full codes like{" "}
+              <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 text-slate-700">
+                ERIN-L-6/12-P5B-N1M1S1D3
+              </code>
+              .
             </p>
           </div>
 
@@ -909,14 +927,14 @@ export default function AssessmentTab({
                 setIpadCodesInput(e.target.value);
                 setIpadImportNotice(null);
               }}
-              placeholder={`CALLUM-R-8/12-P4M-N2M2S2D2\nAOIFE-D-10/12-P4M-N3M2S3D2\nNIAMH-C-9/12-P4M-N2M3S2D2\nRORY-M-7/12-P4B-N2M1S2D2`}
+              placeholder={`ERINL-5B-1113\nCALLUMR-4M-2222\nAOIFED-4M-3232\nERIN-L-6/12-P5B-N1M1S1D3`}
               className="w-full p-3.5 rounded-xl border border-slate-300 bg-slate-50/50 font-mono text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-600 focus:bg-white"
               aria-label="Paste or enter iPad Result Codes"
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                <span title="Used only for legacy codes that do not include P4B / P4M">
+                <span title="Used only for legacy date-based codes that do not include 5B / 4M">
                   Fallback period:
                 </span>
                 {(["Monthly", "Baseline"] as AssessmentType[]).map((t) => (
@@ -957,24 +975,25 @@ export default function AssessmentTab({
             )}
 
             {parsedIpadRows.length === 0 ? (
-              <div className="p-6 rounded-xl border border-dashed border-amber-300/80 bg-amber-50/30 text-center text-xs text-slate-500">
-                Entered codes will preview here with automatic pupil matching (first name + last initial) and automatic{" "}
-                <span className="font-semibold text-slate-700">Baseline (B) / Monthly (M)</span>{" "}
-                period detection. Example:{" "}
-                <span className="font-mono font-bold text-slate-700">
-                  CALLUM-R-8/12-P4M-N2M2S2D2
-                </span>
-                .
+              <div className="p-6 rounded-xl border border-dashed border-amber-300/80 bg-amber-50/30 text-center text-xs text-slate-500 space-y-1.5">
+                <div>
+                  Entered codes will preview here with automatic pupil matching,{" "}
+                  <span className="font-semibold text-slate-700">Baseline (B) / Monthly (M)</span>{" "}
+                  detection, and 4-strand breakdown (N · M · S · D).
+                </div>
+                <div className="font-mono font-bold text-slate-700">
+                  Short: ERINL-5B-1113 · Legacy: ERIN-L-6/12-P5B-N1M1S1D3
+                </div>
               </div>
             ) : (
               <div className="border border-slate-200 rounded-xl overflow-x-auto">
                 <table className="w-full text-xs text-left">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                     <tr>
-                      <th className="py-2 px-3 font-bold">Result Code</th>
+                      <th className="py-2 px-3 font-bold">Decoded Code</th>
                       <th className="py-2 px-3 font-bold">Pupil Match</th>
                       <th className="py-2 px-3 font-bold">Period</th>
-                      <th className="py-2 px-3 font-bold">Score</th>
+                      <th className="py-2 px-3 font-bold">Score &amp; Strands</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -984,21 +1003,15 @@ export default function AssessmentTab({
                       const effectiveType = row.detectedAssessmentType ?? ipadImportType;
                       return (
                         <tr key={row.rowKey} className="bg-white">
-                          <td className="py-2 px-3 font-mono font-bold text-slate-900 whitespace-nowrap">
-                            <div>{row.rawInput}</div>
-                            {row.strandCounts && !row.error && (
-                              <div className="font-mono text-[10px] font-semibold text-slate-500 mt-0.5">
-                                N:{row.strandCounts.N} · M:{row.strandCounts.M} · S:
-                                {row.strandCounts.S} · D:{row.strandCounts.D}
-                              </div>
-                            )}
+                          <td className="py-2.5 px-3 font-mono font-bold text-slate-900 whitespace-nowrap">
+                            <div>{row.normalizedCode}</div>
                             {row.error && (
                               <div className="font-sans text-[11px] font-medium text-red-600 mt-0.5 whitespace-normal">
                                 {row.error}
                               </div>
                             )}
                           </td>
-                          <td className="py-2 px-3 min-w-[175px]">
+                          <td className="py-2.5 px-3 min-w-[175px]">
                             {row.error ? (
                               <span className="text-red-600 font-semibold">Invalid</span>
                             ) : (
@@ -1015,7 +1028,7 @@ export default function AssessmentTab({
                                     ? "border-emerald-300 bg-emerald-50/50 text-emerald-950"
                                     : "border-amber-400 bg-amber-50 text-amber-950"
                                 }`}
-                                aria-label={`Match pupil for ${row.rawInput}`}
+                                aria-label={`Match pupil for ${row.normalizedCode}`}
                               >
                                 <option value="">
                                   {row.ambiguousCandidateIds.length > 1
@@ -1030,7 +1043,7 @@ export default function AssessmentTab({
                               </select>
                             )}
                           </td>
-                          <td className="py-2 px-3 whitespace-nowrap">
+                          <td className="py-2.5 px-3 whitespace-nowrap">
                             {row.error ? (
                               "—"
                             ) : (
@@ -1053,10 +1066,22 @@ export default function AssessmentTab({
                               </span>
                             )}
                           </td>
-                          <td className="py-2 px-3 font-mono font-bold tabular-nums text-slate-800 whitespace-nowrap">
-                            {row.error
-                              ? "—"
-                              : `${row.correctCount}/${row.totalQuestions} (${row.accuracyPct}%)`}
+                          <td className="py-2.5 px-3 font-mono tabular-nums text-slate-800 whitespace-nowrap">
+                            {row.error ? (
+                              "—"
+                            ) : (
+                              <div>
+                                <div className="font-bold">
+                                  {row.correctCount}/{row.totalQuestions} · {row.accuracyPct}%
+                                </div>
+                                {row.strandCounts && (
+                                  <div className="text-[11px] font-semibold text-teal-800 mt-0.5">
+                                    N{row.strandCounts.N} · M{row.strandCounts.M} · S
+                                    {row.strandCounts.S} · D{row.strandCounts.D}
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </td>
                         </tr>
                       );

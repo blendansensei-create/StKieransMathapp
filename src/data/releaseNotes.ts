@@ -12,10 +12,41 @@ export interface ReleaseVersionEntry {
 
 export const RELEASE_NOTES: ReleaseVersionEntry[] = [
   {
+    version: "v1.6",
+    headline:
+      "Welcome Gate & 6-Digit Teacher PIN, Short iPad Result Codes & Redesigned Progress View",
+    tag: "Current",
+    items: [
+      {
+        whatChanged:
+          "Added a branded St Kieran's Primary School Welcome / Entry Landing Gate when opening the app with two large cards: Pupil Check-In (goes straight to the Pupil iPad Mode Join-Code screen with zero teacher tabs visible) and Teacher Hub (unlocked via a 6-digit Teacher PIN keypad, default PIN 112233). Added Switch to Welcome and Change PIN controls in the Teacher Hub top bar.",
+        whereToFind:
+          "Shown automatically when the app opens; return anytime by clicking Switch to Welcome in the top-right Teacher Hub header, or change your 6-digit PIN via Change PIN.",
+      },
+      {
+        whatChanged:
+          "Shortened the iPad completion Result Code to a compact, typo-resistant format (FIRSTNAMELASTINITIAL-YEARPERIOD-NMSD, e.g. ERINL-5B-1113 for Erin L., P5 Baseline, N1 · M1 · S1 · D3 = 6/12) with generous responsive padding so the green code card never clips on iPads. The Paste / Enter iPad Result Codes importer trims whitespace, handles uppercase/lowercase, and decodes both new short codes (ERINL-5B-1113) and legacy codes (ERIN-L-6/12-P5B-N1M1S1D3) with a clear preview table before importing.",
+        whereToFind:
+          "Completed automatically on classroom iPads in Pupil iPad Mode; paste codes back on your laptop in PTM Check-in → Paste / Enter iPad Result Codes.",
+      },
+      {
+        whatChanged:
+          "Clearly separated every pupil's Progress profile into three distinct bordered sections: Section A (ANNUAL FORMAL TEST — GL Assessment PTM & SAS 100 Benchmark), Section B (CLASSROOM CHECK-INS — 12-Question Adaptive table with numbered periods like Baseline 1 / Baseline 2, source badges for iPad Import / Teacher Entry / Sample Data, exact score & N·M·S·D counts), and Section C (DAILY SESSION LOGS — Effort & Understanding).",
+        whereToFind:
+          "Progress tab → select any pupil to view Sections A, B, and C cleanly separated.",
+      },
+      {
+        whatChanged:
+          "Added an interactive Strand Mastery Chart Switcher inside the CCEA NI Curriculum Strand Mastery & Process Gaps card (with a bold 'Showing: ...' subtitle) so you can toggle between any historical check-in, plus a synced check-in timestamp pill on the Top Narrative Summary that auto-refreshes whenever new iPad codes are imported.",
+        whereToFind:
+          "Progress tab → Section B (CCEA NI Curriculum Strand Mastery & Process Gaps header pills) and the top Current Pupil Snapshot card (includes Refresh Summary).",
+      },
+    ],
+  },
+  {
     version: "v1.5",
     headline:
       "Bright Classroom Whiteboard Projector, 4-Strand Visuals, P4–P7 Sample Data & Bulk PTM Import",
-    tag: "Current",
     items: [
       {
         whatChanged:

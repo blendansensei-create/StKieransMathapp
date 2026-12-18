@@ -1,4 +1,5 @@
 import {
+  AssessmentSource,
   LessonPlan,
   LessonVisualConfig,
   ManipulativeTool,
@@ -143,7 +144,81 @@ export function getPupilAssessments(
 ): PTMAssessmentRecord[] {
   return assessments
     .filter((a) => a.pupilId === pupilId)
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort((a, b) => {
+      const byDate = a.date.localeCompare(b.date);
+      if (byDate !== 0) return byDate;
+      return a.id.localeCompare(b.id);
+    });
+}
+
+export function inferAssessmentSource(record: PTMAssessmentRecord): AssessmentSource {
+  if (record.source) return record.source;
+  if (record.id.startsWith("asm-ipad-")) return "iPad Import";
+  if (/^asm-p\d+-/.test(record.id)) return "Sample Data";
+  return "Teacher Entry";
+}
+
+export function getRecordStrandCounts(record: PTMAssessmentRecord): {
+  N: number;
+  M: number;
+  S: number;
+  D: number;
+} {
+  if (record.strandCounts) return record.strandCounts;
+  const perStrand = Math.max(1, Math.round((record.totalQuestions || 12) / 4));
+  const toCount = (pct: number) =>
+    Math.max(0, Math.min(perStrand, Math.round((pct / 100) * perStrand)));
+  return {
+    N: toCount(record.strandScores.Number),
+    M: toCount(record.strandScores.Measures),
+    S: toCount(record.strandScores["Shape & Space"]),
+    D: toCount(record.strandScores["Handling Data"]),
+  };
+}
+
+export interface LabeledCheckInRecord {
+  record: PTMAssessmentRecord;
+  periodLabel: string; // e.g. "Baseline 1 (18 Sept)" or "Monthly (23 Nov)"
+  periodName: string; // e.g. "Baseline 1" or "Baseline 2" or "Monthly"
+  source: AssessmentSource;
+  accuracyPct: number;
+  strandCounts: { N: number; M: number; S: number; D: number };
+}
+
+/**
+ * Produces numbered period labels whenever a pupil has multiple check-ins of the same
+ * type (e.g., Baseline 1 (18 Sept), Baseline 2 (18 Dec)), alongside inferred source & counts.
+ */
+export function labelPupilAssessments(
+  records: PTMAssessmentRecord[]
+): LabeledCheckInRecord[] {
+  const ordered = [...records].sort((a, b) => {
+    const byDate = a.date.localeCompare(b.date);
+    if (byDate !== 0) return byDate;
+    return a.id.localeCompare(b.id);
+  });
+
+  const totalsByType: Record<string, number> = {};
+  ordered.forEach((rec) => {
+    totalsByType[rec.type] = (totalsByType[rec.type] ?? 0) + 1;
+  });
+
+  const seenByType: Record<string, number> = {};
+  return ordered.map((record) => {
+    seenByType[record.type] = (seenByType[record.type] ?? 0) + 1;
+    const countOfType = totalsByType[record.type] ?? 1;
+    const seq = seenByType[record.type];
+    const periodName = countOfType > 1 ? `${record.type} ${seq}` : record.type;
+    const periodLabel = `${periodName} (${formatShortDate(record.date)})`;
+    return {
+      record,
+      periodLabel,
+      periodName,
+      source: inferAssessmentSource(record),
+      accuracyPct: getAssessmentAccuracyPct(record),
+      strandCounts: getRecordStrandCounts(record),
+    };
+  });
 }
 
 export function getLessonForDay(group: SupportGroup, day: Weekday): LessonPlan {
@@ -698,6 +773,7 @@ export function buildStarterQuestionBank(
 export interface PupilAnalytics {
   pupil: Pupil;
   group: SupportGroup;
+  assessments: PTMAssessmentRecord[];
   baseline: PTMAssessmentRecord | null;
   latest: PTMAssessmentRecord | null;
   scoreGain: number | null;
@@ -822,6 +898,7 @@ export function computePupilAnalytics(
   return {
     pupil,
     group,
+    assessments: pupilAssessments,
     baseline,
     latest,
     scoreGain,
@@ -884,6 +961,9 @@ export function buildFallbackPupilSnapshot(analytics: PupilAnalytics): PupilSnap
     ? `Scaffold ${gl.weakStrands[0] ?? priorityGapStrand?.strand ?? "core number"} using concrete manipulatives; ${gl.notes}`
     : `Provide hands-on concrete modelling for ${priorityGapStrand?.strand ?? "Number"} before mini-whiteboard independent checks.`;
 
+  const labeledList = labelPupilAssessments(analytics.assessments);
+  const latestLabeled = labeledList[labeledList.length - 1] ?? null;
+
   return {
     narrative: `${glSentence} ${checkInSentence} ${logSentence}`,
     currentStrength,
@@ -891,6 +971,8 @@ export function buildFallbackPupilSnapshot(analytics: PupilAnalytics): PupilSnap
     nextSessionFocus,
     updatedAt: new Date().toISOString(),
     generatedByAI: false,
+    syncedCheckInDate: latest?.date,
+    syncedCheckInLabel: latestLabeled?.periodLabel,
   };
 }
 

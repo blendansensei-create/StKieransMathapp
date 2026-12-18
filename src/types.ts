@@ -320,6 +320,8 @@ export interface GLPtmBaseline {
   recordedDate: string; // YYYY-MM-DD
 }
 
+export type AssessmentSource = "iPad Import" | "Teacher Entry" | "Sample Data";
+
 export interface PupilSnapshot {
   narrative: string; // 3–4 sentence synthesis
   currentStrength: string;
@@ -327,6 +329,8 @@ export interface PupilSnapshot {
   nextSessionFocus: string;
   updatedAt: string;
   generatedByAI: boolean;
+  syncedCheckInDate?: string; // YYYY-MM-DD of latest check-in reflected
+  syncedCheckInLabel?: string; // e.g. "Baseline 2 (18 Dec)"
 }
 
 export interface PTMAssessmentRecord {
@@ -340,7 +344,10 @@ export interface PTMAssessmentRecord {
   correctCount: number;
   totalQuestions: number;
   strandScores: StrandScores;
+  strandCounts?: { N: number; M: number; S: number; D: number };
   processScores: ProcessScores;
+  source?: AssessmentSource;
+  rawCode?: string;
   missedTopics?: string[]; // Specific missed question prompts/strands for AI differentiation
   summaryNote?: string;
 }

@@ -6,6 +6,7 @@ import {
   Copy,
   Delete,
   History,
+  Home,
   KeyRound,
   Lock,
   LogOut,
@@ -20,10 +21,12 @@ import { PTM_QUESTION_BANK, PTMQuestion } from "../data/questionBank";
 import { NIStrand, StrandScores, YEAR_GROUP_META } from "../types";
 import { formatUKDate } from "../utils/analytics";
 import {
+  DEFAULT_TEACHER_PIN,
   IpadSafetyLogEntry,
   ParsedJoinCode,
   appendIpadSafetyLog,
   buildIpadResultCodes,
+  getTeacherPin,
   loadFrozenIpadResult,
   loadIpadSafetyLog,
   parsePupilJoinCode,
@@ -35,7 +38,8 @@ import QuestionVisualAid from "./QuestionVisualAid";
 import SchoolBadge from "./SchoolBadge";
 
 interface PupilIpadModeProps {
-  onExitIpadMode: () => void;
+  onExitToWelcome: () => void;
+  onExitToTeacherHub: () => void;
 }
 
 const TOTAL_QUESTIONS = 12;
@@ -81,7 +85,10 @@ function pickNextStaticQuestion(
 
 type PinPurpose = "controls" | "history";
 
-export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
+export default function PupilIpadMode({
+  onExitToWelcome,
+  onExitToTeacherHub,
+}: PupilIpadModeProps) {
   // Restore frozen result immediately if Safari was refreshed/reopened before Teacher PIN unlock
   const [frozenResult, setFrozenResult] = useState<IpadSafetyLogEntry | null>(
     loadFrozenIpadResult
@@ -110,13 +117,15 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
   const [answered, setAnswered] = useState<AnsweredItem[]>([]);
   const [tappedIdx, setTappedIdx] = useState<number | null>(null);
 
-  // Teacher PIN & Teacher Controls modals
+  // Teacher 6-Digit PIN & Teacher Controls modals
   const [pinModalPurpose, setPinModalPurpose] = useState<PinPurpose | null>(null);
   const [pinDraft, setPinDraft] = useState<string>("");
   const [pinError, setPinError] = useState<string | null>(null);
   const [showTeacherControls, setShowTeacherControls] = useState<boolean>(false);
   const [showHistoryModal, setShowHistoryModal] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const isDefaultPin = getTeacherPin() === DEFAULT_TEACHER_PIN;
 
   // Keep frozen result persisted across accidental reloads
   useEffect(() => {
@@ -131,7 +140,7 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
 
   function handlePinDigit(digit: string) {
     setPinError(null);
-    setPinDraft((prev) => (prev.length < 4 ? prev + digit : prev));
+    setPinDraft((prev) => (prev.length < 6 ? prev + digit : prev));
   }
 
   function handlePinBackspace() {
@@ -142,7 +151,7 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
   function handlePinSubmit(e?: React.FormEvent) {
     if (e) e.preventDefault();
     if (!verifyTeacherPin(pinDraft)) {
-      setPinError("Incorrect 4-digit Teacher PIN. Please try again.");
+      setPinError("Incorrect 6-digit Teacher PIN. Please try again.");
       setPinDraft("");
       return;
     }
@@ -158,9 +167,9 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
     }
   }
 
-  // Auto-submit when 4 digits are entered via touch keypad
+  // Auto-submit when 6 digits are entered via touch keypad
   useEffect(() => {
-    if (pinModalPurpose && pinDraft.length === 4) {
+    if (pinModalPurpose && pinDraft.length === 6) {
       if (verifyTeacherPin(pinDraft)) {
         const purpose = pinModalPurpose;
         setPinModalPurpose(null);
@@ -173,7 +182,7 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
           setShowTeacherControls(true);
         }
       } else {
-        setPinError("Incorrect 4-digit Teacher PIN. Please try again.");
+        setPinError("Incorrect 6-digit Teacher PIN. Please try again.");
         setPinDraft("");
       }
     }
@@ -184,7 +193,7 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
     const parsed = parsePupilJoinCode(joinCodeInput);
     if (!parsed) {
       setJoinCodeError(
-        'Check the whiteboard for your full Pupil Join Code, like "CALLUM-R-P4M" or "AOIFE-D-P5B".'
+        'Check the whiteboard for your full Pupil Join Code, like "ERIN-L-P5B" or "CALLUM-R-P4M".'
       );
       return;
     }
@@ -346,11 +355,18 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
     setScreen("entry");
   }
 
-  function handleTeacherExitCompletely() {
+  function handleTeacherExitToWelcome() {
     saveFrozenIpadResult(null);
     setFrozenResult(null);
     setShowTeacherControls(false);
-    onExitIpadMode();
+    onExitToWelcome();
+  }
+
+  function handleTeacherExitToHub() {
+    saveFrozenIpadResult(null);
+    setFrozenResult(null);
+    setShowTeacherControls(false);
+    onExitToTeacherHub();
   }
 
   function handleCopyText(text: string, id: string) {
@@ -419,8 +435,7 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
               className="bg-[#FFFBEB] border-2 border-amber-200/90 rounded-3xl p-6 sm:p-10 shadow-md space-y-6 text-[#1E293B]"
             >
               <div className="text-center space-y-2">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-100 text-[#0F766E] text-xs font-extrabold border border-teal-200">
-                  <SparkleBadge />
+                <div className="text-xs font-extrabold text-[#0F766E]">
                   12 Visual Maths Puzzles
                 </div>
                 <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1E293B]">
@@ -453,7 +468,7 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
                     setJoinCodeInput(e.target.value.toUpperCase());
                     setJoinCodeError(null);
                   }}
-                  placeholder="e.g. CALLUM-R-P4M"
+                  placeholder="e.g. ERIN-L-P5B"
                   className="w-full px-5 py-4 rounded-2xl border-2 border-sky-200 bg-white font-mono text-2xl sm:text-3xl font-extrabold tracking-wider text-center uppercase text-[#1E293B] placeholder:text-slate-300 focus:outline-none focus:border-[#14B8A6] focus:ring-2 focus:ring-teal-200 shadow-xs"
                 />
 
@@ -475,13 +490,13 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
                   <div className="text-center text-xs font-semibold text-slate-500">
                     Example codes:{" "}
                     <span className="font-mono font-bold text-slate-700">
+                      ERIN-L-P5B
+                    </span>{" "}
+                    (Baseline) or{" "}
+                    <span className="font-mono font-bold text-slate-700">
                       CALLUM-R-P4M
                     </span>{" "}
-                    (Monthly) or{" "}
-                    <span className="font-mono font-bold text-slate-700">
-                      AOIFE-D-P5B
-                    </span>{" "}
-                    (Baseline)
+                    (Monthly)
                   </div>
                 )}
 
@@ -537,11 +552,9 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="px-3 py-1.5 rounded-xl bg-white border border-sky-200 font-mono text-xs font-extrabold text-slate-700 shadow-xs">
-                    {activeJoin.joinCode}
-                  </span>
-                </div>
+                <span className="px-3 py-1.5 rounded-xl bg-white border border-sky-200 font-mono text-xs font-extrabold text-slate-700 shadow-xs">
+                  {activeJoin.joinCode}
+                </span>
               </div>
 
               {/* Progress Bar */}
@@ -597,8 +610,8 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
         {/* 3. FROZEN RESULT CODE SCREEN (CANNOT DISMISS WITHOUT PIN)       */}
         {/* =============================================================== */}
         {screen === "frozen" && frozenResult && (
-          <ClassroomBackdrop className="max-w-4xl w-full p-5 sm:p-8">
-            <div className="bg-[#FFFBEB] border-2 border-[#F59E0B]/80 rounded-3xl p-7 sm:p-12 text-center space-y-6 shadow-lg text-[#1E293B]">
+          <ClassroomBackdrop className="max-w-3xl w-full p-5 sm:p-8">
+            <div className="bg-[#FFFBEB] border-2 border-[#F59E0B]/80 rounded-3xl p-6 sm:p-11 text-center space-y-6 shadow-lg text-[#1E293B]">
               <div className="w-24 h-24 mx-auto rounded-full bg-amber-100 border-4 border-[#F59E0B] flex items-center justify-center shadow-sm">
                 <Star className="w-12 h-12 text-[#F59E0B] fill-[#F59E0B]" />
               </div>
@@ -612,16 +625,16 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
                 </p>
               </div>
 
-              {/* Single-Line High-Contrast Result Code Box (Never wraps awkwardly) */}
-              <div className="bg-white border-4 border-[#14B8A6] rounded-3xl px-4 py-6 sm:px-8 sm:py-8 shadow-md space-y-2.5">
-                <div className="text-xs font-extrabold uppercase tracking-widest text-slate-500">
+              {/* Short High-Contrast Result Code Box — generous padding, responsive font, zero right clipping */}
+              <div className="bg-emerald-50/70 border-4 border-emerald-500 rounded-3xl px-6 sm:px-10 py-6 sm:py-8 shadow-md space-y-2.5 max-w-full">
+                <div className="text-xs font-extrabold tracking-wide text-emerald-900">
                   Teacher Result Code ·{" "}
                   {frozenResult.assessmentType === "Baseline"
                     ? "Baseline Test"
                     : "Monthly Check-In"}
                 </div>
-                <div className="overflow-x-auto py-1">
-                  <div className="font-mono text-xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-[#1E293B] whitespace-nowrap select-all">
+                <div className="w-full overflow-x-auto py-1">
+                  <div className="text-2xl sm:text-3xl font-mono font-extrabold tracking-wider text-slate-950 whitespace-nowrap select-all px-2 inline-block">
                     {frozenResult.code}
                   </div>
                 </div>
@@ -640,7 +653,7 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
       </main>
 
       {/* ================================================================= */}
-      {/* TEACHER 4-DIGIT PIN MODAL                                         */}
+      {/* TEACHER 6-DIGIT PIN MODAL                                         */}
       {/* ================================================================= */}
       {pinModalPurpose && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
@@ -663,20 +676,25 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              Enter your 4-digit Teacher PIN to{" "}
+              Enter your 6-digit Teacher PIN to{" "}
               {pinModalPurpose === "history"
                 ? "view recent Result Codes saved on this iPad."
-                : "reset this iPad for the next pupil or exit Pupil iPad Mode."}{" "}
-              <span className="font-semibold text-slate-800">(Default PIN: 1234)</span>
+                : "reset this iPad for the next pupil or exit Pupil iPad Mode."}
+              {isDefaultPin && (
+                <span className="font-semibold text-slate-800">
+                  {" "}
+                  (Default PIN: {DEFAULT_TEACHER_PIN})
+                </span>
+              )}
             </p>
 
-            {/* 4-dot PIN display */}
+            {/* 6-dot PIN display */}
             <form onSubmit={handlePinSubmit} className="space-y-4">
-              <div className="flex items-center justify-center gap-3 py-1">
-                {[0, 1, 2, 3].map((idx) => (
+              <div className="flex items-center justify-center gap-2 py-1">
+                {[0, 1, 2, 3, 4, 5].map((idx) => (
                   <div
                     key={idx}
-                    className={`w-12 h-12 rounded-xl border-2 flex items-center justify-center font-mono text-2xl font-extrabold ${
+                    className={`w-10 h-11 rounded-xl border-2 flex items-center justify-center font-mono text-xl font-extrabold ${
                       pinDraft.length > idx
                         ? "border-emerald-600 bg-emerald-50 text-emerald-900"
                         : "border-slate-300 bg-slate-50 text-slate-300"
@@ -690,17 +708,17 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
               <input
                 type="password"
                 inputMode="numeric"
-                maxLength={4}
+                maxLength={6}
                 autoFocus
                 value={pinDraft}
                 onChange={(e) => {
-                  const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+                  const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
                   setPinError(null);
                   setPinDraft(digits);
                 }}
-                placeholder="Type 4-digit PIN"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-center font-mono text-base tracking-[0.4em] focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                aria-label="4-digit Teacher PIN"
+                placeholder="Type 6-digit PIN"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-center font-mono text-base tracking-[0.35em] focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                aria-label="6-digit Teacher PIN"
               />
 
               {pinError && (
@@ -771,11 +789,11 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
 
             {frozenResult && (
               <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
-                <div className="text-[11px] font-bold uppercase text-amber-900">
+                <div className="text-[11px] font-bold text-amber-900">
                   Current Pupil Result Code (Saved to iPad Log)
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs sm:text-sm font-extrabold text-slate-900 whitespace-nowrap overflow-x-auto">
+                  <span className="font-mono text-sm font-extrabold text-slate-900 whitespace-nowrap overflow-x-auto">
                     {frozenResult.code}
                   </span>
                   <button
@@ -824,11 +842,20 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
 
               <button
                 type="button"
-                onClick={handleTeacherExitCompletely}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-800 text-sm font-bold hover:bg-slate-50"
+                onClick={handleTeacherExitToHub}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-950 text-sm font-bold hover:bg-emerald-100"
               >
                 <LogOut className="w-4 h-4" />
-                Exit Pupil iPad Mode (Return to Teacher Hub)
+                Open Full Teacher Hub
+              </button>
+
+              <button
+                type="button"
+                onClick={handleTeacherExitToWelcome}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-800 text-sm font-bold hover:bg-slate-50"
+              >
+                <Home className="w-4 h-4" />
+                Return to Welcome Screen
               </button>
             </div>
           </div>
@@ -940,8 +967,4 @@ export default function PupilIpadMode({ onExitIpadMode }: PupilIpadModeProps) {
       )}
     </div>
   );
-}
-
-function SparkleBadge() {
-  return <span className="w-2 h-2 rounded-full bg-[#14B8A6] inline-block" />;
 }

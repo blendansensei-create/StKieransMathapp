@@ -13,7 +13,7 @@ export default defineConfig(() => {
 
   return {
     define: {
-      __APP_VERSION__: JSON.stringify('v1.5'),
+      __APP_VERSION__: JSON.stringify('v1.6'),
       __APP_BUILD_DATE__: JSON.stringify(buildDate),
     },
     plugins: [
