@@ -1,20 +1,23 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   BarChart3,
   BookOpen,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ChevronRight,
   ClipboardList,
   Hash,
   Layers,
-  Pause,
   PenTool,
-  Play,
   RotateCcw,
   Ruler,
   Shapes,
   Sparkles,
   SplitSquareHorizontal,
-  Timer,
+  Target,
+  Users,
   X,
 } from "lucide-react";
 import {
@@ -33,24 +36,18 @@ import {
   WEEKDAY_FULL_LABELS,
   Weekday,
 } from "../types";
-import {
-  formatVisualPreviewLabel,
-  getDefaultScheduledDay,
-  getLessonForDay,
-} from "../utils/analytics";
-import { formatMathUnits, getShortTopicTag } from "../utils/questionEnhancer";
+import { getDefaultScheduledDay, getLessonForDay } from "../utils/analytics";
 import {
   resolveHandsOnPlan,
   resolveShowMeQuestion,
   resolveWarmUpPlan,
 } from "../utils/lessonSessionFlow";
+import { formatMathUnits, getShortTopicTag } from "../utils/questionEnhancer";
 import { resolveDayQuestionBank } from "../utils/topicQuestionBanks";
-import ClassroomBackdrop from "./ClassroomBackdrop";
 import ClassroomToolsMenu from "./ClassroomToolsMenu";
 import InteractiveWarmUpStage from "./InteractiveWarmUpStage";
 import LessonNotesDrawer from "./LessonNotesDrawer";
 import LessonQuestionsPage from "./LessonQuestionsPage";
-import SchoolBadge from "./SchoolBadge";
 import { InteractiveDataVisualizerTool } from "./projector/HandlingDataTools";
 import {
   Base10MatTool,
@@ -93,45 +90,7 @@ interface ProjectorTabProps {
   onGenerateMoreQuestions: (groupId: string, day: Weekday) => Promise<void>;
 }
 
-type TimerStage = {
-  id: "warmup" | "handson" | "showme";
-  label: string;
-  seconds: number;
-  activePill: string;
-  inactivePill: string;
-  progressFill: string;
-};
-
-const TIMER_STAGES: TimerStage[] = [
-  {
-    id: "warmup",
-    label: "5m Warm-Up",
-    seconds: 5 * 60,
-    activePill: "bg-[#F59E0B] text-white border-[#D97706] shadow-sm",
-    inactivePill:
-      "bg-[#FFFBEB] text-[#1E293B] border-amber-200 hover:bg-amber-100/70",
-    progressFill: "bg-[#F59E0B]",
-  },
-  {
-    id: "handson",
-    label: "15m Hands-On",
-    seconds: 15 * 60,
-    activePill: "bg-[#14B8A6] text-white border-[#0D9488] shadow-sm",
-    inactivePill:
-      "bg-teal-50 text-[#1E293B] border-teal-200 hover:bg-teal-100/70",
-    progressFill: "bg-[#14B8A6]",
-  },
-  {
-    id: "showme",
-    label: "5m Show-Me",
-    seconds: 5 * 60,
-    activePill: "bg-[#F97316] text-white border-[#EA580C] shadow-sm",
-    inactivePill:
-      "bg-orange-50 text-[#1E293B] border-orange-200 hover:bg-orange-100/70",
-    progressFill: "bg-[#F97316]",
-  },
-];
-
+type LessonStep = "warmup" | "handson" | "showme";
 type WhiteboardMode = "off" | "split" | "full";
 
 const STRAND_ICONS: Record<NIStrand, React.ComponentType<{ className?: string }>> = {
@@ -141,63 +100,21 @@ const STRAND_ICONS: Record<NIStrand, React.ComponentType<{ className?: string }>
   "Handling Data": BarChart3,
 };
 
-const STRAND_CLASSROOM_STYLES: Record<
-  NIStrand,
-  {
-    activeBtn: string;
-    inactiveBtn: string;
-    activeSubTool: string;
-    kickerText: string;
-    dotInactive: string;
-    captionBox: string;
-  }
-> = {
-  Number: {
-    activeBtn:
-      "bg-[#F59E0B] text-white border-[#D97706] shadow-md shadow-amber-200/80",
-    inactiveBtn:
-      "bg-[#FFFBEB] text-[#92400E] border-[#F59E0B]/45 hover:bg-amber-100/80 shadow-xs",
-    activeSubTool: "bg-[#F59E0B] text-white border-[#D97706] shadow-xs",
-    kickerText: "text-[#B45309]",
-    dotInactive: "bg-[#F59E0B]",
-    captionBox: "bg-amber-50/90 border-amber-300 text-[#1E293B]",
-  },
-  Measures: {
-    activeBtn:
-      "bg-[#14B8A6] text-white border-[#0D9488] shadow-md shadow-teal-200/80",
-    inactiveBtn:
-      "bg-teal-50 text-[#115E59] border-[#14B8A6]/45 hover:bg-teal-100/80 shadow-xs",
-    activeSubTool: "bg-[#14B8A6] text-white border-[#0D9488] shadow-xs",
-    kickerText: "text-[#0F766E]",
-    dotInactive: "bg-[#14B8A6]",
-    captionBox: "bg-teal-50/90 border-teal-300 text-[#1E293B]",
-  },
-  "Shape & Space": {
-    activeBtn:
-      "bg-[#F97316] text-white border-[#EA580C] shadow-md shadow-orange-200/80",
-    inactiveBtn:
-      "bg-orange-50 text-[#9A3412] border-[#F97316]/45 hover:bg-orange-100/80 shadow-xs",
-    activeSubTool: "bg-[#F97316] text-white border-[#EA580C] shadow-xs",
-    kickerText: "text-[#C2410C]",
-    dotInactive: "bg-[#F97316]",
-    captionBox: "bg-orange-50/90 border-orange-300 text-[#1E293B]",
-  },
-  "Handling Data": {
-    activeBtn:
-      "bg-[#8B5CF6] text-white border-[#7C3AED] shadow-md shadow-violet-200/80",
-    inactiveBtn:
-      "bg-violet-50 text-[#5B21B6] border-[#8B5CF6]/45 hover:bg-violet-100/80 shadow-xs",
-    activeSubTool: "bg-[#8B5CF6] text-white border-[#7C3AED] shadow-xs",
-    kickerText: "text-[#6D28D9]",
-    dotInactive: "bg-[#8B5CF6]",
-    captionBox: "bg-violet-50/90 border-violet-300 text-[#1E293B]",
-  },
+const STRAND_ACCENT_TEXT: Record<NIStrand, string> = {
+  Number: "text-[#B45309]",
+  Measures: "text-[#0F766E]",
+  "Shape & Space": "text-[#C2410C]",
+  "Handling Data": "text-[#6D28D9]",
 };
 
-function formatMMSS(totalSeconds: number) {
-  const m = Math.floor(totalSeconds / 60);
-  const s = totalSeconds % 60;
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+function getCompactCardTopic(title: string, fallbackTag: string): string {
+  const clean = title.trim();
+  if (!clean) return fallbackTag;
+  if (clean.length <= 34) return clean;
+  // Prefer the core phrase before "&" or "(" if it keeps it clear
+  const beforeParen = clean.split("(")[0].trim();
+  if (beforeParen.length <= 34) return beforeParen;
+  return `${beforeParen.slice(0, 32).trim()}…`;
 }
 
 export default function ProjectorTab({
@@ -250,7 +167,6 @@ export default function ProjectorTab({
   }, [activeGroup, activeDayLesson, scheduledDays, effectiveDay, sessionLogs]);
 
   const activeStrand: NIStrand = TOOL_STRAND_MAP[activeTool] ?? "Number";
-  const activeStrandStyle = STRAND_CLASSROOM_STYLES[activeStrand];
 
   const resolvedVisualConfig: LessonVisualConfig | undefined = useMemo(() => {
     if (activeVisualConfig) return activeVisualConfig;
@@ -260,17 +176,43 @@ export default function ProjectorTab({
     return undefined;
   }, [activeVisualConfig, activeDayLesson, activeTool]);
 
+  // Default to Warm-Up on launch so lessons open straight into mental retrieval
+  const [lessonStep, setLessonStep] = useState<LessonStep>(
+    activeSubView === "questions" ? "showme" : "warmup"
+  );
+  const [showWeekStrip, setShowWeekStrip] = useState<boolean>(true);
+  const [showHandsOnBanner, setShowHandsOnBanner] = useState<boolean>(true);
   const [whiteboardMode, setWhiteboardMode] = useState<WhiteboardMode>("off");
-  // Lesson Notes slide-over drawer defaults to CLOSED on launch so the visual stays front and centre
   const [showLessonNotes, setShowLessonNotes] = useState<boolean>(false);
-
-  // Guided 3-Part Session Flow states
-  const [warmUpActive, setWarmUpActive] = useState<boolean>(false);
-  const [showHandsOnPromptStrip, setShowHandsOnPromptStrip] = useState<boolean>(false);
+  const [visualMenuOpen, setVisualMenuOpen] = useState<boolean>(false);
   const [launchShowMeRequest, setLaunchShowMeRequest] = useState<{
     token: number;
     fullScreen?: boolean;
   } | null>(null);
+
+  const visualMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Close Switch Visual pull-down on outside click or Escape
+  useEffect(() => {
+    if (!visualMenuOpen) return;
+    function handleOutsideClick(e: MouseEvent) {
+      if (
+        visualMenuRef.current &&
+        !visualMenuRef.current.contains(e.target as Node)
+      ) {
+        setVisualMenuOpen(false);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setVisualMenuOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [visualMenuOpen]);
 
   const dayIdx = Math.max(0, scheduledDays.indexOf(effectiveDay));
 
@@ -289,47 +231,20 @@ export default function ProjectorTab({
     return resolveShowMeQuestion(activeGroup, activeDayLesson, activeQuestionBank);
   }, [activeGroup, activeDayLesson, activeQuestionBank]);
 
-  // Classroom Countdown Timer state
-  const [stageId, setStageId] = useState<TimerStage["id"]>("handson");
-  const [secondsLeft, setSecondsLeft] = useState<number>(15 * 60);
-  const [timerRunning, setTimerRunning] = useState<boolean>(false);
-
-  const currentStage =
-    TIMER_STAGES.find((s) => s.id === stageId) ?? TIMER_STAGES[0];
-
-  useEffect(() => {
-    if (!timerRunning) return;
-    const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [timerRunning]);
-
   function launchWarmUp() {
-    setStageId("warmup");
-    setSecondsLeft(5 * 60);
-    setTimerRunning(false);
     setShowLessonNotes(false);
-    setWarmUpActive(true);
-    setShowHandsOnPromptStrip(false);
+    setVisualMenuOpen(false);
     setLaunchShowMeRequest(null);
+    setLessonStep("warmup");
     onChangeSubView("visual");
   }
 
   function launchHandsOn() {
-    setStageId("handson");
-    setSecondsLeft(15 * 60);
-    setTimerRunning(false);
     setShowLessonNotes(false);
-    setWarmUpActive(false);
-    setShowHandsOnPromptStrip(true);
+    setVisualMenuOpen(false);
     setLaunchShowMeRequest(null);
+    setLessonStep("handson");
+    setShowHandsOnBanner(true);
     if (whiteboardMode === "full") setWhiteboardMode("off");
     onChangeSubView("visual");
     if (activeDayLesson) {
@@ -337,31 +252,28 @@ export default function ProjectorTab({
     }
   }
 
-  function launchShowMe() {
-    setStageId("showme");
-    setSecondsLeft(5 * 60);
-    setTimerRunning(false);
+  function launchShowMe(openFullScreen = false) {
     setShowLessonNotes(false);
-    setWarmUpActive(false);
-    setShowHandsOnPromptStrip(false);
+    setVisualMenuOpen(false);
+    setLessonStep("showme");
     onChangeSubView("questions");
-    setLaunchShowMeRequest({ token: Date.now(), fullScreen: true });
+    setLaunchShowMeRequest({ token: Date.now(), fullScreen: openFullScreen });
   }
 
-  function selectStage(stage: TimerStage) {
-    if (stage.id === "warmup") {
-      launchWarmUp();
-    } else if (stage.id === "handson") {
+  function handleNextStep() {
+    if (activeSubView === "visual" && lessonStep === "warmup") {
       launchHandsOn();
-    } else {
-      launchShowMe();
+    } else if (activeSubView === "visual") {
+      launchShowMe(false);
     }
   }
 
   function handleGroupSwitch(groupId: string) {
-    setWarmUpActive(false);
-    setShowHandsOnPromptStrip(false);
     setLaunchShowMeRequest(null);
+    setVisualMenuOpen(false);
+    setLessonStep("warmup");
+    setShowHandsOnBanner(true);
+    onChangeSubView("visual");
     onSelectGroup(groupId);
     const nextGroup = groups.find((g) => g.id === groupId);
     if (nextGroup) {
@@ -376,9 +288,11 @@ export default function ProjectorTab({
   }
 
   function handleDaySwitch(day: Weekday) {
-    setWarmUpActive(false);
-    setShowHandsOnPromptStrip(false);
     setLaunchShowMeRequest(null);
+    setVisualMenuOpen(false);
+    setLessonStep("warmup");
+    setShowHandsOnBanner(true);
+    onChangeSubView("visual");
     onSelectDay(day);
     if (activeGroup) {
       const lesson = getLessonForDay(activeGroup, day);
@@ -386,28 +300,11 @@ export default function ProjectorTab({
     }
   }
 
-  function handleStrandSelect(strand: NIStrand) {
-    if (whiteboardMode === "full") setWhiteboardMode("off");
-    if (
-      activeDayLesson &&
-      TOOL_STRAND_MAP[activeDayLesson.recommendedTool] === strand
-    ) {
-      onSelectTool(activeDayLesson.recommendedTool, activeDayLesson.visualConfig);
-      return;
-    }
-    const firstInStrand = TOOLS_BY_STRAND[strand][0];
-    onSelectTool(firstInStrand, undefined);
-  }
-
   const totalBankCount = activeQuestionBank
     ? activeQuestionBank.warmupRetrieval.length +
       activeQuestionBank.coreFocus.length +
       activeQuestionBank.stretchReasoning.length
     : 0;
-
-  const timerPct = Math.round(
-    ((currentStage.seconds - secondsLeft) / currentStage.seconds) * 100
-  );
 
   const isShowingLessonTool =
     activeDayLesson !== null && activeDayLesson.recommendedTool === activeTool;
@@ -420,72 +317,186 @@ export default function ProjectorTab({
     ? getShortTopicTag(activeDayLesson)
     : activeStrand;
 
-  return (
-    <ClassroomBackdrop className="p-3.5 sm:p-5 lg:p-6">
-      <div className="space-y-4 text-[#1E293B] min-w-0 max-w-full">
-        {/* Slim Pinned Active Lesson Header Bar (Visible across Visual, Questions & Lesson Notes) */}
-        <div className="sticky top-2 z-20 bg-[#FFFBEB]/95 backdrop-blur-sm border-2 border-amber-200/95 rounded-2xl px-3.5 sm:px-5 py-3 shadow-md min-w-0 max-w-full">
-          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0">
-            {/* Left: Active Lesson Context (Day & Session · Lesson Title · Short Topic Tag) */}
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-[200px] flex-1">
-              <div className="rounded-full bg-white p-0.5 shadow-2xs border border-amber-200 shrink-0 hidden sm:block">
-                <SchoolBadge className="w-9 h-9 shrink-0" />
-              </div>
+  const isWarmUpView = activeSubView === "visual" && lessonStep === "warmup";
+  const isHandsOnView = activeSubView === "visual" && lessonStep !== "warmup";
+  const isQuestionsView = activeSubView === "questions";
 
-              <div className="min-w-0 flex-1">
-                {activeGroup && activeDayLesson ? (
-                  <>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-extrabold">
-                      <span className="text-[#0F766E] whitespace-nowrap">
-                        {effectiveDay} · Session {sessionNumber}
-                      </span>
-                      <span aria-hidden="true" className="text-slate-400">
-                        ·
-                      </span>
-                      <span className="text-[#B45309] whitespace-nowrap">
-                        {shortTopicTag}
-                      </span>
-                      <span aria-hidden="true" className="text-slate-400 hidden md:inline">
-                        ·
-                      </span>
-                      <span className="text-slate-600 font-bold hidden md:inline truncate">
-                        {activeGroup.name}
-                      </span>
-                    </div>
-                    <h1
-                      className="font-display text-base sm:text-lg lg:text-xl font-extrabold text-[#1E293B] truncate leading-tight"
-                      title={activeDayLesson.title}
+  return (
+    <div className="bg-[#F8FAFC] rounded-2xl border border-slate-200 p-4 sm:p-5 lg:p-6 text-[#1E293B] min-w-0 max-w-full">
+      <div className="space-y-4 min-w-0 max-w-full">
+        {/* 1. PROMINENT CLASS SELECTOR & COLLAPSIBLE MINI WEEKLY PLANNER STRIP */}
+        <section
+          aria-label="Class selector and weekly lesson strip"
+          className="bg-white border border-slate-200 rounded-xl px-4 py-3 space-y-3 min-w-0 max-w-full"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
+              <label
+                htmlFor="lessons-group-select"
+                className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-500 whitespace-nowrap"
+              >
+                <Users className="w-4 h-4 text-[#0F766E] shrink-0" />
+                Class
+              </label>
+
+              {groups.length > 0 && (
+                <select
+                  id="lessons-group-select"
+                  value={activeGroup?.id ?? ""}
+                  onChange={(e) => handleGroupSwitch(e.target.value)}
+                  className="min-w-[210px] max-w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-[#F8FAFC] font-display font-extrabold text-sm sm:text-base text-[#1E293B] hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F766E] focus:bg-white transition-colors"
+                  aria-label="Select support group"
+                >
+                  {groups.map((g) => (
+                    <option
+                      key={g.id}
+                      value={g.id}
+                      className="bg-white text-[#1E293B]"
                     >
-                      {activeDayLesson.title}
-                    </h1>
-                  </>
-                ) : (
-                  <h1 className="font-display text-lg font-extrabold text-[#1E293B]">
-                    Lessons Whiteboard
-                  </h1>
-                )}
-              </div>
+                      {g.name} · {g.timeSlot}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {activeGroup && !showWeekStrip && (
+                <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden sm:inline">
+                  {effectiveDay} · Session {sessionNumber} of {scheduledDays.length}
+                </span>
+              )}
             </div>
 
-            {/* Right: Clean Sub-View Tabs: Visual | Questions | Lesson Notes + Quick Classroom Tools */}
+            {activeGroup && (
+              <button
+                type="button"
+                onClick={() => setShowWeekStrip((open) => !open)}
+                aria-expanded={showWeekStrip}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-[#F8FAFC] text-xs font-bold text-slate-700 hover:bg-slate-100 hover:text-[#1E293B] transition-colors whitespace-nowrap shrink-0"
+              >
+                <CalendarDays className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />
+                {showWeekStrip ? "Hide Week" : "Change Lesson"}
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform ${
+                    showWeekStrip ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+            )}
+          </div>
+
+          {/* Mini Weekly Planner Strip (Clickable compact day cards) */}
+          {activeGroup && showWeekStrip && (
+            <div
+              className={`grid gap-2 pt-2.5 border-t border-slate-100 ${
+                scheduledDays.length === 2
+                  ? "grid-cols-1 sm:grid-cols-2"
+                  : "grid-cols-1 sm:grid-cols-3"
+              }`}
+              role="group"
+              aria-label="This week's scheduled lessons"
+            >
+              {scheduledDays.map((day, idx) => {
+                const dayLesson = getLessonForDay(activeGroup, day);
+                const dayTag = getShortTopicTag(dayLesson);
+                const active = day === effectiveDay;
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => handleDaySwitch(day)}
+                    aria-pressed={active}
+                    className={`group text-left rounded-xl border px-3.5 py-2.5 transition-all min-w-0 ${
+                      active
+                        ? "bg-[#1E293B] border-[#1E293B] text-white"
+                        : "bg-[#F8FAFC] border-slate-200 text-[#1E293B] hover:bg-slate-100/90 hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                      <span
+                        className={
+                          active ? "text-teal-300" : "text-[#0F766E]"
+                        }
+                      >
+                        {day} · Session {idx + 1}
+                      </span>
+                      <span
+                        className={`truncate ${
+                          active ? "text-slate-300" : "text-slate-500"
+                        }`}
+                      >
+                        {dayTag.includes("·")
+                          ? dayTag.split("·")[1].trim()
+                          : dayTag}
+                      </span>
+                    </div>
+                    <div
+                      className={`mt-0.5 font-display text-xs sm:text-sm font-extrabold truncate ${
+                        active ? "text-white" : "text-[#1E293B]"
+                      }`}
+                      title={dayLesson.title}
+                    >
+                      {formatMathUnits(
+                        getCompactCardTopic(dayLesson.title, dayTag)
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* 2. ONE SLIM STICKY TEACHING BAR (Title + Accurate Topic Tag + Visual | Questions | Lesson Notes | Tools) */}
+        <div className="sticky top-2 z-20 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-xl px-4 py-2.5 shadow-xs min-w-0 max-w-full">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 min-w-0">
+            {/* Left: Active Lesson Title & Unboxed Topic Metadata */}
+            <div className="min-w-[200px] flex-1">
+              {activeGroup && activeDayLesson ? (
+                <>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-bold">
+                    <span className="text-[#0F766E] whitespace-nowrap">
+                      {effectiveDay} · Session {sessionNumber}
+                    </span>
+                    <span aria-hidden="true" className="text-slate-300">
+                      ·
+                    </span>
+                    <span className="text-slate-600 whitespace-nowrap">
+                      {shortTopicTag}
+                    </span>
+                  </div>
+                  <h1
+                    className="font-display text-base sm:text-lg font-extrabold text-[#1E293B] truncate leading-tight"
+                    title={activeDayLesson.title}
+                  >
+                    {formatMathUnits(activeDayLesson.title)}
+                  </h1>
+                </>
+              ) : (
+                <h1 className="font-display text-lg font-extrabold text-[#1E293B]">
+                  Lessons Whiteboard
+                </h1>
+              )}
+            </div>
+
+            {/* Right: Sub-Tabs (Visual | Questions | Lesson Notes | Tools) */}
             <div className="flex flex-wrap items-center gap-2 max-w-full">
               <div
-                className="flex flex-wrap items-center gap-1 p-1 bg-white border-2 border-sky-200 rounded-2xl shadow-2xs max-w-full"
+                className="flex flex-wrap items-center gap-1 p-1 bg-[#F8FAFC] border border-slate-200 rounded-xl max-w-full"
                 role="tablist"
                 aria-label="Lesson workspace sub-views"
               >
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={activeSubView === "visual" && !warmUpActive}
+                  aria-selected={isHandsOnView}
                   onClick={() => {
-                    setWarmUpActive(false);
+                    setLessonStep("handson");
                     onChangeSubView("visual");
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
-                    activeSubView === "visual" && !warmUpActive
-                      ? "bg-[#1E293B] text-white shadow-sm"
-                      : "text-[#1E293B] hover:bg-sky-50"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                    isHandsOnView
+                      ? "bg-[#1E293B] text-white"
+                      : "text-[#1E293B] hover:bg-white"
                   }`}
                 >
                   <Layers className="w-4 h-4 shrink-0" />
@@ -495,15 +506,15 @@ export default function ProjectorTab({
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={activeSubView === "questions"}
+                  aria-selected={isQuestionsView}
                   onClick={() => {
-                    setWarmUpActive(false);
+                    setLessonStep("showme");
                     onChangeSubView("questions");
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
-                    activeSubView === "questions"
-                      ? "bg-[#1E293B] text-white shadow-sm"
-                      : "text-[#1E293B] hover:bg-sky-50"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                    isQuestionsView
+                      ? "bg-[#1E293B] text-white"
+                      : "text-[#1E293B] hover:bg-white"
                   }`}
                 >
                   <BookOpen className="w-4 h-4 shrink-0" />
@@ -511,9 +522,7 @@ export default function ProjectorTab({
                   {totalBankCount > 0 && (
                     <span
                       className={`font-mono text-xs tabular-nums ${
-                        activeSubView === "questions"
-                          ? "text-teal-300"
-                          : "text-slate-500"
+                        isQuestionsView ? "text-teal-300" : "text-slate-500"
                       }`}
                     >
                       ({totalBankCount})
@@ -526,10 +535,10 @@ export default function ProjectorTab({
                     type="button"
                     aria-expanded={showLessonNotes}
                     onClick={() => setShowLessonNotes((open) => !open)}
-                    className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
                       showLessonNotes
-                        ? "bg-[#0F766E] text-white shadow-sm"
-                        : "text-[#0F766E] hover:bg-teal-50"
+                        ? "bg-[#0F766E] text-white"
+                        : "text-[#0F766E] hover:bg-white"
                     }`}
                   >
                     <ClipboardList className="w-4 h-4 shrink-0" />
@@ -547,188 +556,289 @@ export default function ProjectorTab({
           </div>
         </div>
 
-        {/* Clean Session Switcher & Classroom Countdown Timer Row */}
-        <div className="bg-white/95 border-2 border-amber-200/80 rounded-2xl px-3.5 sm:px-4 py-3 shadow-xs space-y-2.5 min-w-0 max-w-full">
-          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0">
-            {/* Group Selector + Scheduled Day Selector */}
-            <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-              {groups.length > 0 && (
-                <select
-                  value={activeGroup?.id ?? ""}
-                  onChange={(e) => handleGroupSwitch(e.target.value)}
-                  className="max-w-full min-w-0 px-3 py-2 rounded-xl border-2 border-sky-200 bg-[#FFFBEB]/60 font-display font-bold text-xs sm:text-sm text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#14B8A6]"
-                  aria-label="Select support group"
-                >
-                  {groups.map((g) => (
-                    <option key={g.id} value={g.id} className="bg-white text-[#1E293B]">
-                      {g.name} ({g.timeSlot})
-                    </option>
-                  ))}
-                </select>
-              )}
+        {/* 3. LINEAR 3-PART SESSION FLOW + VISUAL CONTROLS BAR (No Timer · Compact Switch Visual Pull-Down) */}
+        <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5 min-w-0 max-w-full">
+          {/* Linear Progression: Warm-Up → Hands-On → Show-Me + Next → */}
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <button
+              type="button"
+              onClick={launchWarmUp}
+              aria-current={isWarmUpView ? "step" : undefined}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                isWarmUpView
+                  ? "bg-[#F59E0B] text-white"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-[#1E293B]"
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              Warm-Up
+            </button>
 
-              {activeGroup && (
-                <div
-                  className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-50 border border-sky-200 rounded-xl max-w-full"
-                  role="group"
-                  aria-label="Select scheduled session day"
-                >
-                  {scheduledDays.map((day, idx) => {
-                    const active = day === effectiveDay;
-                    return (
-                      <button
-                        key={day}
-                        type="button"
-                        onClick={() => handleDaySwitch(day)}
-                        className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all whitespace-nowrap ${
-                          active
-                            ? "bg-sky-600 text-white shadow-xs"
-                            : "text-[#1E293B] hover:bg-sky-50"
-                        }`}
-                        title={`${WEEKDAY_FULL_LABELS[day]} · Session ${idx + 1}`}
-                      >
-                        {day}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
 
-            {/* Compact Classroom Countdown Timer */}
-            <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {TIMER_STAGES.map((st) => {
-                  const isActiveStage = stageId === st.id;
-                  return (
-                    <button
-                      key={st.id}
-                      type="button"
-                      onClick={() => selectStage(st)}
-                      className={`px-2.5 py-1.5 rounded-xl border text-xs font-extrabold transition-all whitespace-nowrap ${
-                        isActiveStage ? st.activePill : st.inactivePill
-                      }`}
-                    >
-                      {st.label}
-                    </button>
-                  );
-                })}
-              </div>
+            <button
+              type="button"
+              onClick={launchHandsOn}
+              aria-current={isHandsOnView ? "step" : undefined}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                isHandsOnView
+                  ? "bg-[#0F766E] text-white"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-[#1E293B]"
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5 shrink-0" />
+              Hands-On
+            </button>
 
-              <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 py-1 rounded-xl bg-slate-50/90 border border-sky-200 shrink-0">
-                <Timer className="w-4 h-4 text-[#14B8A6] shrink-0" />
-                <span
-                  className={`font-mono text-lg sm:text-xl font-extrabold tabular-nums ${
-                    secondsLeft === 0
-                      ? "text-[#D97706]"
-                      : secondsLeft <= 30
-                      ? "text-rose-600"
-                      : "text-[#1E293B]"
-                  }`}
-                >
-                  {formatMMSS(secondsLeft)}
-                </span>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+
+            <button
+              type="button"
+              onClick={() => launchShowMe(false)}
+              aria-current={isQuestionsView ? "step" : undefined}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                isQuestionsView
+                  ? "bg-[#EA580C] text-white"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-[#1E293B]"
+              }`}
+            >
+              <Target className="w-3.5 h-3.5 shrink-0" />
+              Show-Me
+            </button>
+
+            {!isQuestionsView && (
+              <button
+                type="button"
+                onClick={handleNextStep}
+                className="ml-1 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-[#F8FAFC] text-xs font-bold text-[#1E293B] hover:bg-slate-100 transition-colors whitespace-nowrap"
+              >
+                Next
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            )}
+          </div>
+
+          {/* Right Controls (when in Visual / Hands-On): Switch Visual ▾ · Return to [Day] Visual · Whiteboard Segmented Toggle */}
+          {isHandsOnView && (
+            <div className="flex flex-wrap items-center gap-2 max-w-full">
+              {/* Compact Switch Visual Pull-Down Menu grouped by CCEA Strand */}
+              <div className="relative" ref={visualMenuRef}>
                 <button
                   type="button"
-                  onClick={() => setTimerRunning((r) => !r)}
-                  className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-white transition-all shadow-sm shrink-0 ${
-                    timerRunning
-                      ? "bg-[#F59E0B] hover:bg-[#D97706]"
-                      : "bg-emerald-500 hover:bg-emerald-600"
+                  onClick={() => setVisualMenuOpen((o) => !o)}
+                  aria-expanded={visualMenuOpen}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                    visualMenuOpen
+                      ? "bg-[#1E293B] text-white border-[#1E293B]"
+                      : "bg-[#F8FAFC] text-[#1E293B] border-slate-300 hover:bg-slate-100"
                   }`}
-                  aria-label={timerRunning ? "Pause timer" : "Start timer"}
-                  title={timerRunning ? "Pause timer" : "Start timer"}
                 >
-                  {timerRunning ? (
-                    <Pause className="w-4 h-4 fill-current" />
-                  ) : (
-                    <Play className="w-4 h-4 fill-current ml-0.5" />
-                  )}
+                  <Layers className="w-3.5 h-3.5 shrink-0" />
+                  Switch Visual
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform ${
+                      visualMenuOpen ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
+
+                {visualMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-80 sm:w-96 max-h-[70vh] overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-xl p-3 z-40 space-y-3 text-left"
+                  >
+                    <div className="flex items-center justify-between px-1 pb-1.5 border-b border-slate-100">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                        CCEA Interactive Visuals
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        {TOOL_SHORT_LABELS[activeTool]}
+                      </span>
+                    </div>
+
+                    {CCEA_STRANDS.map((strand) => {
+                      const StrandIcon = STRAND_ICONS[strand];
+                      return (
+                        <div key={strand} className="space-y-1">
+                          <div
+                            className={`px-2 py-0.5 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider ${STRAND_ACCENT_TEXT[strand]}`}
+                          >
+                            <StrandIcon className="w-3.5 h-3.5 shrink-0" />
+                            {strand}
+                          </div>
+                          <div className="grid grid-cols-1 gap-0.5">
+                            {TOOLS_BY_STRAND[strand].map((toolId) => {
+                              const isSelected = activeTool === toolId;
+                              const isLessonDefault =
+                                activeDayLesson?.recommendedTool === toolId;
+                              return (
+                                <button
+                                  key={toolId}
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    const cfg = isLessonDefault
+                                      ? activeDayLesson?.visualConfig
+                                      : undefined;
+                                    onSelectTool(toolId, cfg);
+                                    if (whiteboardMode === "full") {
+                                      setWhiteboardMode("off");
+                                    }
+                                    setVisualMenuOpen(false);
+                                  }}
+                                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors text-left ${
+                                    isSelected
+                                      ? "bg-[#1E293B] text-white"
+                                      : "text-[#1E293B] hover:bg-slate-100"
+                                  }`}
+                                >
+                                  <span className="truncate">
+                                    {TOOL_LABELS[toolId]}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1.5 shrink-0">
+                                    {isLessonDefault && (
+                                      <span
+                                        className={`text-[10px] font-extrabold uppercase tracking-wide ${
+                                          isSelected
+                                            ? "text-teal-300"
+                                            : "text-[#0F766E]"
+                                        }`}
+                                      >
+                                        {effectiveDay} Default
+                                      </span>
+                                    )}
+                                    {isSelected && (
+                                      <Check className="w-3.5 h-3.5 shrink-0" />
+                                    )}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Only show Return to [Day] Visual when switched away from default */}
+              {activeDayLesson && !isShowingLessonTool && (
                 <button
                   type="button"
                   onClick={() => {
-                    setTimerRunning(false);
-                    setSecondsLeft(currentStage.seconds);
+                    onSelectTool(
+                      activeDayLesson.recommendedTool,
+                      activeDayLesson.visualConfig
+                    );
+                    if (whiteboardMode === "full") setWhiteboardMode("off");
                   }}
-                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-sky-200 bg-white text-[#1E293B] flex items-center justify-center hover:bg-sky-50 transition-colors shrink-0"
-                  aria-label="Reset timer"
-                  title="Reset timer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-xs font-extrabold text-[#92400E] hover:bg-amber-100 transition-colors whitespace-nowrap"
                 >
-                  <RotateCcw className="w-4 h-4" />
+                  <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                  Return to {effectiveDay} Visual
+                </button>
+              )}
+
+              {/* Prominent Segmented Toggle: Visual Full | Split Whiteboard | Full Whiteboard */}
+              <div
+                className="inline-flex items-center gap-0.5 p-1 bg-[#F8FAFC] border border-slate-200 rounded-xl"
+                role="group"
+                aria-label="Whiteboard layout mode"
+              >
+                <button
+                  type="button"
+                  onClick={() => setWhiteboardMode("off")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                    whiteboardMode === "off"
+                      ? "bg-[#1E293B] text-white"
+                      : "text-slate-700 hover:bg-white"
+                  }`}
+                >
+                  Visual Full
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWhiteboardMode("split")}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                    whiteboardMode === "split"
+                      ? "bg-[#1E293B] text-white"
+                      : "text-slate-700 hover:bg-white"
+                  }`}
+                >
+                  <SplitSquareHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  Split Whiteboard
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWhiteboardMode("full")}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                    whiteboardMode === "full"
+                      ? "bg-[#1E293B] text-white"
+                      : "text-slate-700 hover:bg-white"
+                  }`}
+                >
+                  <PenTool className="w-3.5 h-3.5 shrink-0" />
+                  Full Whiteboard
                 </button>
               </div>
             </div>
-          </div>
-
-          {/* Slim Visual Timer Progress Bar */}
-          <div className="w-full h-2 bg-sky-100 rounded-full overflow-hidden">
-            <div
-              style={{ width: `${timerPct}%` }}
-              className={`h-full transition-all duration-500 rounded-full ${currentStage.progressFill}`}
-            />
-          </div>
+          )}
         </div>
 
-        {/* SUB-VIEW 1A: GUIDED STEP 01 — INTERACTIVE WARM-UP RETRIEVAL STAGE */}
-        {activeSubView === "visual" &&
-          warmUpActive &&
-          activeGroup &&
-          activeDayLesson &&
-          warmUpPlan && (
-            <InteractiveWarmUpStage
-              sessionKey={`${activeGroup.id}:${effectiveDay}`}
-              dayLabel={`${WEEKDAY_FULL_LABELS[effectiveDay]} · Session ${sessionNumber}`}
-              topicTag={shortTopicTag}
-              warmUpSummary={activeDayLesson.warmUp}
-              plan={warmUpPlan}
-              onContinueToHandsOn={launchHandsOn}
-            />
-          )}
+        {/* SUB-VIEW 1A: GUIDED STEP 01 — INTERACTIVE WARM-UP STAGE (Opens by Default) */}
+        {isWarmUpView && activeGroup && activeDayLesson && warmUpPlan && (
+          <InteractiveWarmUpStage
+            sessionKey={`${activeGroup.id}:${effectiveDay}`}
+            dayLabel={`${WEEKDAY_FULL_LABELS[effectiveDay]} · Session ${sessionNumber}`}
+            topicTag={shortTopicTag}
+            warmUpSummary={activeDayLesson.warmUp}
+            plan={warmUpPlan}
+            onContinueToHandsOn={launchHandsOn}
+          />
+        )}
 
-        {/* SUB-VIEW 1B: FULL-WIDTH INTERACTIVE VISUAL & WHITEBOARD STAGE */}
-        {activeSubView === "visual" && !warmUpActive && (
+        {/* SUB-VIEW 1B: GUIDED STEP 02 — FULL-WIDTH INTERACTIVE VISUAL & WHITEBOARD STAGE */}
+        {isHandsOnView && (
           <div className="space-y-4">
-            {/* Compact Hands-On Activity Prompts Strip (shown when launched via 15m Hands-On or Pre-Load Visual) */}
-            {showHandsOnPromptStrip && handsOnPlan && activeDayLesson && (
-              <div className="bg-teal-50/95 border-2 border-teal-300 rounded-3xl px-4 sm:px-5 py-3.5 shadow-xs space-y-2">
+            {/* Synced Hands-On Concrete Activity Strip (Reads directly from lesson.handsOnActivity) */}
+            {showHandsOnBanner && handsOnPlan && activeDayLesson && (
+              <div className="bg-white border border-slate-200 border-l-4 border-l-[#0F766E] rounded-xl px-4 py-3 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#14B8A6] text-white text-xs font-extrabold whitespace-nowrap">
-                      <Layers className="w-3.5 h-3.5" />
-                      02 · Hands-On Concrete Activity
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm">
+                    <span className="font-extrabold text-[#0F766E] whitespace-nowrap">
+                      02 · Hands-On Activity
                     </span>
-                    <span className="text-xs sm:text-sm font-extrabold text-[#115E59]">
-                      {formatMathUnits(
-                        handsOnPlan.preloadCaption ||
-                          activeDayLesson.visualSummary ||
-                          activeDayLesson.title
-                      )}
+                    <span aria-hidden="true" className="text-slate-300">
+                      ·
+                    </span>
+                    <span className="font-bold text-slate-600">
+                      {TOOL_LABELS[activeDayLesson.recommendedTool]}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={launchShowMe}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F97316] text-white text-xs font-extrabold hover:bg-[#EA580C] transition-colors whitespace-nowrap"
+                      onClick={() => launchShowMe(false)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#EA580C] text-white text-xs font-bold hover:bg-[#C2410C] transition-colors whitespace-nowrap"
                     >
-                      Next: 5m Show-Me
+                      Next: Show-Me
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => setShowHandsOnPromptStrip(false)}
-                      className="p-1.5 rounded-lg bg-white border border-teal-200 text-slate-500 hover:text-[#1E293B]"
-                      aria-label="Hide Hands-On prompts"
-                      title="Hide Hands-On prompts"
+                      onClick={() => setShowHandsOnBanner(false)}
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                      aria-label="Dismiss hands-on prompt"
+                      title="Hide hands-on prompt"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
 
-                <p className="text-xs sm:text-sm font-semibold text-[#1E293B] leading-relaxed">
+                <p className="text-xs sm:text-sm font-medium text-[#1E293B] leading-relaxed">
                   {formatMathUnits(handsOnPlan.instructions)}
                 </p>
 
@@ -737,7 +847,7 @@ export default function ProjectorTab({
                     {handsOnPlan.keyPrompts.map((promptText, idx) => (
                       <span
                         key={idx}
-                        className="text-xs font-bold text-[#0F766E] bg-white/90 border border-teal-200 rounded-xl px-3 py-1.5 leading-snug"
+                        className="text-xs font-semibold text-slate-700 bg-[#F8FAFC] border border-slate-200 rounded-lg px-2.5 py-1 leading-snug"
                       >
                         {formatMathUnits(promptText)}
                       </span>
@@ -747,126 +857,6 @@ export default function ProjectorTab({
               </div>
             )}
 
-            {/* Colour-Coded CCEA 4-Strand Workspace Switcher + Whiteboard Mode Toggle */}
-            <div className="bg-[#FFFBEB]/95 border-2 border-amber-200/90 rounded-3xl p-4 space-y-3 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                {/* 4 Colour-Coded CCEA Strand Buttons */}
-                <div className="flex flex-wrap items-center gap-2">
-                  {CCEA_STRANDS.map((strand) => {
-                    const Icon = STRAND_ICONS[strand];
-                    const style = STRAND_CLASSROOM_STYLES[strand];
-                    const isSelectedStrand =
-                      activeStrand === strand && whiteboardMode !== "full";
-                    return (
-                      <button
-                        key={strand}
-                        type="button"
-                        onClick={() => handleStrandSelect(strand)}
-                        className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 text-xs sm:text-sm font-display font-extrabold transition-all whitespace-nowrap ${
-                          isSelectedStrand ? style.activeBtn : style.inactiveBtn
-                        }`}
-                      >
-                        <Icon className="w-4 h-4" />
-                        <span>{strand}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Digital Whiteboard Mode Toggle */}
-                <div className="flex items-center gap-1 p-1 bg-white border-2 border-sky-200 rounded-2xl shadow-2xs">
-                  <button
-                    type="button"
-                    onClick={() => setWhiteboardMode("off")}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all whitespace-nowrap ${
-                      whiteboardMode === "off"
-                        ? "bg-[#1E293B] text-white shadow-xs"
-                        : "text-[#1E293B] hover:bg-sky-50"
-                    }`}
-                  >
-                    Visual Full
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setWhiteboardMode("split")}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all whitespace-nowrap ${
-                      whiteboardMode === "split"
-                        ? "bg-[#1E293B] text-white shadow-xs"
-                        : "text-[#1E293B] hover:bg-sky-50"
-                    }`}
-                  >
-                    <SplitSquareHorizontal className="w-3.5 h-3.5" />
-                    Split Whiteboard
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setWhiteboardMode("full")}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all whitespace-nowrap ${
-                      whiteboardMode === "full"
-                        ? "bg-[#1E293B] text-white shadow-xs"
-                        : "text-[#1E293B] hover:bg-sky-50"
-                    }`}
-                  >
-                    <PenTool className="w-3.5 h-3.5" />
-                    Full Whiteboard
-                  </button>
-                </div>
-              </div>
-
-              {/* Sub-Tools Strip for the Selected CCEA Strand */}
-              <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-amber-200/80 rounded-2xl px-3.5 py-2.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span
-                    className={`text-xs font-extrabold mr-1 ${activeStrandStyle.kickerText}`}
-                  >
-                    {activeStrand} Tools:
-                  </span>
-                  {TOOLS_BY_STRAND[activeStrand].map((toolId) => {
-                    const active = activeTool === toolId && whiteboardMode !== "full";
-                    return (
-                      <button
-                        key={toolId}
-                        type="button"
-                        onClick={() => {
-                          const cfg =
-                            activeDayLesson?.recommendedTool === toolId
-                              ? activeDayLesson.visualConfig
-                              : undefined;
-                          onSelectTool(toolId, cfg);
-                          if (whiteboardMode === "full") setWhiteboardMode("off");
-                        }}
-                        className={`px-3 py-1.5 rounded-xl border text-xs font-extrabold transition-all whitespace-nowrap ${
-                          active
-                            ? activeStrandStyle.activeSubTool
-                            : "bg-[#FEF9E7] text-[#1E293B] border-amber-200/80 hover:bg-amber-100/70"
-                        }`}
-                      >
-                        {TOOL_SHORT_LABELS[toolId]}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {activeDayLesson && !isShowingLessonTool && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectTool(
-                        activeDayLesson.recommendedTool,
-                        activeDayLesson.visualConfig
-                      );
-                      if (whiteboardMode === "full") setWhiteboardMode("off");
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#F59E0B] text-white text-xs font-extrabold hover:bg-[#D97706] shadow-xs whitespace-nowrap"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Return to {effectiveDay} Visual (
-                    {TOOL_SHORT_LABELS[activeDayLesson.recommendedTool]})
-                  </button>
-                )}
-              </div>
-            </div>
-
             {/* Full-Width Interactive Visual / Whiteboard Stage */}
             {whiteboardMode === "full" ? (
               <WhiteboardPad />
@@ -874,46 +864,34 @@ export default function ProjectorTab({
               <div
                 className={
                   whiteboardMode === "split"
-                    ? "grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch"
+                    ? "grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
                     : "w-full"
                 }
               >
                 <div
                   className={
                     whiteboardMode === "split"
-                      ? "lg:col-span-7 bg-[#FFFBEB] border-2 border-amber-200/90 rounded-3xl p-5 shadow-md"
-                      : "bg-[#FFFBEB] border-2 border-amber-200/90 rounded-3xl p-5 sm:p-7 shadow-md"
+                      ? "lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5"
+                      : "bg-white border border-slate-200 rounded-2xl p-5 sm:p-6"
                   }
                 >
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-amber-200/80">
-                    <div>
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <div className="min-w-0">
                       <div
-                        className={`text-xs font-extrabold ${activeStrandStyle.kickerText}`}
+                        className={`text-xs font-extrabold ${STRAND_ACCENT_TEXT[activeStrand]}`}
                       >
                         CCEA {activeStrand} Visualiser
                       </div>
-                      <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#1E293B]">
+                      <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#1E293B]">
                         {TOOL_LABELS[activeTool]}
                       </h2>
                     </div>
 
-                    {isShowingLessonTool &&
-                      (resolvedVisualConfig?.caption ||
-                        activeDayLesson?.visualSummary) && (
-                        <div
-                          className={`px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-semibold max-w-xl ${activeStrandStyle.captionBox}`}
-                        >
-                          <strong className={activeStrandStyle.kickerText}>
-                            Pre-Loaded:
-                          </strong>{" "}
-                          {formatMathUnits(
-                            resolvedVisualConfig?.caption ??
-                              (activeDayLesson
-                                ? formatVisualPreviewLabel(activeDayLesson)
-                                : "")
-                          )}
-                        </div>
-                      )}
+                    {isShowingLessonTool && resolvedVisualConfig?.caption && (
+                      <div className="text-xs sm:text-sm font-semibold text-slate-600 max-w-xl">
+                        {formatMathUnits(resolvedVisualConfig.caption)}
+                      </div>
+                    )}
                   </div>
 
                   {/* NUMBER STRAND */}
@@ -977,8 +955,8 @@ export default function ProjectorTab({
           </div>
         )}
 
-        {/* SUB-VIEW 2: DEDICATED FULL-SCREEN QUESTIONS PAGE */}
-        {activeSubView === "questions" && activeGroup && activeQuestionBank && (
+        {/* SUB-VIEW 2: GUIDED STEP 03 — DEDICATED FULL-SCREEN QUESTIONS & SHOW-ME PAGE */}
+        {isQuestionsView && activeGroup && activeQuestionBank && (
           <LessonQuestionsPage
             groupId={activeGroup.id}
             day={effectiveDay}
@@ -1005,9 +983,9 @@ export default function ProjectorTab({
           lesson={activeDayLesson}
           onLaunchWarmUp={launchWarmUp}
           onLaunchHandsOn={launchHandsOn}
-          onLaunchShowMe={launchShowMe}
+          onLaunchShowMe={() => launchShowMe(true)}
         />
       )}
-    </ClassroomBackdrop>
+    </div>
   );
 }

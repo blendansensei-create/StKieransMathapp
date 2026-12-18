@@ -369,10 +369,10 @@ export default function ClassroomToolsMenu({
           type="button"
           onClick={() => setMenuOpen((o) => !o)}
           aria-expanded={menuOpen}
-          className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
             menuOpen || activeModal
-              ? "bg-[#1E293B] text-white border-[#1E293B] shadow-sm"
-              : "bg-white text-[#1E293B] border-sky-200 hover:bg-sky-50"
+              ? "bg-[#1E293B] text-white border-[#1E293B]"
+              : "bg-white text-[#1E293B] border-slate-200 hover:bg-slate-50"
           }`}
           title="Quick classroom tools: Scratchpad, Pupil Picker & Manipulatives"
         >

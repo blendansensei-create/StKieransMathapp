@@ -36,22 +36,25 @@ function detectSecondaryTopic(
   lesson: Pick<LessonPlan, "title"> & Partial<Pick<LessonPlan, "niObjective">>
 ): EvaluationTopicKey | null {
   const text = `${lesson.title} ${lesson.niObjective ?? ""}`.toLowerCase();
-  if (primary !== "ratio-percent" && /ratio|proportion|percent|%/.test(text)) {
+  if (primary !== "ratio-percent" && /\bratio\b|\bproportion\b|\bpercent|\b%/.test(text)) {
     return "ratio-percent";
   }
-  if (primary !== "symmetry" && /symmetr|reflect|mirror line/.test(text)) {
+  if (primary !== "symmetry" && /\bsymmetr|\breflect|\bmirror line\b/.test(text)) {
     return "symmetry";
   }
-  if (primary !== "coordinates-compass" && /coordinate|compass|quadrant/.test(text)) {
+  if (primary !== "coordinates-compass" && /\bcoordinate|\bcompass\b|\bquadrant\b/.test(text)) {
     return "coordinates-compass";
   }
-  if (primary !== "handling-data" && /mean|range|bar chart|pictogram|scaled data|data/.test(text)) {
+  if (
+    primary !== "handling-data" &&
+    /\bmean\b|\brange\b|\bbar chart\b|\bpictogram\b|\bscaled data\b|\bdata\b/.test(text)
+  ) {
     return "handling-data";
   }
-  if (primary !== "fractions-decimals" && /fraction|decimal/.test(text)) {
+  if (primary !== "fractions-decimals" && /\bfraction|\bdecimal/.test(text)) {
     return "fractions-decimals";
   }
-  if (primary !== "area-perimeter" && /area|perimeter/.test(text)) {
+  if (primary !== "area-perimeter" && /\barea\b|\bperimeter\b/.test(text)) {
     return "area-perimeter";
   }
   return null;

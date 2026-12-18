@@ -66,11 +66,11 @@ const DOMAIN_DEFAULT_TAGS: Record<QuestionDomainKey, string> = {
 export function detectMathDomain(text: string): QuestionDomainKey {
   const t = text.toLowerCase();
 
-  // Handling Data
-  if (/pictogram|symbol\s*=\s*\d|half[- ]symbol/.test(t)) return "data-pictogram";
-  if (/bar chart|bar graph|tallest bar|most popular|y-axis|scaled axis/.test(t)) return "data-bar";
-  if (/tally|frequency table|tally gate/.test(t)) return "data-tally";
-  if (/venn|carroll|both circles|overlap/.test(t)) return "data-venn";
+  // Handling Data (strict word boundaries so words like "mentally" NEVER match "tally")
+  if (/\bpictogram\b|symbol\s*=\s*\d|half[- ]symbol/.test(t)) return "data-pictogram";
+  if (/bar chart|bar graph|tallest bar|most popular|y-axis|scaled axis|scaled data/.test(t)) return "data-bar";
+  if (/\btally\b|\btallies\b|frequency table|tally gate/.test(t)) return "data-tally";
+  if (/\bvenn\b|\bcarroll\b|both circles|overlap/.test(t)) return "data-venn";
 
   // Time & Clocks
   if (
@@ -112,7 +112,7 @@ export function detectMathDomain(text: string): QuestionDomainKey {
   }
 
   // Ratio & Percentages
-  if (/ratio|proportion|percent|%/.test(t)) {
+  if (/\bratio\b|\bproportion\b|percent|%/.test(t)) {
     return "ratio-percent";
   }
 
@@ -216,17 +216,91 @@ export function verifyTopicTag(prompt: string, existingTag?: string): string {
 }
 
 /**
- * Derives a short, clean topic tag for the pinned lesson header bar.
+ * Derives a short, accurate topic tag directly from the active lesson's strand and title
+ * (e.g., "Number · Fractions", "Measures · Capacity", "Shape & Space · Coordinates & Compass").
  */
 export function getShortTopicTag(lesson: Pick<LessonPlan, "targetStrand" | "title" | "niObjective">): string {
-  const combined = `${lesson.title} ${lesson.niObjective}`;
-  const domain = detectMathDomain(combined);
-  if (domain === "general") return lesson.targetStrand;
-  const sub = DOMAIN_DEFAULT_TAGS[domain];
-  if (sub.toLowerCase().includes(lesson.targetStrand.toLowerCase())) {
+  const titleLower = lesson.title.toLowerCase();
+  const strand = lesson.targetStrand;
+
+  const DATA_DOMAINS = new Set<QuestionDomainKey>([
+    "data-pictogram",
+    "data-bar",
+    "data-tally",
+    "data-venn",
+  ]);
+  const MEASURES_DOMAINS = new Set<QuestionDomainKey>([
+    "time",
+    "money",
+    "perimeter-area",
+    "length",
+    "mass",
+    "capacity",
+  ]);
+  const SHAPE_DOMAINS = new Set<QuestionDomainKey>([
+    "shape-3d",
+    "shape-2d",
+    "symmetry",
+    "angles",
+    "coordinates",
+  ]);
+
+  const isCompatibleWithStrand = (domain: QuestionDomainKey): boolean => {
+    if (domain === "general") return false;
+    if (strand === "Number") {
+      return !DATA_DOMAINS.has(domain) && !MEASURES_DOMAINS.has(domain) && !SHAPE_DOMAINS.has(domain);
+    }
+    if (strand === "Handling Data") {
+      return DATA_DOMAINS.has(domain) || domain === "ratio-percent";
+    }
+    if (strand === "Measures") {
+      return MEASURES_DOMAINS.has(domain);
+    }
+    if (strand === "Shape & Space") {
+      return SHAPE_DOMAINS.has(domain) || domain === "perimeter-area";
+    }
+    return true;
+  };
+
+  // Always inspect the lesson title first; only fall back to niObjective if needed
+  let domain = detectMathDomain(lesson.title);
+  if (!isCompatibleWithStrand(domain)) {
+    const objDomain = detectMathDomain(lesson.niObjective);
+    if (isCompatibleWithStrand(objDomain)) {
+      domain = objDomain;
+    } else if (strand === "Handling Data") {
+      if (/\bmean\b|\brange\b/.test(titleLower)) {
+        return "Handling Data · Mean & Range";
+      }
+      return "Handling Data";
+    } else {
+      return strand;
+    }
+  }
+
+  // Crisp, title-faithful sub-labels
+  let sub = DOMAIN_DEFAULT_TAGS[domain];
+  if (domain === "fractions") {
+    const hasFrac = /fraction|\d+\/\d+/.test(titleLower);
+    const hasDec = /decimal/.test(titleLower);
+    const hasPct = /percent|%/.test(titleLower);
+    if (hasFrac && hasDec && hasPct) sub = "Fractions, Decimals & %";
+    else if (hasFrac && !hasDec) sub = "Fractions";
+    else if (hasDec && !hasFrac) sub = "Decimals";
+  } else if (domain === "data-bar" && /\bmean\b|\brange\b/.test(titleLower)) {
+    sub = "Scaled Data & Mean";
+  } else if (domain === "coordinates" && /compass/.test(titleLower)) {
+    sub = "Coordinates & Compass";
+  } else if (domain === "symmetry" && /ratio|percent|%/.test(titleLower)) {
+    sub = "Symmetry & Ratio";
+  } else if (domain === "shape-3d" && /2d/.test(titleLower)) {
+    sub = "2D & 3D Shapes";
+  }
+
+  if (sub.toLowerCase().includes(strand.toLowerCase())) {
     return sub;
   }
-  return `${lesson.targetStrand} · ${sub}`;
+  return `${strand} · ${sub}`;
 }
 
 /**

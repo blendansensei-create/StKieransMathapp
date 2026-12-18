@@ -486,6 +486,12 @@ export interface ProjectedQuestionSet {
   activeIndex: number;
 }
 
+export interface WarmUpSprintItem {
+  expression: string;
+  answer: string;
+  linkedFact?: string;
+}
+
 export interface StructuredWarmUpPlan {
   prompt: string;
   answer: string;
@@ -493,6 +499,8 @@ export interface StructuredWarmUpPlan {
   flashLabel?: string;
   visual?: SpiralQuestionVisual;
   revealSteps?: string[];
+  sprintItems?: WarmUpSprintItem[];
+  linkedFactLabel?: string;
 }
 
 export interface StructuredHandsOnPlan {

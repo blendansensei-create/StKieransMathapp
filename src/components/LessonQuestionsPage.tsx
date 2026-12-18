@@ -388,10 +388,10 @@ export default function LessonQuestionsPage({
     <div className="space-y-5 min-w-0 max-w-full">
       {/* Top Questions Control Strip (Hidden when Full-Screen Whiteboard Mode is active) */}
       {!isFullScreen && (
-        <div className="bg-[#FFFBEB]/95 border-2 border-amber-200/90 rounded-3xl px-3.5 sm:px-5 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0 max-w-full">
+        <div className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 min-w-0 max-w-full">
           {/* Quick Mix / Filter Selector: Mixed | Today's Topic | Prior Topics */}
           <div
-            className="inline-flex flex-wrap items-center gap-1 p-1 bg-white border-2 border-amber-200/90 rounded-2xl max-w-full"
+            className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#F8FAFC] border border-slate-200 rounded-xl max-w-full"
             role="tablist"
             aria-label="Filter question mix"
           >
@@ -407,10 +407,10 @@ export default function LessonQuestionsPage({
                     setMixFilter(opt.id);
                     setActiveQuestionId(null);
                   }}
-                  className={`px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+                  className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
                     active
-                      ? "bg-[#1E293B] text-white shadow-sm"
-                      : "text-[#1E293B] hover:bg-amber-50"
+                      ? "bg-[#1E293B] text-white"
+                      : "text-[#1E293B] hover:bg-white"
                   }`}
                 >
                   {opt.label}{" "}
@@ -434,10 +434,10 @@ export default function LessonQuestionsPage({
                   type="button"
                   onClick={() => setWriteMode((v) => !v)}
                   aria-pressed={writeMode}
-                  className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-2xl border-2 text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
                     writeMode
-                      ? "bg-[#0F766E] text-white border-[#0F766E] shadow-sm"
-                      : "bg-white text-[#1E293B] border-teal-300 hover:bg-teal-50"
+                      ? "bg-[#0F766E] text-white border-[#0F766E]"
+                      : "bg-white text-[#1E293B] border-slate-300 hover:bg-slate-50"
                   }`}
                   title="Draw and model directly over the question stage"
                 >
@@ -448,7 +448,7 @@ export default function LessonQuestionsPage({
                 <button
                   type="button"
                   onClick={toggleFullScreen}
-                  className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-2xl border-2 border-slate-300 bg-white text-xs sm:text-sm font-extrabold text-[#1E293B] hover:bg-slate-50 transition-all whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-bold text-[#1E293B] hover:bg-slate-50 transition-colors whitespace-nowrap"
                   title="Expand question and whiteboard canvas to full screen"
                 >
                   <Maximize2 className="w-4 h-4 shrink-0" />
@@ -461,7 +461,7 @@ export default function LessonQuestionsPage({
               <button
                 type="button"
                 onClick={showAllHiddenInFilter}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border-2 border-amber-300 bg-amber-50 text-xs font-extrabold text-[#92400E] hover:bg-amber-100 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-[#92400E] hover:bg-amber-100 transition-colors whitespace-nowrap"
                 title="Restore all hidden/asked questions back into the active rotation"
               >
                 <RotateCcw className="w-3.5 h-3.5 shrink-0" />
@@ -473,10 +473,10 @@ export default function LessonQuestionsPage({
               type="button"
               onClick={() => setShowQuestionList((v) => !v)}
               aria-expanded={showQuestionList}
-              className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-2xl border-2 text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
                 showQuestionList
-                  ? "bg-[#1E293B] text-white border-[#1E293B] shadow-sm"
-                  : "bg-white text-[#1E293B] border-sky-200 hover:bg-sky-50"
+                  ? "bg-[#1E293B] text-white border-[#1E293B]"
+                  : "bg-white text-[#1E293B] border-slate-300 hover:bg-slate-50"
               }`}
             >
               <List className="w-4 h-4 shrink-0" />
@@ -487,7 +487,7 @@ export default function LessonQuestionsPage({
               type="button"
               disabled={generatingMore}
               onClick={onGenerateMore}
-              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-2xl border-2 border-emerald-600/30 bg-emerald-50 text-xs sm:text-sm font-extrabold text-emerald-950 hover:bg-emerald-100 disabled:opacity-60 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-600/30 bg-emerald-50 text-xs sm:text-sm font-bold text-emerald-950 hover:bg-emerald-100 disabled:opacity-60 transition-colors whitespace-nowrap"
             >
               {generatingMore ? (
                 <Loader2 className="w-4 h-4 animate-spin text-emerald-700 shrink-0" />
@@ -663,13 +663,13 @@ export default function LessonQuestionsPage({
           aria-label="Active classroom question"
           className={
             isFullScreen
-              ? "fixed inset-0 z-50 bg-[#FFFDF7] flex flex-col justify-between overflow-hidden"
-              : "bg-[#FFFBEB] border-2 border-amber-200/90 rounded-3xl p-5 sm:p-8 lg:p-10 shadow-md"
+              ? "fixed inset-0 z-50 bg-white flex flex-col justify-between overflow-hidden"
+              : "bg-white border border-slate-200 rounded-2xl p-5 sm:p-8"
           }
         >
           {/* FULL-SCREEN MINIMAL FLOATING TOP BAR */}
           {isFullScreen && (
-            <div className="relative z-30 px-5 sm:px-8 py-3 bg-[#FFFBEB]/95 border-b border-amber-200/90 flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div className="relative z-30 px-5 sm:px-8 py-3 bg-[#F8FAFC] border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-bold text-slate-600">
                 <span className="font-mono font-extrabold text-[#1E293B] tabular-nums">
                   {activeVisibleIdx >= 0
@@ -757,7 +757,7 @@ export default function LessonQuestionsPage({
             >
               {/* Normal-mode Metadata Row + Quick Hide Question Toggle */}
               {!isFullScreen && (
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-amber-200/80">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-bold text-slate-600">
                     <span className="font-mono font-extrabold text-[#1E293B] tabular-nums">
                       {activeVisibleIdx >= 0
@@ -859,10 +859,10 @@ export default function LessonQuestionsPage({
                 className={
                   isFullScreen
                     ? "relative my-auto w-full max-w-4xl mx-auto px-4 sm:px-10 py-6 flex flex-col items-center justify-center text-center space-y-6 select-none"
-                    : `relative bg-white border-2 rounded-3xl px-6 sm:px-10 py-8 sm:py-12 shadow-xs flex flex-col items-center justify-center text-center space-y-7 min-h-[340px] sm:min-h-[410px] select-none transition-colors ${
+                    : `relative bg-[#F8FAFC]/60 border rounded-2xl px-6 sm:px-10 py-8 sm:py-11 flex flex-col items-center justify-center text-center space-y-7 min-h-[340px] sm:min-h-[400px] select-none transition-colors ${
                         writeMode
-                          ? "border-teal-500 ring-2 ring-teal-200/70"
-                          : "border-amber-200/90"
+                          ? "border-teal-500 ring-2 ring-teal-200/70 bg-white"
+                          : "border-slate-200"
                       }`
                 }
               >
@@ -990,7 +990,7 @@ export default function LessonQuestionsPage({
 
           {/* FULL-SCREEN MINIMAL FLOATING BOTTOM DOCK */}
           {isFullScreen && (
-            <div className="relative z-30 px-5 sm:px-8 py-3.5 bg-[#FFFBEB]/95 border-t border-amber-200/90 flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div className="relative z-30 px-5 sm:px-8 py-3.5 bg-[#F8FAFC] border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
@@ -1056,7 +1056,7 @@ export default function LessonQuestionsPage({
         </section>
       ) : (
         /* Empty / All-Hidden Recovery State */
-        <section className="bg-[#FFFBEB] border-2 border-amber-200/90 rounded-3xl p-10 text-center space-y-4 shadow-sm">
+        <section className="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-4">
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-amber-100 text-[#B45309]">
             <Calculator className="w-7 h-7" />
           </div>

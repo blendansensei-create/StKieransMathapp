@@ -411,7 +411,7 @@ export function createDemoHubState(): HubState {
     warmUp:
       "5-min Mental Tables Sprint: 48 ÷ 4, 72 ÷ 8, 120 ÷ 4, 180 ÷ 6 — pupils write answers and the linked multiplication fact.",
     handsOnActivity:
-      "15-min Bar-to-Mental Fraction Challenge: Use projector Fraction Bars to verify equivalences (2/3 = 4/6 = 8/12), then solve 'Which is larger: 3/4 of £120 or 5/8 of £160?'",
+      "15-min Bar-to-Mental Fraction Challenge: Use projector Fraction Bars to verify 3/4 = 6/8, then connect shaded bar parts to solve 'Which is larger: 3/4 of £120 or 5/8 of £160?'",
     showMeCheck:
       "5-min Whiteboard Show-Me: Find 3/5 of 150 g and explain your two mental steps in one sentence.",
     pupilDifferentiation: [
@@ -900,7 +900,7 @@ export function createDemoHubState(): HubState {
       "CCEA KS2→KS3 Shape & Space / Number: Reflect complex patterns across vertical, horizontal, and diagonal mirror lines; apply percentages and simple ratios.",
     targetStrand: "Shape & Space",
     recommendedTool: "symmetry-grid",
-    visualSummary: "Symmetry Mirror Grid · Diagonal reflection challenge (10×10 grid)",
+    visualSummary: "Symmetry Mirror Grid · Diagonal reflection challenge (8×8 grid)",
     visualConfig: {
       caption:
         "Pupil Challenge Mode: Reflect the coloured pattern accurately across the diagonal mirror line, checking perpendicular distance from the mirror.",

@@ -84,8 +84,76 @@ export function resolveGroupYearBand(
   return { band, label, primaryYear: highestYear };
 }
 
+function matchEvaluationTopicFromText(
+  text: string,
+  band: GroupYearBand
+): EvaluationTopicKey | null {
+  const t = text.toLowerCase();
+  if (!t.trim()) return null;
+
+  // Shape & Space sub-topics
+  if (/coordinate|quadrant|compass|clockwise|anticlockwise|anti-clockwise|grid ref|\bturns?\b/.test(t)) {
+    return "coordinates-compass";
+  }
+  if (/symmetr|mirror line|reflect/.test(t)) {
+    return "symmetry";
+  }
+  if (/\bangles?\b|\bacute\b|\bobtuse\b|\breflex\b|protractor|degrees|90°|right angle/.test(t)) {
+    return "angles";
+  }
+  if (/\b2d\b|\b3d\b|polygon|\bvertex\b|\bvertices\b|\bfaces\b|\bedges\b|\bnets?\b|triangle|quadrilateral|pentagon|hexagon|cuboid|\bprisms?\b|\bpyramids?\b|\bshapes?\b/.test(t)) {
+    return "shape-properties";
+  }
+
+  // Handling Data (strict word boundaries so "mentally" NEVER matches "tally", "meaning" never matches "mean", "arrange" never matches "range")
+  if (/\bmean\b|\baverage\b|\brange\b|bar chart|pictogram|\btally\b|\btallies\b|\bfrequency\b|\bvenn\b|\bcarroll\b|\bgraphs?\b|\baxis\b|\bdata\b|survey|line graph|pie chart/.test(t)) {
+    return "handling-data";
+  }
+
+  // Ratio & Percentages
+  if (/\bratio\b|\bproportion\b|percent|%|\bscale\s+factor|\bscaling\b/.test(t)) {
+    return "ratio-percent";
+  }
+
+  // Fractions & Decimals
+  if (/fraction|decimal|tenth|hundredth|equivalent|mixed number|improper|numerator|denominator|\b\d+\/\d+\b/.test(t)) {
+    return "fractions-decimals";
+  }
+
+  // Measures sub-topics
+  if (/\btime\b|\bclocks?\b|o['’]clock|half past|quarter past|quarter to|elapsed|timetable|24-hour|\bminutes?\b|\bhours?\b/.test(t)) {
+    return "time-clocks";
+  }
+  if (/\bmoney\b|\bcoins?\b|\bpence\b|\bpounds?\b|£|change from|\bbudget\b|\bshop\b|\bcosts?\b/.test(t)) {
+    return "uk-money";
+  }
+  if (/\barea\b|\bperimeter\b|cm²|m²/.test(t)) {
+    return "area-perimeter";
+  }
+  if (/\blength\b|\bruler\b|\bcm\b|\bmm\b|\bmetres?\b|\bkm\b|\bmass\b|\bweight\b|\bweighing\b|\bgrams?\b|\bkg\b|\bscales?\b|\bcapacity\b|\bjug\b|\bml\b|\blitres?\b|\bmeasure\w*\b|\bconvert\w*\b/.test(t)) {
+    return "metric-measures";
+  }
+
+  // Number sub-topics
+  if (/multipl|divis|times table|\bfactors?\b|\bmultiples?\b|grid method|bus stop|short division|\barray\b|\bproduct\b|share equally|remainder/.test(t)) {
+    return "mult-div";
+  }
+  if (/\bcolumn\b|exchange|regroup|carry|written add|written sub|subtract|addition|difference|mental calc/.test(t)) {
+    return "column-add-sub";
+  }
+  if (/place value|hundred|thousand|partition|\bround\w*\b|100 more|10 more|base-10|dienes|\bdigit\b/.test(t)) {
+    return "place-value";
+  }
+  if (/bridge|bond|ten-frame|10-frame|counter|subitis|number line|double|halv|count on/.test(t)) {
+    return band === "lower" ? "early-number" : "column-add-sub";
+  }
+
+  return null;
+}
+
 /**
  * Detects the active evaluation topic from the lesson title, objective, strand, and tool.
+ * Always checks the lesson title first so secondary mentions in objectives never hijack the topic.
  */
 export function detectEvaluationTopic(
   lessonTitle: string,
@@ -94,64 +162,11 @@ export function detectEvaluationTopic(
   niObjective?: string,
   band: GroupYearBand = "lower"
 ): EvaluationTopicKey {
-  const combined = `${lessonTitle} ${niObjective ?? ""}`.toLowerCase();
+  const fromTitle = matchEvaluationTopicFromText(lessonTitle, band);
+  if (fromTitle) return fromTitle;
 
-  // Shape & Space sub-topics
-  if (/coordinate|quadrant|compass|clockwise|anticlockwise|anti-clockwise|grid ref|turn/.test(combined)) {
-    return "coordinates-compass";
-  }
-  if (/symmetr|mirror line|reflect/.test(combined)) {
-    return "symmetry";
-  }
-  if (/angle|acute|obtuse|reflex|protractor|degrees|90°|right angle/.test(combined)) {
-    return "angles";
-  }
-  if (/2d|3d|polygon|vertex|vertices|faces|edges|net\b|triangle|quadrilateral|pentagon|hexagon|cuboid|prism|pyramid|shape/.test(combined)) {
-    return "shape-properties";
-  }
-
-  // Handling Data
-  if (/mean|average|range|bar chart|pictogram|tally|frequency|venn|carroll|graph|axis|data|survey|line graph|pie chart/.test(combined)) {
-    return "handling-data";
-  }
-
-  // Ratio & Percentages
-  if (/ratio|proportion|percent|%|\bscale\s+factor|scaling/.test(combined)) {
-    return "ratio-percent";
-  }
-
-  // Fractions & Decimals
-  if (/fraction|decimal|tenth|hundredth|equivalent|mixed number|improper|numerator|denominator|\d+\/\d+/.test(combined)) {
-    return "fractions-decimals";
-  }
-
-  // Measures sub-topics
-  if (/time|clock|o'clock|half past|quarter past|quarter to|elapsed|timetable|24-hour|minute|hour/.test(combined)) {
-    return "time-clocks";
-  }
-  if (/money|coin|pence|pound|£|change from|budget|shop|cost/.test(combined)) {
-    return "uk-money";
-  }
-  if (/area|perimeter|cm²|m²/.test(combined)) {
-    return "area-perimeter";
-  }
-  if (/length|ruler|cm\b|mm\b|metre|km\b|mass|weight|gram|kg\b|scale|capacity|jug|ml\b|litre|measure|convert/.test(combined)) {
-    return "metric-measures";
-  }
-
-  // Number sub-topics
-  if (/multipl|divis|times table|factor|multiple|grid method|bus stop|short division|array|product|share equally|remainder/.test(combined)) {
-    return "mult-div";
-  }
-  if (/column|exchange|regroup|carry|written add|written sub|subtract|addition|difference|mental calc/.test(combined)) {
-    return "column-add-sub";
-  }
-  if (/place value|hundred|thousand|partition|round|compare|order|100 more|10 more|base-10|dienes|digit/.test(combined)) {
-    return "place-value";
-  }
-  if (/bridge|bond|ten-frame|10-frame|counter|subitis|number line|double|halv|count on/.test(combined)) {
-    return band === "lower" ? "early-number" : "column-add-sub";
-  }
+  const fromObjective = matchEvaluationTopicFromText(niObjective ?? "", band);
+  if (fromObjective) return fromObjective;
 
   // Tool & strand fallbacks
   if (recommendedTool === "coord-compass") return "coordinates-compass";
