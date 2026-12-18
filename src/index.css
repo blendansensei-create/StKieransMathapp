@@ -30,6 +30,12 @@
   background-size: 32px 32px;
 }
 
+/* Custom dot grid for blank scratchpad */
+.whiteboard-dot-grid {
+  background-image: radial-gradient(rgba(100, 116, 139, 0.38) 1.6px, transparent 1.6px);
+  background-size: 26px 26px;
+}
+
 /* Clean A4 Printing Styles */
 @media print {
   @page {

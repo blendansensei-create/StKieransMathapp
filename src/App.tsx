@@ -715,9 +715,21 @@ export default function App() {
     const groupLogs = sessionLogs.filter((l) => l.groupId === group.id);
 
     const allHubPupils = hubState.groups.flatMap((g) => g.pupils);
+    const hasSyncedBank = (lesson: LessonPlan): boolean =>
+      Boolean(
+        lesson.questionBank?.generatedByAI &&
+          lesson.questionBank.coreFocus.length +
+            lesson.questionBank.stretchReasoning.length >=
+            4 &&
+          lesson.questionBank.warmupRetrieval.length >= 3
+      );
+
     const bankResults = await Promise.allSettled(
-      entries.map(([day, lesson]) =>
-        requestLessonQuestionBankAI({
+      entries.map(([day, lesson]) => {
+        if (hasSyncedBank(lesson) && lesson.questionBank) {
+          return Promise.resolve(lesson.questionBank);
+        }
+        return requestLessonQuestionBankAI({
           apiKey: geminiKey,
           group: groupWithNewLessons,
           day,
@@ -726,8 +738,8 @@ export default function App() {
           sessionLogs,
           appendMode: false,
           allPupils: allHubPupils,
-        })
-      )
+        });
+      })
     );
 
     const enriched: Partial<Record<Weekday, LessonPlan>> = {};

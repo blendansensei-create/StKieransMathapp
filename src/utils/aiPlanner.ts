@@ -16,6 +16,9 @@ import {
   SpiralQuestion,
   SpiralQuestionBank,
   SpiralQuestionSection,
+  StructuredHandsOnPlan,
+  StructuredShowMePlan,
+  StructuredWarmUpPlan,
   SupportGroup,
   WEEKDAY_FULL_LABELS,
   Weekday,
@@ -514,7 +517,26 @@ CRITICAL REQUIREMENTS:
      * "needsSupport": 2–3 concise quick-tap support needs (3–7 words each, e.g., "Needed support with compass turns", "Couldn't connect % to fraction/decimal", "Needed help finding range").
      * "commonMistakes": 2–3 typical mathematical misconceptions for that exact topic (3–8 words each, e.g., "Swapped x and y axes", "Added instead of multiplying when scaling", "Confused mean and range").
    - CRITICAL AGE DISCIPLINE: NEVER put early-number / KS1 chips (e.g., 1:1 counters, 10-frames, 100-square, reversing digits) on P5/P6/P7 or non-early-number lessons.
-6. LOCALISATION & CLASSROOM REALISM:
+6. STRUCTURED 3-PART GUIDED SESSION FIELDS & PER-DAY QUESTION SETS (FOR EVERY DAY):
+   - "warmUpStructured": An interactive board starter for Step 01 (prompt, exact answer, flashMode boolean, short flashLabel e.g. "Pictogram Flashcard", compact valid visualJson using the diagram formats below or "", and 2–3 concise revealSteps).
+   - "handsOnStructured": Step 02 board guidance (instructions matching the pre-loaded visual, 2–3 teacher keyPrompts to ask aloud, and a crisp preloadCaption).
+   - "showMeStructured": Step 03 exact Whiteboard Show-Me Check exit question (question, exact answer, accurate 2–4 word topicTag, optional visualJson or "", and workingMethodHint).
+   - "todayQuestions": 8–10 fresh questions STRICTLY scoped to THAT specific day's lesson title & objective (mix tier: 6 "core" + 3 "stretch"; mix modality across "text", "visual", "hybrid"). NEVER copy Monday's topic onto Wednesday or Friday!
+   - "priorQuestions": 6–7 varied spiral retrieval questions drawn from DIFFERENT earlier CCEA topics/strands (max 2 on any single prior topic).
+   - Supported visualJson schemas for warmUpStructured, showMeStructured, todayQuestions, and priorQuestions (use "" for text-only):
+     * {"type":"clock","hour":7,"minute":45}
+     * {"type":"ten-frame","red":8,"yellow":5,"frames":2}
+     * {"type":"base-10","hundreds":2,"tens":4,"ones":6}
+     * {"type":"bar-model","whole":42,"parts":[18,"?"],"label":"Find the missing part"}
+     * {"type":"number-line","min":0,"max":50,"step":10,"start":18,"jump":14,"mystery":true}
+     * {"type":"uk-coins","coins":["50p","20p","10p","5p"]}
+     * {"type":"pictogram","title":"Books Read","keyVal":2,"symbol":"book","rows":[{"label":"Mon","value":8},{"label":"Tue","value":5}]}
+     * {"type":"bar-chart","title":"Class Pets","unit":"pupils","bars":[{"label":"Dog","value":12},{"label":"Cat","value":8}],"hideValues":true}
+     * {"type":"shape","shape":"rectangle","dimensionLabels":["8 cm","5 cm"]}
+     * {"type":"measure","kind":"jug","value":650,"max":1000,"unit":"ml","hideReading":true}
+     * {"type":"fraction-bar","totalParts":4,"shadedParts":3,"label":"Whole = 24"}
+   - Never include "Pupil A" labels inside question prompts; double-check all arithmetic answers!
+7. LOCALISATION & CLASSROOM REALISM:
    - Use British English spelling and Northern Ireland / UK units ONLY: Primary 2–7, £ and p, cm, m, g, kg, ml, l, analogue/digital clocks.
    - Choose status strictly from: "Consolidate", "Repeat with Scaffolding", "Advance".
    - Choose targetStrand strictly from: "Number", "Measures", "Shape & Space", "Handling Data".
@@ -626,6 +648,99 @@ ${JSON.stringify(
                   },
                   required: ["canDo", "needsSupport", "commonMistakes"],
                 },
+                warmUpStructured: {
+                  type: Type.OBJECT,
+                  properties: {
+                    prompt: { type: Type.STRING },
+                    answer: { type: Type.STRING },
+                    flashMode: { type: Type.BOOLEAN },
+                    flashLabel: { type: Type.STRING },
+                    visualJson: { type: Type.STRING },
+                    revealSteps: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
+                  },
+                  required: [
+                    "prompt",
+                    "answer",
+                    "flashMode",
+                    "flashLabel",
+                    "visualJson",
+                    "revealSteps",
+                  ],
+                },
+                handsOnStructured: {
+                  type: Type.OBJECT,
+                  properties: {
+                    instructions: { type: Type.STRING },
+                    keyPrompts: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
+                    preloadCaption: { type: Type.STRING },
+                  },
+                  required: ["instructions", "keyPrompts", "preloadCaption"],
+                },
+                showMeStructured: {
+                  type: Type.OBJECT,
+                  properties: {
+                    question: { type: Type.STRING },
+                    answer: { type: Type.STRING },
+                    topicTag: { type: Type.STRING },
+                    visualJson: { type: Type.STRING },
+                    workingMethodHint: { type: Type.STRING },
+                  },
+                  required: [
+                    "question",
+                    "answer",
+                    "topicTag",
+                    "visualJson",
+                    "workingMethodHint",
+                  ],
+                },
+                todayQuestions: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      prompt: { type: Type.STRING },
+                      answer: { type: Type.STRING },
+                      topicTag: { type: Type.STRING },
+                      modality: { type: Type.STRING },
+                      visualJson: { type: Type.STRING },
+                      tier: { type: Type.STRING },
+                    },
+                    required: [
+                      "prompt",
+                      "answer",
+                      "topicTag",
+                      "modality",
+                      "visualJson",
+                      "tier",
+                    ],
+                  },
+                },
+                priorQuestions: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      prompt: { type: Type.STRING },
+                      answer: { type: Type.STRING },
+                      topicTag: { type: Type.STRING },
+                      modality: { type: Type.STRING },
+                      visualJson: { type: Type.STRING },
+                    },
+                    required: [
+                      "prompt",
+                      "answer",
+                      "topicTag",
+                      "modality",
+                      "visualJson",
+                    ],
+                  },
+                },
               },
               required: [
                 "day",
@@ -644,6 +759,11 @@ ${JSON.stringify(
                 "pupilDifferentiation",
                 "resourcesNeeded",
                 "evaluationChips",
+                "warmUpStructured",
+                "handsOnStructured",
+                "showMeStructured",
+                "todayQuestions",
+                "priorQuestions",
               ],
             },
           },
@@ -775,6 +895,190 @@ ${JSON.stringify(
         })()
       : undefined;
 
+    // Parse structured Warm-Up, Hands-On, Show-Me, and per-day question banks
+    const rawWarmUp = matched.warmUpStructured as Record<string, unknown> | undefined;
+    const parsedStructuredWarmUp: StructuredWarmUpPlan | undefined =
+      rawWarmUp &&
+      typeof rawWarmUp.prompt === "string" &&
+      rawWarmUp.prompt.trim().length > 0
+        ? (() => {
+            const visual = parseSpiralVisualJson(
+              typeof rawWarmUp.visualJson === "string"
+                ? privacy.deanonymizeText(rawWarmUp.visualJson)
+                : ""
+            );
+            const steps = Array.isArray(rawWarmUp.revealSteps)
+              ? rawWarmUp.revealSteps
+                  .filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+                  .map((s) => privacy.deanonymizeText(s.trim()))
+                  .slice(0, 4)
+              : [];
+            return {
+              prompt: privacy.deanonymizeText(rawWarmUp.prompt.trim()),
+              answer:
+                typeof rawWarmUp.answer === "string" && rawWarmUp.answer.trim()
+                  ? privacy.deanonymizeText(rawWarmUp.answer.trim())
+                  : "Discuss pupil answers together",
+              flashMode: Boolean(rawWarmUp.flashMode),
+              ...(typeof rawWarmUp.flashLabel === "string" && rawWarmUp.flashLabel.trim()
+                ? { flashLabel: privacy.deanonymizeText(rawWarmUp.flashLabel.trim()) }
+                : {}),
+              ...(visual ? { visual } : {}),
+              ...(steps.length > 0 ? { revealSteps: steps } : {}),
+            };
+          })()
+        : undefined;
+
+    const rawHandsOn = matched.handsOnStructured as Record<string, unknown> | undefined;
+    const parsedStructuredHandsOn: StructuredHandsOnPlan | undefined =
+      rawHandsOn &&
+      typeof rawHandsOn.instructions === "string" &&
+      rawHandsOn.instructions.trim().length > 0
+        ? {
+            instructions: privacy.deanonymizeText(rawHandsOn.instructions.trim()),
+            keyPrompts: Array.isArray(rawHandsOn.keyPrompts)
+              ? rawHandsOn.keyPrompts
+                  .filter((p): p is string => typeof p === "string" && p.trim().length > 0)
+                  .map((p) => privacy.deanonymizeText(p.trim()))
+                  .slice(0, 4)
+              : [],
+            preloadCaption:
+              typeof rawHandsOn.preloadCaption === "string" &&
+              rawHandsOn.preloadCaption.trim()
+                ? privacy.deanonymizeText(rawHandsOn.preloadCaption.trim())
+                : cleanSummary || cleanTitle,
+          }
+        : undefined;
+
+    const rawShowMe = matched.showMeStructured as Record<string, unknown> | undefined;
+    const parsedStructuredShowMe: StructuredShowMePlan | undefined =
+      rawShowMe &&
+      typeof rawShowMe.question === "string" &&
+      rawShowMe.question.trim().length > 0
+        ? (() => {
+            const qText = privacy.deanonymizeText(rawShowMe.question.trim());
+            const visual = parseSpiralVisualJson(
+              typeof rawShowMe.visualJson === "string"
+                ? privacy.deanonymizeText(rawShowMe.visualJson)
+                : ""
+            );
+            return {
+              question: qText,
+              answer:
+                typeof rawShowMe.answer === "string" && rawShowMe.answer.trim()
+                  ? privacy.deanonymizeText(rawShowMe.answer.trim())
+                  : "Check pupil whiteboards on 3-2-1",
+              topicTag: verifyTopicTag(
+                qText,
+                typeof rawShowMe.topicTag === "string"
+                  ? privacy.deanonymizeText(rawShowMe.topicTag.trim())
+                  : cleanStrand
+              ),
+              ...(visual ? { visual } : {}),
+              ...(typeof rawShowMe.workingMethodHint === "string" &&
+              rawShowMe.workingMethodHint.trim()
+                ? {
+                    workingMethodHint: privacy.deanonymizeText(
+                      rawShowMe.workingMethodHint.trim()
+                    ),
+                  }
+                : {}),
+            };
+          })()
+        : undefined;
+
+    const mapDayQuestionList = (
+      rawList: unknown,
+      defaultSection: SpiralQuestionSection,
+      idPrefix: string
+    ): SpiralQuestion[] => {
+      if (!Array.isArray(rawList)) return [];
+      const out: SpiralQuestion[] = [];
+      const seenPrompts = new Set<string>();
+      rawList.forEach((rawItem, qIdx) => {
+        if (!rawItem || typeof rawItem !== "object") return;
+        const item = rawItem as Record<string, unknown>;
+        const promptText =
+          typeof item.prompt === "string"
+            ? privacy.deanonymizeText(item.prompt.trim())
+            : "";
+        const answerText =
+          typeof item.answer === "string"
+            ? privacy.deanonymizeText(item.answer.trim())
+            : "";
+        if (!promptText || !answerText) return;
+        const normKey = promptText.toLowerCase();
+        if (seenPrompts.has(normKey)) return;
+        seenPrompts.add(normKey);
+
+        const visual = parseSpiralVisualJson(
+          typeof item.visualJson === "string"
+            ? privacy.deanonymizeText(item.visualJson)
+            : ""
+        );
+        const rawModality =
+          typeof item.modality === "string" ? item.modality.trim().toLowerCase() : "";
+        const modality: "text" | "visual" | "hybrid" = visual
+          ? rawModality === "visual"
+            ? "visual"
+            : "hybrid"
+          : "text";
+
+        const tierStr =
+          typeof item.tier === "string" ? item.tier.trim().toLowerCase() : "";
+        const section: SpiralQuestionSection =
+          defaultSection === "warmupRetrieval"
+            ? "warmupRetrieval"
+            : tierStr === "stretch"
+            ? "stretchReasoning"
+            : "coreFocus";
+
+        out.push({
+          id: `sq-wk-${day.toLowerCase()}-${idPrefix}-${Date.now()}-${qIdx}`,
+          prompt: promptText,
+          answer: answerText,
+          topicTag: verifyTopicTag(
+            promptText,
+            typeof item.topicTag === "string"
+              ? privacy.deanonymizeText(item.topicTag.trim())
+              : cleanStrand
+          ),
+          section,
+          modality,
+          ...(visual ? { visual } : {}),
+        });
+      });
+      return out;
+    };
+
+    const parsedTodayQs = mapDayQuestionList(
+      matched.todayQuestions,
+      "coreFocus",
+      "today"
+    );
+    const parsedPriorQs = mapDayQuestionList(
+      matched.priorQuestions,
+      "warmupRetrieval",
+      "prior"
+    );
+    const parsedCoreQs = parsedTodayQs.filter((q) => q.section === "coreFocus");
+    const parsedStretchQs = parsedTodayQs.filter(
+      (q) => q.section === "stretchReasoning"
+    );
+    const parsedQuestionBank: SpiralQuestionBank | undefined =
+      parsedTodayQs.length >= 4 && parsedPriorQs.length >= 3
+        ? {
+            warmupRetrieval: parsedPriorQs,
+            coreFocus: parsedCoreQs.length > 0 ? parsedCoreQs : parsedTodayQs.slice(0, 4),
+            stretchReasoning:
+              parsedStretchQs.length > 0
+                ? parsedStretchQs
+                : parsedTodayQs.slice(4),
+            updatedAt: nowIso,
+            generatedByAI: true,
+          }
+        : undefined;
+
     result[day] = {
       day,
       title: cleanTitle,
@@ -807,8 +1111,12 @@ ${JSON.stringify(
         typeof matched.showMeCheck === "string" && matched.showMeCheck.trim()
           ? privacy.deanonymizeText(matched.showMeCheck.trim())
           : "5-min Whiteboard Show-Me check on 3-2-1.",
+      ...(parsedStructuredWarmUp ? { structuredWarmUp: parsedStructuredWarmUp } : {}),
+      ...(parsedStructuredHandsOn ? { structuredHandsOn: parsedStructuredHandsOn } : {}),
+      ...(parsedStructuredShowMe ? { structuredShowMe: parsedStructuredShowMe } : {}),
       pupilDifferentiation: normalizedDiff,
       resourcesNeeded: resources,
+      ...(parsedQuestionBank ? { questionBank: parsedQuestionBank } : {}),
       ...(parsedEvalChips ? { evaluationChips: parsedEvalChips } : {}),
       updatedAt: nowIso,
       updatedByAI: true,

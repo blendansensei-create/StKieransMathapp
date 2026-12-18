@@ -13,8 +13,9 @@ import {
   PenTool,
   Plus,
   RotateCcw,
+  Target,
 } from "lucide-react";
-import { SpiralQuestionBank, Weekday } from "../types";
+import { SpiralQuestion, SpiralQuestionBank, Weekday } from "../types";
 import {
   EnrichedLessonQuestion,
   buildEnrichedQuestionList,
@@ -37,6 +38,8 @@ interface LessonQuestionsPageProps {
   bank: SpiralQuestionBank;
   generatingMore: boolean;
   onGenerateMore: () => Promise<void>;
+  showMeQuestion?: SpiralQuestion | null;
+  launchShowMeRequest?: { token: number; fullScreen?: boolean } | null;
 }
 
 const MIX_OPTIONS: Array<{ id: QuestionMixFilter; label: string }> = [
@@ -57,6 +60,8 @@ export default function LessonQuestionsPage({
   bank,
   generatingMore,
   onGenerateMore,
+  showMeQuestion,
+  launchShowMeRequest,
 }: LessonQuestionsPageProps) {
   const sessionKey = `${groupId}:${day}`;
   const stageRootRef = useRef<HTMLElement | null>(null);
@@ -86,23 +91,47 @@ export default function LessonQuestionsPage({
     [hiddenBySession, sessionKey]
   );
 
+  // Deduplicate Show-Me question into today's bank so clicking "5m Show-Me" or "Launch Check" always lands on the exact prompt
+  const { effectiveBank, resolvedShowMeId } = useMemo(() => {
+    if (!showMeQuestion) {
+      return { effectiveBank: bank, resolvedShowMeId: null as string | null };
+    }
+    const targetPrompt = showMeQuestion.prompt.trim().toLowerCase();
+    const existingMatch = [...bank.coreFocus, ...bank.stretchReasoning].find(
+      (q) =>
+        q.id === showMeQuestion.id ||
+        q.prompt.trim().toLowerCase() === targetPrompt
+    );
+    if (existingMatch) {
+      return { effectiveBank: bank, resolvedShowMeId: existingMatch.id };
+    }
+    return {
+      effectiveBank: {
+        ...bank,
+        coreFocus: [showMeQuestion, ...bank.coreFocus],
+      },
+      resolvedShowMeId: showMeQuestion.id,
+    };
+  }, [bank, showMeQuestion]);
+
   // Full list for active filter
   const allFilteredItems = useMemo(
-    () => buildEnrichedQuestionList(bank, mixFilter),
-    [bank, mixFilter]
+    () => buildEnrichedQuestionList(effectiveBank, mixFilter),
+    [effectiveBank, mixFilter]
   );
 
   // Counts for the mix selector
   const counts = useMemo(
     () => ({
       mixed:
-        bank.warmupRetrieval.length +
-        bank.coreFocus.length +
-        bank.stretchReasoning.length,
-      today: bank.coreFocus.length + bank.stretchReasoning.length,
-      prior: bank.warmupRetrieval.length,
+        effectiveBank.warmupRetrieval.length +
+        effectiveBank.coreFocus.length +
+        effectiveBank.stretchReasoning.length,
+      today:
+        effectiveBank.coreFocus.length + effectiveBank.stretchReasoning.length,
+      prior: effectiveBank.warmupRetrieval.length,
     }),
-    [bank]
+    [effectiveBank]
   );
 
   // Visible (non-hidden) questions in current filter
@@ -206,6 +235,36 @@ export default function LessonQuestionsPage({
       void enterFullScreen();
     }
   }, [isFullScreen, enterFullScreen, exitFullScreen]);
+
+  // Direct jump to the exact 03 · Whiteboard Show-Me Check question (triggered by "5m Show-Me" or "Launch Check")
+  const handledShowMeTokenRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!launchShowMeRequest || !resolvedShowMeId) return;
+    if (handledShowMeTokenRef.current === launchShowMeRequest.token) return;
+    handledShowMeTokenRef.current = launchShowMeRequest.token;
+
+    setMixFilter("today");
+    setHiddenBySession((prev) => {
+      const list = prev[sessionKey] ?? [];
+      if (!list.includes(resolvedShowMeId)) return prev;
+      return {
+        ...prev,
+        [sessionKey]: list.filter((id) => id !== resolvedShowMeId),
+      };
+    });
+    setActiveQuestionId(resolvedShowMeId);
+    setRevealAnswer(false);
+    setShowWorking(false);
+    setStrokes([]);
+    setShowQuestionList(false);
+
+    if (launchShowMeRequest.fullScreen) {
+      // Wait one frame so stageRootRef is mounted before calling requestFullscreen
+      window.requestAnimationFrame(() => {
+        void enterFullScreen();
+      });
+    }
+  }, [launchShowMeRequest, resolvedShowMeId, sessionKey, enterFullScreen]);
 
   // Index within visible items for clean "Question X of Y" display
   const activeVisibleIdx = activeItem
@@ -321,6 +380,9 @@ export default function LessonQuestionsPage({
   }, [visibleItems, activeVisibleIdx, isFullScreen, exitFullScreen, autoClearOnNext]);
 
   const isActiveHidden = activeItem ? hiddenIds.has(activeItem.question.id) : false;
+  const isActiveShowMe = Boolean(
+    activeItem && resolvedShowMeId && activeItem.question.id === resolvedShowMeId
+  );
 
   return (
     <div className="space-y-5 min-w-0 max-w-full">
@@ -538,6 +600,14 @@ export default function LessonQuestionsPage({
                       <span className="text-slate-700">{item.verifiedTopicTag}</span>
                       <span aria-hidden="true">·</span>
                       <span>{MODALITY_LABELS[item.modality]}</span>
+                      {resolvedShowMeId === item.question.id && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[#C2410C] font-extrabold">
+                            Show-Me Check
+                          </span>
+                        </>
+                      )}
                       {isCurrent && (
                         <>
                           <span aria-hidden="true">·</span>
@@ -624,6 +694,12 @@ export default function LessonQuestionsPage({
                 <span className="text-[#1E293B] font-extrabold">
                   {activeItem.verifiedTopicTag}
                 </span>
+                {isActiveShowMe && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#F97316] text-white text-xs font-extrabold whitespace-nowrap">
+                    <Target className="w-3.5 h-3.5" />
+                    03 · Show-Me Check
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -712,6 +788,12 @@ export default function LessonQuestionsPage({
                     <span className="text-xs font-semibold text-slate-500">
                       {MODALITY_LABELS[activeItem.modality]}
                     </span>
+                    {isActiveShowMe && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#F97316] text-white text-xs font-extrabold whitespace-nowrap">
+                        <Target className="w-3.5 h-3.5" />
+                        03 · Whiteboard Show-Me Check
+                      </span>
+                    )}
                   </div>
 
                   <button

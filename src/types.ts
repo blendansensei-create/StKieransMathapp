@@ -486,6 +486,29 @@ export interface ProjectedQuestionSet {
   activeIndex: number;
 }
 
+export interface StructuredWarmUpPlan {
+  prompt: string;
+  answer: string;
+  flashMode?: boolean;
+  flashLabel?: string;
+  visual?: SpiralQuestionVisual;
+  revealSteps?: string[];
+}
+
+export interface StructuredHandsOnPlan {
+  instructions: string;
+  keyPrompts?: string[];
+  preloadCaption?: string;
+}
+
+export interface StructuredShowMePlan {
+  question: string;
+  answer: string;
+  topicTag?: string;
+  visual?: SpiralQuestionVisual;
+  workingMethodHint?: string;
+}
+
 export interface LessonPlan {
   day?: Weekday;
   title: string;
@@ -500,6 +523,9 @@ export interface LessonPlan {
   warmUp: string;
   handsOnActivity: string;
   showMeCheck: string;
+  structuredWarmUp?: StructuredWarmUpPlan;
+  structuredHandsOn?: StructuredHandsOnPlan;
+  structuredShowMe?: StructuredShowMePlan;
   pupilDifferentiation?: PupilDifferentiationItem[];
   resourcesNeeded: string[];
   evaluationChips?: LessonEvaluationChips;

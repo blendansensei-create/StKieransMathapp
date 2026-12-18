@@ -4,12 +4,16 @@ import {
   ClipboardList,
   Eye,
   EyeOff,
+  Layers,
   Lock,
+  Play,
   ShieldCheck,
+  Target,
   Users,
   X,
 } from "lucide-react";
 import { LessonPlan, WEEKDAY_FULL_LABELS, Weekday } from "../types";
+import { formatMathUnits } from "../utils/questionEnhancer";
 
 interface LessonNotesDrawerProps {
   open: boolean;
@@ -19,6 +23,9 @@ interface LessonNotesDrawerProps {
   sessionNumber: number;
   totalSessions: number;
   lesson: LessonPlan;
+  onLaunchWarmUp?: () => void;
+  onLaunchHandsOn?: () => void;
+  onLaunchShowMe?: () => void;
 }
 
 export default function LessonNotesDrawer({
@@ -29,6 +36,9 @@ export default function LessonNotesDrawer({
   sessionNumber,
   totalSessions,
   lesson,
+  onLaunchWarmUp,
+  onLaunchHandsOn,
+  onLaunchShowMe,
 }: LessonNotesDrawerProps) {
   // Teacher-only sensitive notes (Focus Reminder & Pupil Differentiation) can be toggled off-screen quickly
   const [showTeacherNotes, setShowTeacherNotes] = useState<boolean>(true);
@@ -78,7 +88,7 @@ export default function LessonNotesDrawer({
               <span>{lesson.targetStrand}</span>
             </div>
             <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#1E293B] leading-snug">
-              {lesson.title}
+              {formatMathUnits(lesson.title)}
             </h2>
           </div>
 
@@ -141,11 +151,11 @@ export default function LessonNotesDrawer({
               </span>
             </div>
             <p className="text-sm text-[#1E293B] leading-relaxed bg-[#FEF9E7] border border-amber-200/80 rounded-2xl p-4">
-              {lesson.niObjective}
+              {formatMathUnits(lesson.niObjective)}
             </p>
           </section>
 
-          {/* 3-Part Practical Session Structure */}
+          {/* 3-Part Practical Session Structure (with Direct Launch Buttons) */}
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-extrabold text-slate-700 inline-flex items-center gap-1.5">
@@ -158,45 +168,84 @@ export default function LessonNotesDrawer({
             </div>
 
             <div className="divide-y divide-slate-200 border border-slate-200 rounded-2xl overflow-hidden bg-white">
-              <div className="p-4 space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-extrabold text-[#B45309]">
-                    01. Warm-Up Retrieval
-                  </span>
-                  <span className="text-xs font-mono font-bold text-slate-500 tabular-nums">
-                    5 mins
-                  </span>
+              {/* 01. Warm-Up Retrieval */}
+              <div className="p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-extrabold text-[#B45309]">
+                      01. Warm-Up Retrieval
+                    </span>
+                    <span className="text-xs font-mono font-bold text-slate-500 tabular-nums">
+                      5 mins
+                    </span>
+                  </div>
+                  {onLaunchWarmUp && (
+                    <button
+                      type="button"
+                      onClick={onLaunchWarmUp}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F59E0B] text-white text-xs font-extrabold hover:bg-[#D97706] shadow-xs transition-colors whitespace-nowrap"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                      Launch Warm-Up
+                    </button>
+                  )}
                 </div>
                 <p className="text-sm text-[#1E293B] leading-relaxed">
-                  {lesson.warmUp}
+                  {formatMathUnits(lesson.warmUp)}
                 </p>
               </div>
 
-              <div className="p-4 space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-extrabold text-[#0F766E]">
-                    02. Hands-On Concrete Activity
-                  </span>
-                  <span className="text-xs font-mono font-bold text-slate-500 tabular-nums">
-                    15 mins
-                  </span>
+              {/* 02. Hands-On Concrete Activity */}
+              <div className="p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-extrabold text-[#0F766E]">
+                      02. Hands-On Concrete Activity
+                    </span>
+                    <span className="text-xs font-mono font-bold text-slate-500 tabular-nums">
+                      15 mins
+                    </span>
+                  </div>
+                  {onLaunchHandsOn && (
+                    <button
+                      type="button"
+                      onClick={onLaunchHandsOn}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#14B8A6] text-white text-xs font-extrabold hover:bg-[#0D9488] shadow-xs transition-colors whitespace-nowrap"
+                    >
+                      <Layers className="w-3.5 h-3.5" />
+                      Pre-Load Visual
+                    </button>
+                  )}
                 </div>
                 <p className="text-sm text-[#1E293B] leading-relaxed">
-                  {lesson.handsOnActivity}
+                  {formatMathUnits(lesson.handsOnActivity)}
                 </p>
               </div>
 
-              <div className="p-4 space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-extrabold text-[#C2410C]">
-                    03. Whiteboard Show-Me Check
-                  </span>
-                  <span className="text-xs font-mono font-bold text-slate-500 tabular-nums">
-                    5 mins
-                  </span>
+              {/* 03. Whiteboard Show-Me Check */}
+              <div className="p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-extrabold text-[#C2410C]">
+                      03. Whiteboard Show-Me Check
+                    </span>
+                    <span className="text-xs font-mono font-bold text-slate-500 tabular-nums">
+                      5 mins
+                    </span>
+                  </div>
+                  {onLaunchShowMe && (
+                    <button
+                      type="button"
+                      onClick={onLaunchShowMe}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F97316] text-white text-xs font-extrabold hover:bg-[#EA580C] shadow-xs transition-colors whitespace-nowrap"
+                    >
+                      <Target className="w-3.5 h-3.5" />
+                      Launch Check
+                    </button>
+                  )}
                 </div>
                 <p className="text-sm text-[#1E293B] leading-relaxed">
-                  {lesson.showMeCheck}
+                  {formatMathUnits(lesson.showMeCheck)}
                 </p>
               </div>
             </div>

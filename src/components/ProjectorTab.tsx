@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  ArrowRight,
   BarChart3,
   BookOpen,
   ClipboardList,
@@ -14,6 +15,7 @@ import {
   Sparkles,
   SplitSquareHorizontal,
   Timer,
+  X,
 } from "lucide-react";
 import {
   CCEA_STRANDS,
@@ -37,8 +39,15 @@ import {
   getLessonForDay,
 } from "../utils/analytics";
 import { formatMathUnits, getShortTopicTag } from "../utils/questionEnhancer";
+import {
+  resolveHandsOnPlan,
+  resolveShowMeQuestion,
+  resolveWarmUpPlan,
+} from "../utils/lessonSessionFlow";
 import { resolveDayQuestionBank } from "../utils/topicQuestionBanks";
 import ClassroomBackdrop from "./ClassroomBackdrop";
+import ClassroomToolsMenu from "./ClassroomToolsMenu";
+import InteractiveWarmUpStage from "./InteractiveWarmUpStage";
 import LessonNotesDrawer from "./LessonNotesDrawer";
 import LessonQuestionsPage from "./LessonQuestionsPage";
 import SchoolBadge from "./SchoolBadge";
@@ -255,9 +264,34 @@ export default function ProjectorTab({
   // Lesson Notes slide-over drawer defaults to CLOSED on launch so the visual stays front and centre
   const [showLessonNotes, setShowLessonNotes] = useState<boolean>(false);
 
+  // Guided 3-Part Session Flow states
+  const [warmUpActive, setWarmUpActive] = useState<boolean>(false);
+  const [showHandsOnPromptStrip, setShowHandsOnPromptStrip] = useState<boolean>(false);
+  const [launchShowMeRequest, setLaunchShowMeRequest] = useState<{
+    token: number;
+    fullScreen?: boolean;
+  } | null>(null);
+
+  const dayIdx = Math.max(0, scheduledDays.indexOf(effectiveDay));
+
+  const warmUpPlan = useMemo(() => {
+    if (!activeGroup || !activeDayLesson) return null;
+    return resolveWarmUpPlan(activeGroup, activeDayLesson, dayIdx);
+  }, [activeGroup, activeDayLesson, dayIdx]);
+
+  const handsOnPlan = useMemo(() => {
+    if (!activeDayLesson) return null;
+    return resolveHandsOnPlan(activeDayLesson);
+  }, [activeDayLesson]);
+
+  const showMeQuestion = useMemo(() => {
+    if (!activeGroup || !activeDayLesson) return null;
+    return resolveShowMeQuestion(activeGroup, activeDayLesson, activeQuestionBank);
+  }, [activeGroup, activeDayLesson, activeQuestionBank]);
+
   // Classroom Countdown Timer state
-  const [stageId, setStageId] = useState<TimerStage["id"]>("warmup");
-  const [secondsLeft, setSecondsLeft] = useState<number>(5 * 60);
+  const [stageId, setStageId] = useState<TimerStage["id"]>("handson");
+  const [secondsLeft, setSecondsLeft] = useState<number>(15 * 60);
   const [timerRunning, setTimerRunning] = useState<boolean>(false);
 
   const currentStage =
@@ -277,13 +311,57 @@ export default function ProjectorTab({
     return () => window.clearInterval(id);
   }, [timerRunning]);
 
-  function selectStage(stage: TimerStage) {
-    setStageId(stage.id);
-    setSecondsLeft(stage.seconds);
+  function launchWarmUp() {
+    setStageId("warmup");
+    setSecondsLeft(5 * 60);
     setTimerRunning(false);
+    setShowLessonNotes(false);
+    setWarmUpActive(true);
+    setShowHandsOnPromptStrip(false);
+    setLaunchShowMeRequest(null);
+    onChangeSubView("visual");
+  }
+
+  function launchHandsOn() {
+    setStageId("handson");
+    setSecondsLeft(15 * 60);
+    setTimerRunning(false);
+    setShowLessonNotes(false);
+    setWarmUpActive(false);
+    setShowHandsOnPromptStrip(true);
+    setLaunchShowMeRequest(null);
+    if (whiteboardMode === "full") setWhiteboardMode("off");
+    onChangeSubView("visual");
+    if (activeDayLesson) {
+      onSelectTool(activeDayLesson.recommendedTool, activeDayLesson.visualConfig);
+    }
+  }
+
+  function launchShowMe() {
+    setStageId("showme");
+    setSecondsLeft(5 * 60);
+    setTimerRunning(false);
+    setShowLessonNotes(false);
+    setWarmUpActive(false);
+    setShowHandsOnPromptStrip(false);
+    onChangeSubView("questions");
+    setLaunchShowMeRequest({ token: Date.now(), fullScreen: true });
+  }
+
+  function selectStage(stage: TimerStage) {
+    if (stage.id === "warmup") {
+      launchWarmUp();
+    } else if (stage.id === "handson") {
+      launchHandsOn();
+    } else {
+      launchShowMe();
+    }
   }
 
   function handleGroupSwitch(groupId: string) {
+    setWarmUpActive(false);
+    setShowHandsOnPromptStrip(false);
+    setLaunchShowMeRequest(null);
     onSelectGroup(groupId);
     const nextGroup = groups.find((g) => g.id === groupId);
     if (nextGroup) {
@@ -298,6 +376,9 @@ export default function ProjectorTab({
   }
 
   function handleDaySwitch(day: Weekday) {
+    setWarmUpActive(false);
+    setShowHandsOnPromptStrip(false);
+    setLaunchShowMeRequest(null);
     onSelectDay(day);
     if (activeGroup) {
       const lesson = getLessonForDay(activeGroup, day);
@@ -386,68 +467,82 @@ export default function ProjectorTab({
               </div>
             </div>
 
-            {/* Right: Clean Sub-View Tabs: Visual | Questions | Lesson Notes */}
-            <div
-              className="flex flex-wrap items-center gap-1 p-1 bg-white border-2 border-sky-200 rounded-2xl shadow-2xs max-w-full"
-              role="tablist"
-              aria-label="Lesson workspace sub-views"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeSubView === "visual"}
-                onClick={() => onChangeSubView("visual")}
-                className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
-                  activeSubView === "visual"
-                    ? "bg-[#1E293B] text-white shadow-sm"
-                    : "text-[#1E293B] hover:bg-sky-50"
-                }`}
+            {/* Right: Clean Sub-View Tabs: Visual | Questions | Lesson Notes + Quick Classroom Tools */}
+            <div className="flex flex-wrap items-center gap-2 max-w-full">
+              <div
+                className="flex flex-wrap items-center gap-1 p-1 bg-white border-2 border-sky-200 rounded-2xl shadow-2xs max-w-full"
+                role="tablist"
+                aria-label="Lesson workspace sub-views"
               >
-                <Layers className="w-4 h-4 shrink-0" />
-                Visual
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeSubView === "questions"}
-                onClick={() => onChangeSubView("questions")}
-                className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
-                  activeSubView === "questions"
-                    ? "bg-[#1E293B] text-white shadow-sm"
-                    : "text-[#1E293B] hover:bg-sky-50"
-                }`}
-              >
-                <BookOpen className="w-4 h-4 shrink-0" />
-                Questions
-                {totalBankCount > 0 && (
-                  <span
-                    className={`font-mono text-xs tabular-nums ${
-                      activeSubView === "questions"
-                        ? "text-teal-300"
-                        : "text-slate-500"
-                    }`}
-                  >
-                    ({totalBankCount})
-                  </span>
-                )}
-              </button>
-
-              {activeGroup && activeDayLesson && (
                 <button
                   type="button"
-                  aria-expanded={showLessonNotes}
-                  onClick={() => setShowLessonNotes((open) => !open)}
+                  role="tab"
+                  aria-selected={activeSubView === "visual" && !warmUpActive}
+                  onClick={() => {
+                    setWarmUpActive(false);
+                    onChangeSubView("visual");
+                  }}
                   className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
-                    showLessonNotes
-                      ? "bg-[#0F766E] text-white shadow-sm"
-                      : "text-[#0F766E] hover:bg-teal-50"
+                    activeSubView === "visual" && !warmUpActive
+                      ? "bg-[#1E293B] text-white shadow-sm"
+                      : "text-[#1E293B] hover:bg-sky-50"
                   }`}
                 >
-                  <ClipboardList className="w-4 h-4 shrink-0" />
-                  Lesson Notes
+                  <Layers className="w-4 h-4 shrink-0" />
+                  Visual
                 </button>
-              )}
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeSubView === "questions"}
+                  onClick={() => {
+                    setWarmUpActive(false);
+                    onChangeSubView("questions");
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+                    activeSubView === "questions"
+                      ? "bg-[#1E293B] text-white shadow-sm"
+                      : "text-[#1E293B] hover:bg-sky-50"
+                  }`}
+                >
+                  <BookOpen className="w-4 h-4 shrink-0" />
+                  Questions
+                  {totalBankCount > 0 && (
+                    <span
+                      className={`font-mono text-xs tabular-nums ${
+                        activeSubView === "questions"
+                          ? "text-teal-300"
+                          : "text-slate-500"
+                      }`}
+                    >
+                      ({totalBankCount})
+                    </span>
+                  )}
+                </button>
+
+                {activeGroup && activeDayLesson && (
+                  <button
+                    type="button"
+                    aria-expanded={showLessonNotes}
+                    onClick={() => setShowLessonNotes((open) => !open)}
+                    className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all whitespace-nowrap ${
+                      showLessonNotes
+                        ? "bg-[#0F766E] text-white shadow-sm"
+                        : "text-[#0F766E] hover:bg-teal-50"
+                    }`}
+                  >
+                    <ClipboardList className="w-4 h-4 shrink-0" />
+                    Lesson Notes
+                  </button>
+                )}
+              </div>
+
+              <ClassroomToolsMenu
+                activeGroup={activeGroup}
+                sessionLogs={sessionLogs}
+                effectiveDay={effectiveDay}
+              />
             </div>
           </div>
         </div>
@@ -575,9 +670,83 @@ export default function ProjectorTab({
           </div>
         </div>
 
-        {/* SUB-VIEW 1: FULL-WIDTH INTERACTIVE VISUAL & WHITEBOARD STAGE */}
-        {activeSubView === "visual" && (
+        {/* SUB-VIEW 1A: GUIDED STEP 01 — INTERACTIVE WARM-UP RETRIEVAL STAGE */}
+        {activeSubView === "visual" &&
+          warmUpActive &&
+          activeGroup &&
+          activeDayLesson &&
+          warmUpPlan && (
+            <InteractiveWarmUpStage
+              sessionKey={`${activeGroup.id}:${effectiveDay}`}
+              dayLabel={`${WEEKDAY_FULL_LABELS[effectiveDay]} · Session ${sessionNumber}`}
+              topicTag={shortTopicTag}
+              warmUpSummary={activeDayLesson.warmUp}
+              plan={warmUpPlan}
+              onContinueToHandsOn={launchHandsOn}
+            />
+          )}
+
+        {/* SUB-VIEW 1B: FULL-WIDTH INTERACTIVE VISUAL & WHITEBOARD STAGE */}
+        {activeSubView === "visual" && !warmUpActive && (
           <div className="space-y-4">
+            {/* Compact Hands-On Activity Prompts Strip (shown when launched via 15m Hands-On or Pre-Load Visual) */}
+            {showHandsOnPromptStrip && handsOnPlan && activeDayLesson && (
+              <div className="bg-teal-50/95 border-2 border-teal-300 rounded-3xl px-4 sm:px-5 py-3.5 shadow-xs space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#14B8A6] text-white text-xs font-extrabold whitespace-nowrap">
+                      <Layers className="w-3.5 h-3.5" />
+                      02 · Hands-On Concrete Activity
+                    </span>
+                    <span className="text-xs sm:text-sm font-extrabold text-[#115E59]">
+                      {formatMathUnits(
+                        handsOnPlan.preloadCaption ||
+                          activeDayLesson.visualSummary ||
+                          activeDayLesson.title
+                      )}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={launchShowMe}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F97316] text-white text-xs font-extrabold hover:bg-[#EA580C] transition-colors whitespace-nowrap"
+                    >
+                      Next: 5m Show-Me
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowHandsOnPromptStrip(false)}
+                      className="p-1.5 rounded-lg bg-white border border-teal-200 text-slate-500 hover:text-[#1E293B]"
+                      aria-label="Hide Hands-On prompts"
+                      title="Hide Hands-On prompts"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <p className="text-xs sm:text-sm font-semibold text-[#1E293B] leading-relaxed">
+                  {formatMathUnits(handsOnPlan.instructions)}
+                </p>
+
+                {handsOnPlan.keyPrompts && handsOnPlan.keyPrompts.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-0.5">
+                    {handsOnPlan.keyPrompts.map((promptText, idx) => (
+                      <span
+                        key={idx}
+                        className="text-xs font-bold text-[#0F766E] bg-white/90 border border-teal-200 rounded-xl px-3 py-1.5 leading-snug"
+                      >
+                        {formatMathUnits(promptText)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Colour-Coded CCEA 4-Strand Workspace Switcher + Whiteboard Mode Toggle */}
             <div className="bg-[#FFFBEB]/95 border-2 border-amber-200/90 rounded-3xl p-4 space-y-3 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -818,6 +987,8 @@ export default function ProjectorTab({
             onGenerateMore={() =>
               onGenerateMoreQuestions(activeGroup.id, effectiveDay)
             }
+            showMeQuestion={showMeQuestion}
+            launchShowMeRequest={launchShowMeRequest}
           />
         )}
       </div>
@@ -832,6 +1003,9 @@ export default function ProjectorTab({
           sessionNumber={sessionNumber}
           totalSessions={scheduledDays.length}
           lesson={activeDayLesson}
+          onLaunchWarmUp={launchWarmUp}
+          onLaunchHandsOn={launchHandsOn}
+          onLaunchShowMe={launchShowMe}
         />
       )}
     </ClassroomBackdrop>
